@@ -1,0 +1,42 @@
+[
+  {
+    "tag_name": "v469f-rc7",
+    "name": "v469f Release Candidate 7",
+    "draft": false,
+    "prerelease": false,
+    "assets": [
+      {
+        "name": "OldUnreal-UTPatch469f-Linux-amd64.tar.bz2",
+        "browser_download_url": "https://example.invalid/469f-linux.tar.bz2",
+        "size": 10,
+        "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ]
+  },
+  {
+    "tag_name": "v469e",
+    "name": "Unreal Tournament v469e",
+    "draft": false,
+    "prerelease": false,
+    "assets": [
+      {
+        "name": "OldUnreal-UTPatch469e-Linux-amd64.tar.bz2",
+        "browser_download_url": "https://example.invalid/469e-linux.tar.bz2",
+        "size": 75316202,
+        "digest": "sha256:08c806aa3721b1970045aa158ad90051329d982e8a9a3661153900e9ccbf6b0c"
+      },
+      {
+        "name": "OldUnreal-UTPatch469e-Windows-x86.zip",
+        "browser_download_url": "https://example.invalid/469e-windows.zip",
+        "size": 106165760,
+        "digest": "sha256:8c94eb7e990f5480b1fb7bcb1bd15c2512da134dbf01bfa16e7f99f0a8a0ee86"
+      },
+      {
+        "name": "OldUnreal-UTPatch469e-WindowsXP-x86.zip",
+        "browser_download_url": "https://example.invalid/469e-xp.zip",
+        "size": 1,
+        "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    ]
+  }
+]
