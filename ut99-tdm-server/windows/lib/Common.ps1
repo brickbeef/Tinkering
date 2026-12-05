@@ -293,15 +293,25 @@ function Write-UTRenderedFiles {
     return $first
 }
 
+function Get-UTPropertyValue {
+    param($Object, [string]$Name)
+    if ($null -eq $Object) { return $null }
+    # Windows PowerShell 5.1 strict mode throws on $obj.PSObject.Properties.Name
+    # when the member collection has nothing to enumerate. The indexer does not.
+    $member = $Object.PSObject.Properties[$Name]
+    if ($null -eq $member) { return $null }
+    return $member.Value
+}
+
 function Test-UTReleaseCandidate {
     param($Release)
-    if ($Release.draft) { return $true }
-    if ($Release.tag_name -match '(?i)rc[0-9]+') { return $true }
-    $name = ''
-    if ($Release.PSObject.Properties.Name -contains 'name' -and $Release.name) {
-        $name = [string]$Release.name
-    }
-    if ($name -match '(?i)release candidate') { return $true }
+    if ($null -eq $Release) { return $true }
+    $draft = Get-UTPropertyValue $Release 'draft'
+    if ($draft) { return $true }
+    $tag = Get-UTPropertyValue $Release 'tag_name'
+    if ($tag -and ([string]$tag -match '(?i)rc[0-9]+')) { return $true }
+    $name = Get-UTPropertyValue $Release 'name'
+    if ($name -and ([string]$name -match '(?i)release candidate')) { return $true }
     return $false
 }
 
@@ -341,8 +351,9 @@ function Get-UTStablePatch {
     }
     if (-not $asset) { throw "Release $tag has no matching patch archive." }
     $digest = ''
-    if ($asset.PSObject.Properties.Name -contains 'digest' -and $asset.digest) {
-        $digest = ([string]$asset.digest) -replace '^sha256:', ''
+    $digestValue = Get-UTPropertyValue $asset 'digest'
+    if ($digestValue) {
+        $digest = ([string]$digestValue) -replace '^sha256:', ''
     }
     if (-not $digest) { throw "GitHub did not publish a SHA-256 digest for $($asset.name)." }
     return [pscustomobject]@{

@@ -6,7 +6,7 @@ A private Unreal Tournament (1999, Game of the Year) dedicated server: team deat
 
 On the Windows PC:
 
-1. Run setup once as Administrator. Double-click `windows\setup.cmd` and approve the prompt, or open Terminal (Admin) and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\setup.ps1` from this folder. Type `YES` when it asks you to accept the Epic Games terms. The download is about 620 MB.
+1. Run setup once as Administrator. Double-click `windows\setup.cmd` and approve the prompt, or open Terminal (Admin) and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\setup.ps1` from this folder. Type `YES` when it asks you to accept the Epic Games terms. The download is about 620 MB. The window stays open until you press a key. If setup fails, the message names `%LOCALAPPDATA%\ut99-tdm\setup.log`.
 2. Save the printed passwords. The admin password is for controlling the server. The game password is what players type to join. They are not shown again.
 3. Double-click **UT99 TDM Server** on the desktop. Leave that window open while you play.
 4. Double-click **Join UT99 TDM** to play on this PC. A friend on the same home network opens Unreal Tournament, chooses Multiplayer, Open, and enters your PC's address (for example `192.168.1.20:7777`) plus the game password.

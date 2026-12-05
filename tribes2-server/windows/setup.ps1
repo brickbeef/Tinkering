@@ -10,6 +10,36 @@ param(
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
+$script:T2SetupLog = Join-Path $env:LOCALAPPDATA 'tribes2-server\setup.log'
+$logDir = Split-Path -Parent $script:T2SetupLog
+if (-not (Test-Path -LiteralPath $logDir)) {
+    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+}
+try { Start-Transcript -Path $script:T2SetupLog -Append | Out-Null } catch {
+    Write-Host "Could not write the setup log: $script:T2SetupLog"
+}
+
+function Write-T2SetupFailure {
+    param($ErrorRecord)
+    $line = 0
+    if ($ErrorRecord.InvocationInfo -and $ErrorRecord.InvocationInfo.ScriptLineNumber) {
+        $line = $ErrorRecord.InvocationInfo.ScriptLineNumber
+    }
+    Write-Host ''
+    Write-Host "Setup failed at line $line."
+    if ($ErrorRecord.InvocationInfo -and $ErrorRecord.InvocationInfo.PositionMessage) {
+        Write-Host $ErrorRecord.InvocationInfo.PositionMessage
+    }
+    Write-Host $ErrorRecord.Exception.ToString()
+    if ($ErrorRecord.ScriptStackTrace) {
+        Write-Host $ErrorRecord.ScriptStackTrace
+    }
+    Write-Host "Log: $script:T2SetupLog"
+}
+
+try {
+Unblock-File -LiteralPath (Join-Path $PSScriptRoot 'lib\Common.ps1') -ErrorAction SilentlyContinue
+Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
 . (Join-Path $PSScriptRoot 'lib\Common.ps1')
 
 function Test-T2Admin {
@@ -20,12 +50,15 @@ function Test-T2Admin {
 
 if (-not (Test-T2Admin)) {
     Write-T2Log 'Setup needs Administrator so it can install the game and add a firewall rule.'
-    $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath)
-    if ($InstallPath) { $argList += @('-InstallPath', $InstallPath) }
-    if ($AcceptTos) { $argList += '-AcceptTos' }
-    if ($ShowPasswords) { $argList += '-ShowPasswords' }
-    Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argList -Wait
-    return
+    # Relaunch setup.cmd so the elevated window stays open on failure.
+    $cmdArgs = New-Object System.Collections.Generic.List[string]
+    if ($InstallPath) { $cmdArgs.Add("-InstallPath `"$InstallPath`"") }
+    if ($AcceptTos) { $cmdArgs.Add('-AcceptTos') }
+    if ($ShowPasswords) { $cmdArgs.Add('-ShowPasswords') }
+    try { Stop-Transcript | Out-Null } catch { Write-Verbose $_.Exception.Message }
+    $elevated = Start-Process -FilePath (Join-Path $PSScriptRoot 'setup.cmd') -ArgumentList ($cmdArgs -join ' ') -Verb RunAs -Wait -PassThru
+    if (-not $elevated) { exit 1 }
+    exit $elevated.ExitCode
 }
 
 function Confirm-T2Terms {
@@ -51,67 +84,25 @@ Do not use a copy from a random mirror, a forum attachment, or a review.
 
 function Get-T2CacheDir {
     if ($env:T2_CACHE_DIR) { return $env:T2_CACHE_DIR }
-    return (Join-Path $env:LOCALAPPDATA 'tribes2-server\cache')
-}
-
-function Find-T2BySearch {
-    param([string[]]$Roots)
-    foreach ($root in $Roots) {
-        if (-not $root -or -not (Test-Path -LiteralPath $root)) { continue }
-        $found = Get-ChildItem -LiteralPath $root -Filter 'Tribes2.exe' -Recurse -File -ErrorAction SilentlyContinue
-        foreach ($file in $found) {
-            if (Test-T2Install $file.DirectoryName) { return $file.DirectoryName }
-        }
-    }
-    return $null
+    return (Join-Path (Get-T2ProjectRoot) 'cache')
 }
 
 function Find-T2Existing {
+    if ($InstallPath) {
+        if (Test-T2Install $InstallPath) { return $InstallPath }
+        throw "$InstallPath does not contain Tribes2.exe and a base folder."
+    }
+    $dest = Get-T2DefaultGameDir
+    if (Test-T2Install $dest) { return $dest }
     $envFile = Join-Path (Get-T2ConfigDir) 'local.env'
     if (Test-Path -LiteralPath $envFile) {
         $saved = @{}
         Read-T2ConfFile -Path $envFile -Target $saved
-        if ($saved.ContainsKey('T2_INSTALL') -and (Test-T2Install $saved['T2_INSTALL'])) {
+        if ($saved.ContainsKey('T2_INSTALL') -and $saved['T2_INSTALL'] -eq $dest -and (Test-T2Install $saved['T2_INSTALL'])) {
             return [string]$saved['T2_INSTALL']
         }
     }
-    if ($InstallPath -and (Test-T2Install $InstallPath)) { return $InstallPath }
-    $roots = New-Object System.Collections.Generic.List[string]
-    $uninstallRoots = @(
-        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
-        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
-    )
-    foreach ($key in $uninstallRoots) {
-        if (-not (Test-Path $key)) { continue }
-        foreach ($app in (Get-ChildItem $key -ErrorAction SilentlyContinue)) {
-            try {
-                $prop = Get-ItemProperty -LiteralPath $app.PSPath -ErrorAction Stop
-            }
-            catch { continue }
-            $display = ''
-            if ($prop.PSObject.Properties.Name -contains 'DisplayName' -and $prop.DisplayName) {
-                $display = [string]$prop.DisplayName
-            }
-            if ($display -notmatch 'Tribes\s*2') { continue }
-            if ($prop.PSObject.Properties.Name -contains 'InstallLocation' -and $prop.InstallLocation) {
-                $roots.Add([string]$prop.InstallLocation)
-            }
-        }
-    }
-    foreach ($fixed in @(
-            'C:\Dynamix'
-            'C:\Sierra'
-            'C:\Games'
-            'C:\Program Files\Dynamix'
-            'C:\Program Files\Sierra'
-            'C:\Program Files\Tribes 2'
-            'C:\Program Files (x86)\Dynamix'
-            'C:\Program Files (x86)\Sierra'
-            'C:\Program Files (x86)\Tribes 2'
-        )) {
-        $roots.Add($fixed)
-    }
-    return (Find-T2BySearch -Roots $roots)
+    return $null
 }
 
 function Invoke-T2Installer {
@@ -129,20 +120,51 @@ function Invoke-T2Installer {
     return $process.ExitCode
 }
 
+function Invoke-T2SilentPatch {
+    param(
+        [Parameter(Mandatory = $true)][string]$Archive,
+        [Parameter(Mandatory = $true)][string]$GameDir
+    )
+    # NSIS /D= is the rest of the command line and must not be quoted.
+    # A space in that path is ignored by this installer, so map it to a drive letter.
+    $target = $GameDir.TrimEnd('\')
+    $mapped = $null
+    if ($target.Contains(' ')) {
+        foreach ($letter in @('T', 'U', 'V', 'W', 'S', 'R')) {
+            if (Test-Path -LiteralPath "${letter}:\") { continue }
+            & subst.exe "${letter}:" $target | Out-Null
+            if ($LASTEXITCODE -ne 0) { continue }
+            $mapped = $letter
+            $target = "${letter}:\"
+            break
+        }
+        if (-not $mapped) {
+            throw 'The game folder path contains a space, and subst could not map a drive letter.'
+        }
+    }
+    try {
+        Invoke-T2Installer -Exe $Archive -Arguments "/S /D=$target" | Out-Null
+    }
+    finally {
+        if ($mapped) { & subst.exe "${mapped}:" /D | Out-Null }
+    }
+}
+
 function Install-T2Game {
     $cache = Get-T2CacheDir
     $installer = Join-Path $cache $script:T2GameName
     Write-T2Log 'Downloading the freeware Tribes 2 installer (about 539 MB). This is the slow part.'
     Get-T2VerifiedFile -Destination $installer -Size $script:T2GameSize -Sha256 $script:T2GameSha256 -Md5 $script:T2GameMd5 -Url $script:T2GameUrl
-    Write-T2Log 'Running the game installer. Accept its default folder if it asks.'
-    Invoke-T2Installer -Exe $installer -Arguments '/s' | Out-Null
-    $found = Find-T2Existing
-    if ($found) { return $found }
-    Write-T2Log 'The silent install did not leave a game folder. The installer window is next. Use its default folder.'
-    Invoke-T2Installer -Exe $installer -Arguments '' | Out-Null
-    $found = Find-T2Existing
-    if (-not $found) { throw 'The installer finished but Tribes2.exe was not found. Re-run setup with -InstallPath pointing at the GameData folder.' }
-    return $found
+    # Wise /X needs a directory without spaces. Windows\Temp is that directory.
+    $flat = Join-Path $env:SystemRoot 'Temp\tribes2-wise'
+    $stage = Join-Path $env:SystemRoot 'Temp\tribes2-game'
+    if (Test-Path -LiteralPath $flat) { Remove-Item -LiteralPath $flat -Recurse -Force }
+    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $flat, $stage | Out-Null
+    Write-T2Log 'Extracting the game (Wise /X). This does not open the setup wizard.'
+    Invoke-T2Installer -Exe $installer -Arguments "/X $flat" | Out-Null
+    Copy-T2WiseLayout -FlatDir $flat -GameDir $stage
+    return $stage
 }
 
 function Install-T2Patch {
@@ -165,12 +187,7 @@ function Install-T2Patch {
     Write-T2Log "Downloading TribesNEXT patch $($patch.Id) ($($patch.Name))."
     Get-T2VerifiedFile -Destination $archive -Size $patch.Size -Sha256 $patch.Sha256 -Md5 $patch.Md5 -Url $patch.Url
     Write-T2Log "Applying the patch to $GameDir"
-    # NSIS /D must be last and must not be quoted, even when the path has spaces.
-    Invoke-T2Installer -Exe $archive -Arguments "/S /D=$GameDir" | Out-Null
-    if (-not (Test-T2PatchPresent -Root $GameDir -Choice $patch.Choice)) {
-        Write-T2Log 'Silent patch install did not land in the game folder. Trying the installer window.'
-        Invoke-T2Installer -Exe $archive -Arguments '' | Out-Null
-    }
+    Invoke-T2SilentPatch -Archive $archive -GameDir $GameDir
     if (-not (Test-T2PatchPresent -Root $GameDir -Choice $patch.Choice)) {
         throw "The patch installer did not put its files in $GameDir. Point it at that folder and run setup again."
     }
@@ -212,10 +229,6 @@ if (-not (Get-Command curl.exe -ErrorAction SilentlyContinue)) {
     throw 'curl.exe is required. It is included with Windows 10 and later.'
 }
 
-if ($InstallPath -and -not (Test-T2Install $InstallPath)) {
-    throw "$InstallPath does not contain Tribes2.exe and a base folder."
-}
-
 $existing = Find-T2Existing
 if ($existing) {
     $destination = $existing
@@ -232,8 +245,14 @@ if ($existing) {
 }
 else {
     Confirm-T2Terms
-    Write-T2Log 'No Tribes 2 install found. The freeware installer will choose its own folder.'
-    $destination = Install-T2Game
+    $destination = Get-T2DefaultGameDir
+    Write-T2Log "Installing Tribes 2 into $destination"
+    $stage = Install-T2Game
+    Install-T2Patch -GameDir $stage
+    if (Test-Path -LiteralPath $destination) { Remove-Item -LiteralPath $destination -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $destination | Out-Null
+    & robocopy.exe $stage $destination /E /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "Could not copy the game into $destination (robocopy $LASTEXITCODE)." }
     Write-T2Log "Installed Tribes 2 at $destination"
 }
 
@@ -280,4 +299,13 @@ Desktop icons:
 
 Game folder: $destination
 Settings:    $(Join-Path $configDir 'server.conf')
+Log:         $script:T2SetupLog
 "@
+}
+catch {
+    Write-T2SetupFailure $_
+    exit 1
+}
+finally {
+    try { Stop-Transcript | Out-Null } catch { Write-Verbose $_.Exception.Message }
+}

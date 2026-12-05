@@ -5,6 +5,12 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $root 'windows\lib\Common.ps1')
 
+$blank = [pscustomobject]@{}
+if ($null -ne (Get-UTPropertyValue $blank 'name')) { throw 'a missing property should be null' }
+if ($null -ne (Get-UTPropertyValue $null 'digest')) { throw 'a null object should be null' }
+$named = [pscustomobject]@{ name = 'v469e' }
+if ((Get-UTPropertyValue $named 'name') -ne 'v469e') { throw 'property value was not read' }
+
 $fixture = Get-Content -Raw -LiteralPath (Join-Path $root 'tests\fixtures\releases.json')
 $env:UT_RELEASES_JSON = $fixture
 $patch = Get-UTStablePatch -OperatingSystem windows
