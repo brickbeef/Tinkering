@@ -1,0 +1,90 @@
+// Generated from server.conf whenever the server starts.
+// Keeps a private server off the master list, fills the rotation, and
+// leaves telnet admin disabled. The next start overwrites this file.
+
+$HomeServer::Advertise = __ADVERTISE__;
+$HomeServer::MissionType = "__MISSION_TYPE__";
+$HomeServer::MapCount = __MAP_COUNT__;
+__MAP_LINES__
+
+package HomeServer
+{
+   function StartHeartbeat()
+   {
+      if ($HomeServer::Advertise)
+      {
+         Parent::StartHeartbeat();
+         return;
+      }
+      if (isEventPending($TNBeat))
+         cancel($TNBeat);
+      echo("-- Private server: not registering with the TribesNEXT master.");
+   }
+
+   function CreateServer(%mission, %missionType)
+   {
+      if (!$HomeServer::Advertise)
+         $playingOnline = false;
+      Parent::CreateServer(%mission, %missionType);
+      if (!$HomeServer::Advertise)
+      {
+         $playingOnline = false;
+         if (isFunction("stopHeartbeat"))
+            stopHeartbeat();
+         if (isEventPending($TNBeat))
+            cancel($TNBeat);
+      }
+   }
+
+   function CycleMissions()
+   {
+      if ($HomeServer::MapCount < 1)
+      {
+         Parent::CycleMissions();
+         return;
+      }
+      %next = 0;
+      for (%i = 0; %i < $HomeServer::MapCount; %i++)
+      {
+         if ($HomeServer::Map[%i] $= $CurrentMission)
+         {
+            %next = %i + 1;
+            break;
+         }
+      }
+      if (%next >= $HomeServer::MapCount)
+         %next = 0;
+      %map = $HomeServer::Map[%next];
+      %type = $HomeServer::MissionType;
+      $Host::Map = %map;
+      $Host::MissionType = %type;
+      loadMission(%map, %type, false);
+   }
+};
+
+function HomeServerArm()
+{
+   if (isActivePackage(HomeServer))
+      deactivatePackage(HomeServer);
+   activatePackage(HomeServer);
+   if (!$HomeServer::Advertise && isObject(ServerGroup))
+   {
+      if (isFunction("stopHeartbeat"))
+         stopHeartbeat();
+      if (isEventPending($TNBeat))
+         cancel($TNBeat);
+   }
+}
+
+if ($LaunchMode $= "DedicatedServer")
+{
+   $pref::Net::PacketRateToClient = 32;
+   $pref::Net::PacketRateToServer = 32;
+   $pref::Net::PacketSize = 450;
+   if (isFunction("SetPerfCounterEnable"))
+      SetPerfCounterEnable(0);
+}
+
+HomeServerArm();
+schedule(0, 0, "HomeServerArm");
+schedule(1000, 0, "HomeServerArm");

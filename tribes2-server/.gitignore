@@ -1,0 +1,25 @@
+# Generated on each machine. Contains the admin and join passwords.
+config/local.env
+
+# Runtime leftovers if a script is pointed at this tree by mistake.
+*.log
+*.pid
+cache/
+downloads/
+wineprefix/
+
+# Game data and patch installers must never be committed.
+*.exe
+*.dll
+*.vl2
+*.vl2.bak
+*.dso
+*.cs.dso
+tribes2gsi*
+TribesNext*
+TribesNEXT*
+IFC22*
+t2dll*
+msvcrt-ruby*
+rubyintersect*
+SierraUp*

@@ -1,0 +1,164 @@
+# Tribes 2 bot server
+
+A private Tribes 2 dedicated server: CTF, stock AI bots on both teams, and the same settings on Windows and Linux. No game files are stored in this folder. Setup downloads them when you do not already have the game.
+
+Tribes 2 is a Windows game. On Linux the service runs it with Wine.
+
+## What you need to do
+
+On the Windows PC:
+
+1. Run setup once as Administrator. Double-click `windows\setup.cmd` and approve the prompt, or open Terminal (Admin) and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\setup.ps1` from this folder. Type `YES` when it asks you to accept the freeware download and the patch license. The download is about 539 MB.
+2. Save the printed passwords. The admin password is for the in-game console. The game password is what players type to join. They are not shown again.
+3. Double-click **Tribes 2 Server** on the desktop. Leave that window open while you play.
+4. Double-click **Join Tribes 2** to play on this PC. The first time, create a free TribesNEXT account in the game. If the game asks for a server password, type the game password. A friend on the same home network opens Tribes 2 and connects to your PC's address (for example `192.168.1.20:28000`) with that password. From the console that is `JoinGame("192.168.1.20:28000");`.
+5. Optionally, let a friend connect from outside the house. Use Tailscale (or another VPN) so you do not have to open the router. Port forwarding is the other option, described below.
+
+**Stop Tribes 2** on the desktop stops the server. Closing the server window does the same.
+
+## Where the game comes from
+
+Sierra and Dynamix released Tribes 2 as freeware in 2004. The TribesNEXT project (https://www.tribesnext.com/) is the community login and master server that replaced the old WON service, and its home page is the canonical download page. Checked on 5 December 2026.
+
+The "Download TRIBES 2 (539mb)" button on that page points at:
+
+- https://depot.tribes2.net/legacy/tribes2gsi.exe
+
+That file is 564721416 bytes. Its MD5 is `93460541ddd3bdff9b30829ba04f2186`, the same checksum the TribesNEXT Linux-server thread has quoted since 2010. Its SHA-256, computed from that download on 5 December 2026, is `fe054cc0263a5a97e54d793a898ce9a471a8a5c76ad9920a64810e614b9ad58d`. Setup refuses the file if either hash does not match. It does not try any other site.
+
+The installer is the GameSpy/Wise freeware setup. It includes build 25034, which is the build the patch requires. Setup runs it and then finds `Tribes2.exe`. The folder that contains `Tribes2.exe` and `base` is the one the scripts use. Pass `-InstallPath "D:\Dynamix\Tribes2\GameData"` if you already have that folder.
+
+## The patch
+
+You need a TribesNEXT patch for logins. The home page, on 5 December 2026, still labels **RC2a** as the stable patch and tells you to apply it to play online. It also links a newer preview for modern PCs.
+
+| Patch | What it is | File |
+| --- | --- | --- |
+| Preview, installed by default | Newest patch. Installer file version **2025.9.22.1**, dated 22 September 2025. The publish post says it is RC2-compatible and that Wine works. | https://www.tribesnext.com/files/TribesNEXT_20250922_preview.exe |
+| RC2a, optional | The build the website still calls stable. The file on the site was last modified 25 September 2024. It is not the 2009 binary: the old MD5 no longer matches. | https://www.tribesnext.com/files/TribesNext_rc2a.exe |
+
+Setup installs the preview. Both hashes are checked before the installer runs. The preview SHA-256 is `8ddeffa98416ee82e607b044e39209524f380a9aaf5065d37d9566b49759d86d` (6428104 bytes, MD5 `28c9a242c26e08124553941b6a758d3e`). The RC2a SHA-256 is `1425a61a31b521322766c14ad0f8a17b846405f75a5bcdd631e8d9adfe4bb7d5` (771296 bytes, MD5 `6ab4600aa0ea70861f7fe86fae63cf71`).
+
+The preview asks for a CPU with AVX (roughly 2011 or newer). To install RC2a instead, set `T2_PATCH` to `rc2a` or `stable` before setup. On Linux, RC2a has a long history of needing a replacement Ruby DLL under Wine. The preview is the one this folder uses there for that reason. Use the same patch on the server and on every player's PC.
+
+Publish post for the preview: https://www.tribesnext.com/forum/discussion/4430/preview-qol-fixes-update
+
+## Change maps, bots, and passwords
+
+Edit `config\server.conf` on Windows. On the Linux server the same file is copied to `/opt/tribes2/server/config/server.conf` the first time setup runs. Restart the server after saving.
+
+| What you want | What to change |
+| --- | --- |
+| Server name | `server_name` |
+| Bots | `bot_count` is how many bots are in the match. `8` is four against four. They stay when you join. `0` turns bots off. |
+| Room for people | `max_players` includes the bots. It must be higher than `bot_count`. The default `12` leaves four slots for people. |
+| Bot skill | `bot_skill` from 0 to 7. `0` is the easiest the game allows. `7` is `0.99`, the top of the range server guides use. `4` is the middle (`0.57`). |
+| Game type | `mission_type`. `CTF` is the default. Stock bots also have navigation graphs for some DM, Hunters, TeamHunters, and Bounty maps. |
+| Maps | `maps`, separated by commas, without `.mis`. The first map is the one the server starts on. The name must match the mission file, including capitals. |
+| Match length | `time_limit` in minutes. `0` means the clock does not end the match. The score target is inside each map. |
+| Friendly fire | `team_damage`. `0` is off. `1` is full damage to teammates. |
+| Passwords | Open `local.env` (Windows: `config\local.env`, Linux: `/opt/tribes2/server/config/local.env`). Change `ADMIN_PASSWORD` or `GAME_PASSWORD`, save, and start the server again. Do not put passwords in `server.conf`. |
+| Show the passwords again | Windows: `setup.ps1 -ShowPasswords`. Linux: `sudo ./linux/setup.sh --show-passwords`. |
+
+Admin is in the game, not on a network port. Join the server, open the console (the tilde key), and type `SAD("your-admin-password");` including the quotes and the semicolon. This setup does not enable telnet, and it does not open a TCP port.
+
+The default maps are `Sanctuary`, `RiverDance`, `Minotaur`, and `DustToDust`. Those four are CTF, and the freeware installer contains a `terrains\<name>.nav` file for each of them. Stock bots do nothing useful on a map without that graph. `Katabatic`, `Slapdash`, `ThinIce`, and `BeggarsRun` are in the installer as terrain, and they do not have a `.nav` file there, so they are not in the default rotation. Other loose navigation graphs in that installer are `Casern_Cavite`, `Fracas`, `Talus`, `Underhill`, and `Whiteout`, plus two training maps. A 2009 dedicated-server example uses Casern Cavite for DM, Hunters, and Bounty, Talus for Bounty, and Underhill and Whiteout for DM and Bounty. The mission headers themselves are packed inside the installer, so those mode names were not re-read from each `.mis`.
+
+## Staying off the public server list
+
+`advertise=false` is the default. The generated prefs point `$Host::TN::master` at `master.invalid` (a name that does not resolve) and the startup script replaces `StartHeartbeat` so it does not register the server. The launch command does not include `-online`. Strangers will not find the server in the in-game browser. People who know the address and the game password can still join.
+
+The patch still does its own outbound "what is my address" request. That is not a server listing. The listing request is the heartbeat to `/add/<port>`, and that is the call this setup suppresses.
+
+Set `advertise=true` and restart when you want it listed. The launch command then includes `-online`, the master is `master.tribesnext.com`, and heartbeats go out every 5 minutes. The server has to be reachable on UDP 28000 from the internet before the master will keep it on the list.
+
+`-nologin` is not used. On some builds that flag is a LAN-only mode, and a Tailscale address is not a home-LAN address.
+
+## Linux home server
+
+Copy this folder to the Linux machine, then:
+
+```bash
+sudo ./linux/setup.sh
+```
+
+Type `YES` at the download prompt. Setup installs curl and Wine if they are missing, creates an unprivileged user named `tribes2`, downloads the same installer and the preview patch, and registers a systemd service. The service runs `Tribes2.exe` under Wine as that user, on a virtual display (`xvfb-run`), never as root. There is no native TribesNEXT server. The TribesNEXT Linux thread says the native Linux build cannot use the patch.
+
+```bash
+sudo systemctl status tribes2
+sudo systemctl stop tribes2
+sudo systemctl start tribes2
+journalctl -u tribes2 -e
+```
+
+The dedicated-server window is that journal. Re-running setup updates the scripts and does not replace `server.conf` or the passwords.
+
+Wine is a 32-bit Windows loader. If setup says the prefix could not be created, install 32-bit Wine (`sudo dpkg --add-architecture i386` and the `wine32` package on Debian or Ubuntu) and run it again. The preview also wants an AVX CPU.
+
+Edit `/opt/tribes2/server/config/server.conf` and restart the service.
+
+## Firewall
+
+Windows setup adds one inbound rule, scoped to `Tribes2.exe`, for UDP on the game port (28000 with the default). It does not open TCP. It does not open a range. If you change `port` in `server.conf`, run setup again so the rule matches.
+
+On Linux, setup prints the rule and does not change the firewall unless you pass `--apply-firewall`. That flag adds a ufw rule. It does not turn ufw on. Do not enable ufw on a machine you reach over SSH until you know SSH is allowed.
+
+```bash
+sudo ./linux/firewall.sh --apply
+```
+
+With the default port:
+
+```bash
+ufw allow proto udp from any to any port 28000 comment 'Tribes 2 server'
+```
+
+The same idea with iptables, without flushing anything already there:
+
+```bash
+iptables -A INPUT -p udp --dport 28000 -j ACCEPT
+```
+
+The Linux rule is the port, not the program. The server is `wine` on that side, and a rule for every Wine process would be wider than this game.
+
+## Friends from outside the house
+
+The safer way is a VPN. Install [Tailscale](https://tailscale.com/) (or another VPN you already use) on the server PC and on your friend's PC. They join your tailnet, then connect to the server's Tailscale address, for example `100.x.y.z:28000`, with the game password. You do not open the router, and with `advertise=false` the server stays off the public list. The game password still matters: it is what stops other people on the tailnet from walking in.
+
+The preview's connection check treats an address whose first two characters are `10` as a private network when the other side matches. A Tailscale address starts with `100.`, so a friend connecting to the server's Tailscale address from their own Tailscale address passes that check. Connecting to `192.168.x.x` from another `192.168.x.x` machine does too.
+
+Port forwarding is the other option. On the home router, forward UDP **28000** only, to the server PC. Do not forward TCP. Do not forward a telnet port. There isn't one. Your friend connects to your public IP address and port 28000, with the game password. If the game says the connection looks like a man-in-the-middle, the address they typed is not one the server considers its own. Use the Tailscale address, or the public address the server actually has.
+
+## Troubleshooting
+
+- **The server window closes at once.** Read the console text in that window, or `journalctl -u tribes2 -e` on Linux. A mission name that does not match a file is the usual cause. `RiverDance` has a capital D.
+- **Bots stand still or never appear.** That map has no navigation graph. Use a name from `server.conf`, or build one with `Tribes2.exe -navBuild MapName CTF` and keep the `.nav` it writes.
+- **Nobody can join.** The server window has to stay open. The friend needs the game password and the TribesNEXT patch. A VPN or a forwarded UDP port is required from outside the house.
+- **The join shortcut sits on the menu.** Create the TribesNEXT account first, then join again. Or open the console and type `JoinGame("127.0.0.1:28000");`.
+- **A friend is told the server is not reasonable.** They reached a different address than the one the server expects. Use the Tailscale address from another Tailscale machine, or the server's real public address.
+- **Setup says the checksum failed.** Do not replace the URL with a link from a comment. The hashes above are the files from tribesnext.com and depot.tribes2.net.
+- **Linux will not start.** The service user must be able to read the game folder and write the Wine prefix. `journalctl -u tribes2 -e` shows the reason. RC2a under Wine is the build that historically needed a Ruby DLL swap; use the preview unless you set `T2_PATCH=rc2a` on purpose.
+
+## Versions and sources
+
+Checked on 5 December 2026.
+
+| What | Which version | Where |
+| --- | --- | --- |
+| Freeware game | Installer dated 29 November 2023 on the server, 564721416 bytes, build 25034 inside | https://depot.tribes2.net/legacy/tribes2gsi.exe linked from https://www.tribesnext.com/ |
+| Patch this setup installs | Preview **2025.9.22.1** | https://www.tribesnext.com/files/TribesNEXT_20250922_preview.exe |
+| Stable patch that was not selected by default | RC2a, file last modified 25 September 2024 | https://www.tribesnext.com/files/TribesNext_rc2a.exe |
+| Why the preview is the default | Newest patch, RC2-compatible, and the post says Wine works | https://www.tribesnext.com/forum/discussion/4430/preview-qol-fixes-update |
+| Only UDP 28000 is required | TribesNEXT FAQ | https://www.tribesnext.com/ |
+| Dedicated server, bots, join password, no master listing with `-nologin` | Community server FAQ. This setup does not pass `-nologin`; it suppresses the heartbeat instead | https://www.tribesnext.com/forum/discussion/306/server-setup |
+| Heartbeat posts to `/add/<port>` unless the script replaces `StartHeartbeat` | `t2csri/serverList.cs` inside the preview | the preview installer |
+| Bots need `terrains/<mission>.nav` | Tribes 2 modding handbook, matching the files named in the freeware installer | https://modding.tribes2wiki.com/05-gameplay-systems/ai-bots.html |
+| Linux needs Wine | TribesNEXT Linux server thread | https://www.tribesnext.com/forum/discussion/762/linux-server-setup |
+| Admin command | `SAD("password");` in the game console | the same server FAQ |
+| Private-address check used for Tailscale | `ipv4_reasonableConnection` in the preview's `t2csri/ipv4.cs` | the preview installer |
+
+## What was not run against a real game
+
+The shell scripts were checked with shellcheck. The PowerShell scripts were checked with PSScriptAnalyzer, and the renderer was run on both Linux and Windows PowerShell against the shared templates. The freeware installer and both patches were downloaded and their size, SHA-256, and MD5 were checked. The preview's `serverList.cs` and `ipv4.cs` were read, and the installer's terrain file list was read, so the ports, the heartbeat, and the default bot maps match those files.
+
+`Tribes2.exe` was not started. The Wise installer, the NSIS patch installer, the Windows firewall rule, the desktop shortcuts, and the systemd service were not exercised on a Windows PC or under Wine.
