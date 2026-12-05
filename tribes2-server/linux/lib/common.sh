@@ -12,6 +12,10 @@ T2_GAME_SIZE=564721416
 T2_GAME_SHA256=fe054cc0263a5a97e54d793a898ce9a471a8a5c76ad9920a64810e614b9ad58d
 T2_GAME_MD5=93460541ddd3bdff9b30829ba04f2186
 T2_GAME_NAME="tribes2gsi.exe"
+# Tribes2.exe after a correct GameData layout, before the TribesNEXT patch.
+# The preview patch does not change this file. Checked 5 December 2026.
+T2_EXE_SIZE=4354048
+T2_EXE_SHA256=7ad1d40a6aa74a25d089af6bd6f34fcc20a172fd5932ded82c69fca673e7f8f9
 
 # Latest TribesNEXT patch on 5 December 2026. The tribesnext.com home page
 # still calls RC2a the stable patch and points here for modern systems.
@@ -553,6 +557,62 @@ t2_patch_present() {
 
 t2_pid_file() {
   printf '%s/HomeServer.pid' "$1"
+}
+
+t2_layout_file() {
+  local config_dir root
+  config_dir=$(t2_config_dir)
+  if [[ -f $config_dir/wise-layout.txt ]]; then
+    printf '%s\n' "$config_dir/wise-layout.txt"
+    return 0
+  fi
+  root=$(t2_project_root)
+  printf '%s\n' "$root/config/wise-layout.txt"
+}
+
+# $1 is the flat Wise /X directory. $2 is the GameData folder to create.
+# wise-layout.txt maps each base name to its path. Names in this installer are unique.
+t2_apply_wise_layout() {
+  local flat=$1 dest=$2
+  local layout line base rel key src found=0 expected=0
+  layout=$(t2_layout_file)
+  [[ -f $layout ]] || t2_die "Missing $layout"
+  [[ -d $flat ]] || t2_die "Missing extract folder $flat"
+  mkdir -p -- "$dest"
+  local -A wanted=()
+  while IFS= read -r line || [[ -n $line ]]; do
+    line=${line%$'\r'}
+    [[ $line =~ ^[[:space:]]*# ]] && continue
+    [[ -z $line ]] && continue
+    [[ $line == *$'\t'* ]] || t2_die "Bad layout line: $line"
+    base=${line%%$'\t'*}
+    rel=${line#*$'\t'}
+    [[ -n $base && -n $rel ]] || t2_die "Bad layout line: $line"
+    [[ $rel != /* && $rel != *$'\n'* && $rel != *..* ]] || t2_die "Layout path escapes the game folder: $rel"
+    wanted[${base,,}]=$rel
+    expected=$((expected + 1))
+  done <"$layout"
+  (( expected > 0 )) || t2_die "The layout file is empty."
+  shopt -s nullglob
+  for src in "$flat"/*; do
+    [[ -f $src ]] || continue
+    key=$(basename -- "$src")
+    key=${key,,}
+    if [[ -v wanted[$key] ]]; then
+      rel=${wanted[$key]}
+      mkdir -p -- "$dest/$(dirname -- "$rel")"
+      cp -f -- "$src" "$dest/$rel"
+      found=$((found + 1))
+    fi
+  done
+  shopt -u nullglob
+  (( found == expected )) || t2_die "The extract is missing files. Copied $found of $expected."
+  [[ -f $dest/Tribes2.exe ]] || t2_die "Tribes2.exe was not laid out."
+  local sha size
+  size=$(t2_file_size "$dest/Tribes2.exe")
+  [[ $size == "$T2_EXE_SIZE" ]] || t2_die "Tribes2.exe size was $size, expected $T2_EXE_SIZE."
+  sha=$(t2_sha256 "$dest/Tribes2.exe")
+  [[ ${sha,,} == "${T2_EXE_SHA256,,}" ]] || t2_die "Tribes2.exe did not match the expected hash."
 }
 
 t2_read_server_config() {

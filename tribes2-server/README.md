@@ -8,7 +8,7 @@ Tribes 2 is a Windows game. On Linux the service runs it with Wine.
 
 On the Windows PC:
 
-1. Run setup once as Administrator. Double-click `windows\setup.cmd` and approve the prompt, or open Terminal (Admin) and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\setup.ps1` from this folder. Type `YES` when it asks you to accept the freeware download and the patch license. The download is about 539 MB.
+1. Run setup once as Administrator. Double-click `windows\setup.cmd` and approve the prompt, or open Terminal (Admin) and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\setup.ps1` from this folder. Type `YES` when it asks you to accept the freeware download and the patch license. The download is about 539 MB. Setup extracts the game into `tribes2-server\game` and applies the patch there. It does not open the setup wizards, and it does not search the rest of the PC. The window stays open until you press a key. If it fails, the message names `%LOCALAPPDATA%\tribes2-server\setup.log`.
 2. Save the printed passwords. The admin password is for the in-game console. The game password is what players type to join. They are not shown again.
 3. Double-click **Tribes 2 Server** on the desktop. Leave that window open while you play.
 4. Double-click **Join Tribes 2** to play on this PC. The first time, create a free TribesNEXT account in the game. If the game asks for a server password, type the game password. A friend on the same home network opens Tribes 2 and connects to your PC's address (for example `192.168.1.20:28000`) with that password. From the console that is `JoinGame("192.168.1.20:28000");`.
@@ -26,7 +26,7 @@ The "Download TRIBES 2 (539mb)" button on that page points at:
 
 That file is 564721416 bytes. Its MD5 is `93460541ddd3bdff9b30829ba04f2186`, the same checksum the TribesNEXT Linux-server thread has quoted since 2010. Its SHA-256, computed from that download on 5 December 2026, is `fe054cc0263a5a97e54d793a898ce9a471a8a5c76ad9920a64810e614b9ad58d`. Setup refuses the file if either hash does not match. It does not try any other site.
 
-The installer is the GameSpy/Wise freeware setup. It includes build 25034, which is the build the patch requires. Setup runs it and then finds `Tribes2.exe`. The folder that contains `Tribes2.exe` and `base` is the one the scripts use. Pass `-InstallPath "D:\Dynamix\Tribes2\GameData"` if you already have that folder.
+The installer is a Wise Installation System setup (the stub says "Wise Installation Wizard", version 8 style). It includes build 25034, which is the build the patch requires. Wise's own switch `/X directory` extracts the cabinet without the wizard. That extract uses each file's base name, so setup then copies the files into the GameData layout from `config\wise-layout.txt` (the paths in the installer's WiseScript). The folder that contains `Tribes2.exe` and `base` is `tribes2-server\game`. Pass `-InstallPath "D:\Games\Tribes2\GameData"` only if you already have a folder and want setup to patch that one instead.
 
 ## The patch
 
@@ -62,7 +62,7 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 
 Admin is in the game, not on a network port. Join the server, open the console (the tilde key), and type `SAD("your-admin-password");` including the quotes and the semicolon. This setup does not enable telnet, and it does not open a TCP port.
 
-The default maps are `Sanctuary`, `RiverDance`, `Minotaur`, and `DustToDust`. Those four are CTF, and the freeware installer contains a `terrains\<name>.nav` file for each of them. Stock bots do nothing useful on a map without that graph. `Katabatic`, `Slapdash`, `ThinIce`, and `BeggarsRun` are in the installer as terrain, and they do not have a `.nav` file there, so they are not in the default rotation. Other loose navigation graphs in that installer are `Casern_Cavite`, `Fracas`, `Talus`, `Underhill`, and `Whiteout`, plus two training maps. A 2009 dedicated-server example uses Casern Cavite for DM, Hunters, and Bounty, Talus for Bounty, and Underhill and Whiteout for DM and Bounty. The mission headers themselves are packed inside the installer, so those mode names were not re-read from each `.mis`.
+The default maps are `Katabatic`, `Sanctuary`, `RiverDance`, `Minotaur`, `DustToDust`, `BeggarsRun`, and `Tombstone`. Stock bots need a `terrains\<name>.nav` graph. Those graphs are inside `base\missions.vl2`, not loose files next to the exe. That archive has 26 of them, including Katabatic and BeggarsRun. `Slapdash` and `ThinIce` are not among them, so they are not in the default rotation. `RiverDance` has a capital D.
 
 ## Staying off the public server list
 
@@ -76,7 +76,7 @@ Set `advertise=true` and restart when you want it listed. The launch command the
 
 ## Linux home server
 
-Copy this folder to the Linux machine, then:
+Copy this folder to the Linux machine. Setup extracts the same Wise cabinet with `/X`, lays out `/opt/tribes2/game`, and applies the patch with NSIS `/S`. It does not search the disk for an old install. Then:
 
 ```bash
 sudo ./linux/setup.sh
@@ -157,8 +157,8 @@ Checked on 5 December 2026.
 | Admin command | `SAD("password");` in the game console | the same server FAQ |
 | Private-address check used for Tailscale | `ipv4_reasonableConnection` in the preview's `t2csri/ipv4.cs` | the preview installer |
 
-## What was not run against a real game
+## What was run, and what was not
 
-The shell scripts were checked with shellcheck. The PowerShell scripts were checked with PSScriptAnalyzer, and the renderer was run on both Linux and Windows PowerShell against the shared templates. The freeware installer and both patches were downloaded and their size, SHA-256, and MD5 were checked. The preview's `serverList.cs` and `ipv4.cs` were read, and the installer's terrain file list was read, so the ports, the heartbeat, and the default bot maps match those files.
+Shellcheck, PSScriptAnalyzer, and the config renderer were run. On this machine, Wise `/X` extracted `tribes2gsi.exe` under Wine without any wizard clicks, and the laid-out `Tribes2.exe` matched SHA-256 `7ad1d40a6aa74a25d089af6bd6f34fcc20a172fd5932ded82c69fca673e7f8f9`. The preview installer was then run as `TribesNEXT_20250922_preview.exe /S /D=C:\t2gd`. It exited 0, wrote `IFC22.dll` and `base\t2csri.vl2`, and left that `Tribes2.exe` hash unchanged. A path with a space was not accepted by `/D=`, so setup maps those folders with `subst` or stages the install under `C:\Windows\Temp`. The 26 bot graphs were listed from `base\missions.vl2`.
 
-`Tribes2.exe` was not started. The Wise installer, the NSIS patch installer, the Windows firewall rule, the desktop shortcuts, and the systemd service were not exercised on a Windows PC or under Wine.
+`Tribes2.exe` was not started as a server. The Windows firewall rule, the desktop shortcuts, and the systemd service were not exercised. Windows PowerShell 5.1 itself was not available here. The strict-mode crash on the Uninstall registry keys is avoided because setup no longer reads those keys, and the same `.PSObject.Properties.Name` lookup in the UT99 scripts now uses the property indexer.

@@ -64,7 +64,7 @@ game=$tmp/GameData
 map=$(t2_render_files "$game")
 prefs=$game/base/prefs/ServerPrefs.cs
 auto=$game/base/scripts/autoexec/zz-home-server.cs
-[[ $map == "Sanctuary" ]] || {
+[[ $map == "Katabatic" ]] || {
   echo "unexpected start map: $map" >&2
   exit 1
 }
@@ -89,7 +89,7 @@ require '$Host::BotCount = 8;' "$prefs"
 require '$Host::BotsEnabled = 1;' "$prefs"
 require '$Host::MinBotDifficulty = 0.57;' "$prefs"
 require '$Host::MaxBotDifficulty = 0.57;' "$prefs"
-require '$Host::Map = "Sanctuary";' "$prefs"
+require '$Host::Map = "Katabatic";' "$prefs"
 require '$Host::MissionType = "CTF";' "$prefs"
 require '$Host::Password = "GamePass1234567890";' "$prefs"
 require '$Host::AdminPassword = "AdminPass1234567890";' "$prefs"
@@ -99,8 +99,8 @@ require '$Host::TN::master = "master.invalid";' "$prefs"
 require '$Host::TN::beat = 1440;' "$prefs"
 require '$playingOnline = false;' "$prefs"
 require '$HomeServer::Advertise = false;' "$auto"
-require '$HomeServer::Map[0] = "Sanctuary";' "$auto"
-require '$HomeServer::Map[3] = "DustToDust";' "$auto"
+require '$HomeServer::Map[0] = "Katabatic";' "$auto"
+require '$HomeServer::Map[3] = "Minotaur";' "$auto"
 require 'function StartHeartbeat()' "$auto"
 require 'function CycleMissions()' "$auto"
 require 'loadMission(%map, %type, false);' "$auto"
@@ -114,7 +114,7 @@ reject '__' "$prefs"
 reject '__' "$auto"
 
 args=$(t2_launch_args)
-[[ $args == "-dedicated -mod base -mission Sanctuary CTF -bot 8" ]] || {
+[[ $args == "-dedicated -mod base -mission Katabatic CTF -bot 8" ]] || {
   echo "unexpected launch: $args" >&2
   exit 1
 }
@@ -131,7 +131,7 @@ require '$Host::TN::beat = 5;' "$prefs"
 require '$playingOnline = true;' "$prefs"
 require '$HomeServer::Advertise = true;' "$auto"
 args=$(t2_launch_args)
-[[ $args == "-online -dedicated -mod base -mission Sanctuary CTF -bot 8" ]] || {
+[[ $args == "-online -dedicated -mod base -mission Katabatic CTF -bot 8" ]] || {
   echo "unexpected public launch: $args" >&2
   exit 1
 }
@@ -164,5 +164,23 @@ require 'GamePass1234567890' "$join"
 require 'DedicatedServer' "$join"
 reject 'telnetsetparameters' "$join"
 reject 'TelnetPort' "$join"
+
+layout=$(t2_layout_file)
+[[ -f $layout ]] || { echo "missing layout"; exit 1; }
+flat=$tmp/flat
+mkdir -p -- "$flat"
+# One real file name from the layout, plus a file the layout ignores.
+printf 'x' >"$flat/Tribes2.exe"
+printf 'y' >"$flat/base.vl2"
+printf 'z' >"$flat/not-a-game-file.bin"
+# The hash check needs the real size, so this fake tree must fail closed.
+if ( t2_apply_wise_layout "$flat" "$tmp/game" >/dev/null 2>"$tmp/layout-err" ); then
+  echo "a short Tribes2.exe was accepted" >&2
+  exit 1
+fi
+grep -q "missing files" "$tmp/layout-err"
+# The manifest itself stays inside the game folder and names both files.
+grep -q $'^Tribes2.exe\tTribes2.exe$' "$layout"
+grep -q $'^base.vl2\tbase/base.vl2$' "$layout"
 
 echo "render-config.sh: ok"

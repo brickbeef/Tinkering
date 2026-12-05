@@ -11,6 +11,36 @@ param(
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
+$script:UTSetupLog = Join-Path $env:LOCALAPPDATA 'ut99-tdm\setup.log'
+$logDir = Split-Path -Parent $script:UTSetupLog
+if (-not (Test-Path -LiteralPath $logDir)) {
+    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+}
+try { Start-Transcript -Path $script:UTSetupLog -Append | Out-Null } catch {
+    Write-Host "Could not write the setup log: $script:UTSetupLog"
+}
+
+function Write-UTSetupFailure {
+    param($ErrorRecord)
+    $line = 0
+    if ($ErrorRecord.InvocationInfo -and $ErrorRecord.InvocationInfo.ScriptLineNumber) {
+        $line = $ErrorRecord.InvocationInfo.ScriptLineNumber
+    }
+    Write-Host ''
+    Write-Host "Setup failed at line $line."
+    if ($ErrorRecord.InvocationInfo -and $ErrorRecord.InvocationInfo.PositionMessage) {
+        Write-Host $ErrorRecord.InvocationInfo.PositionMessage
+    }
+    Write-Host $ErrorRecord.Exception.ToString()
+    if ($ErrorRecord.ScriptStackTrace) {
+        Write-Host $ErrorRecord.ScriptStackTrace
+    }
+    Write-Host "Log: $script:UTSetupLog"
+}
+
+try {
+Unblock-File -LiteralPath (Join-Path $PSScriptRoot 'lib\Common.ps1') -ErrorAction SilentlyContinue
+Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
 . (Join-Path $PSScriptRoot 'lib\Common.ps1')
 
 function Test-UTAdmin {
@@ -21,13 +51,16 @@ function Test-UTAdmin {
 
 if (-not (Test-UTAdmin)) {
     Write-UTLog 'Setup needs Administrator so it can install the game and add a firewall rule.'
-    $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath)
-    if ($InstallPath) { $argList += @('-InstallPath', $InstallPath) }
-    if ($AcceptTos) { $argList += '-AcceptTos' }
-    if ($ForceStablePatch) { $argList += '-ForceStablePatch' }
-    if ($ShowPasswords) { $argList += '-ShowPasswords' }
-    Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argList -Wait
-    return
+    # Relaunch setup.cmd so the elevated window stays open on failure.
+    $cmdArgs = New-Object System.Collections.Generic.List[string]
+    if ($InstallPath) { $cmdArgs.Add("-InstallPath `"$InstallPath`"") }
+    if ($AcceptTos) { $cmdArgs.Add('-AcceptTos') }
+    if ($ForceStablePatch) { $cmdArgs.Add('-ForceStablePatch') }
+    if ($ShowPasswords) { $cmdArgs.Add('-ShowPasswords') }
+    try { Stop-Transcript | Out-Null } catch { Write-Verbose $_.Exception.Message }
+    $elevated = Start-Process -FilePath (Join-Path $PSScriptRoot 'setup.cmd') -ArgumentList ($cmdArgs -join ' ') -Verb RunAs -Wait -PassThru
+    if (-not $elevated) { exit 1 }
+    exit $elevated.ExitCode
 }
 
 function Confirm-UTTerms {
@@ -352,4 +385,13 @@ Desktop icons:
 
 Game folder: $destination
 Settings:    $(Join-Path $configDir 'server.conf')
+Log:         $script:UTSetupLog
 "@
+}
+catch {
+    Write-UTSetupFailure $_
+    exit 1
+}
+finally {
+    try { Stop-Transcript | Out-Null } catch { Write-Verbose $_.Exception.Message }
+}

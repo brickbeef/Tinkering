@@ -36,7 +36,7 @@ try {
     Read-T2ConfFile -Path (Join-Path $tmp 'local.env') -Target $script:LocalConf
     $game = Join-Path $tmp 'GameData'
     $map = Write-T2RenderedFiles -GameDir $game
-    if ($map -ne 'Sanctuary') { throw "unexpected start map: $map" }
+    if ($map -ne 'Katabatic') { throw "unexpected start map: $map" }
     $prefs = Get-Content -Raw -LiteralPath (Join-Path $game 'base\prefs\ServerPrefs.cs')
     $auto = Get-Content -Raw -LiteralPath (Join-Path $game 'base\scripts\autoexec\zz-home-server.cs')
     foreach ($needle in @(
@@ -51,8 +51,8 @@ try {
             '$Host::TN::master = "master.invalid";'
             '$Host::TN::beat = 1440;'
             '$playingOnline = false;'
-            '$HomeServer::Map[0] = "Sanctuary";'
-            '$HomeServer::Map[3] = "DustToDust";'
+            '$HomeServer::Map[0] = "Katabatic";'
+            '$HomeServer::Map[3] = "Minotaur";'
             'function StartHeartbeat()'
             'not registering with the TribesNEXT master'
         )) {
@@ -65,7 +65,7 @@ try {
     }
     if ($prefs.Contains('__') -or $auto.Contains('__')) { throw 'unfilled placeholder' }
     $launch = Get-T2LaunchArgs
-    if ($launch -ne '-dedicated -mod base -mission Sanctuary CTF -bot 8') {
+    if ($launch -ne '-dedicated -mod base -mission Katabatic CTF -bot 8') {
         throw "unexpected launch: $launch"
     }
     if ($launch.Contains('-online') -or $launch.Contains('telnet') -or $launch.Contains('-nologin')) {
@@ -79,7 +79,7 @@ try {
     if ($prefs.Contains('$Host::TN::master = "master.tribesnext.com";') -eq $false) { throw 'public master missing' }
     if ($auto.Contains('$HomeServer::Advertise = true;') -eq $false) { throw 'advertise flag missing' }
     $launch = Get-T2LaunchArgs
-    if ($launch -ne '-online -dedicated -mod base -mission Sanctuary CTF -bot 8') {
+    if ($launch -ne '-online -dedicated -mod base -mission Katabatic CTF -bot 8') {
         throw "unexpected public launch: $launch"
     }
     if ($prefs.Contains('__') -or $auto.Contains('__')) { throw 'unfilled placeholder' }
@@ -96,6 +96,11 @@ try {
     $failed = $false
     try { Test-T2ServerConf } catch { $failed = $true }
     if (-not $failed) { throw 'max_players equal to bot_count was accepted' }
+
+    $layout = Get-T2WiseLayout
+    if ($layout['tribes2.exe'] -ne 'Tribes2.exe') { throw 'layout missing Tribes2.exe' }
+    if ($layout['base.vl2'] -ne 'base/base.vl2') { throw 'layout missing base.vl2' }
+    if (-not $preview.Name) { throw 'patch spec has no file name' }
 
     Write-Host 'render-config.ps1: ok'
 }

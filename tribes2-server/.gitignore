@@ -8,6 +8,9 @@ cache/
 downloads/
 wineprefix/
 
+# Default install directory and anything setup extracts next to the scripts.
+game/
+
 # Game data and patch installers must never be committed.
 *.exe
 *.dll

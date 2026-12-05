@@ -147,17 +147,8 @@ init_wine() {
   fi
 }
 
-find_install_under() {
-  local root=$1 exe dir
-  [[ -d $root ]] || return 1
-  while IFS= read -r exe; do
-    dir=$(dirname -- "$exe")
-    if t2_is_install "$dir"; then
-      printf '%s\n' "$dir"
-      return 0
-    fi
-  done < <(find "$root" -type f -iname 'Tribes2.exe' 2>/dev/null || true)
-  return 1
+default_game_dir() {
+  printf '%s\n' "${T2_GAME_DIR:-/opt/tribes2/game}"
 }
 
 find_existing() {
@@ -168,20 +159,17 @@ find_existing() {
     fi
     return 1
   fi
-  local envf saved
+  local dest envf saved
+  dest=$(default_game_dir)
+  if t2_is_install "$dest"; then
+    printf '%s\n' "$dest"
+    return 0
+  fi
   envf="$(t2_config_dir)/local.env"
   if [[ -f $envf ]]; then
     saved=$(awk -F= '$1=="T2_INSTALL" {print substr($0, index($0, "=")+1); exit}' "$envf")
-    if [[ -n $saved ]] && t2_is_install "$saved"; then
+    if [[ -n $saved && $saved == "$dest" ]] && t2_is_install "$saved"; then
       printf '%s\n' "$saved"
-      return 0
-    fi
-  fi
-  local prefix=${T2_WINEPREFIX:-/opt/tribes2/prefix}
-  local found
-  if found=$(find_install_under "$prefix/drive_c"); then
-    if t2_is_install "$found"; then
-      printf '%s\n' "$found"
       return 0
     fi
   fi
@@ -203,21 +191,25 @@ run_installer() {
 
 install_game() {
   local user=$1
-  local cache
+  local cache prefix stage flat
   cache=$(cache_dir)
+  prefix=${T2_WINEPREFIX:-/opt/tribes2/prefix}
   mkdir -p -- "$cache"
   t2_log "Downloading the freeware Tribes 2 installer (about 539 MB). This is the slow part."
   t2_download_verified "$cache/$T2_GAME_NAME" "$T2_GAME_SIZE" "$T2_GAME_SHA256" "$T2_GAME_MD5" "$T2_GAME_URL" \
     || t2_die "Could not download a Tribes 2 installer that matches the checksum."
-  t2_log "Running the game installer. This uses the installer's own default folder."
-  run_installer "$user" "$cache/$T2_GAME_NAME" /s || true
-  local found prefix
-  prefix=${T2_WINEPREFIX:-/opt/tribes2/prefix}
-  if found=$(find_install_under "$prefix/drive_c") && t2_is_install "$found"; then
-    printf '%s\n' "$found"
-    return 0
-  fi
-  t2_die "The game installer finished without leaving Tribes2.exe. On a machine with a desktop, run the installer from $cache/$T2_GAME_NAME under the tribes2 Wine prefix, then re-run setup with --install-path pointing at the GameData folder."
+  # Wise /X extracts the cabinet. The path is inside the prefix so it has no spaces.
+  flat=$prefix/drive_c/t2flat
+  stage=$prefix/drive_c/t2game
+  rm -rf -- "$flat" "$stage"
+  mkdir -p -- "$flat" "$stage"
+  chown -R "$user:$user" "$prefix"
+  t2_log "Extracting the game (Wise /X). This does not open the setup wizard."
+  run_installer "$user" "$cache/$T2_GAME_NAME" /X 'C:\t2flat' \
+    || t2_die "The Wise extract did not finish. The log is $cache/installer.log."
+  t2_apply_wise_layout "$flat" "$stage"
+  chown -R "$user:$user" "$stage"
+  printf '%s\n' "$stage"
 }
 
 apply_patch() {
@@ -246,10 +238,8 @@ apply_patch() {
   win_dest=$(to_windows_path "$dest") || t2_die "$dest is outside the Wine prefix. Put GameData under ${T2_WINEPREFIX:-/opt/tribes2/prefix}/drive_c so the patch installer can see it."
   dir_arg="/D=${win_dest}"
   t2_log "Applying the patch to $win_dest"
-  if ! run_installer "$user" "$cache/$name" /S "$dir_arg"; then
-    t2_log "Silent patch install did not finish. Trying without a folder override."
-    run_installer "$user" "$cache/$name" /S || true
-  fi
+  run_installer "$user" "$cache/$name" /S "$dir_arg" \
+    || t2_die "The patch installer did not finish. The log is $cache/installer.log."
   if ! t2_patch_present "$dest" "$choice"; then
     t2_die "The patch installer did not put its files in $dest. Run it once on a desktop and point it at that folder, then run setup again."
   fi
@@ -270,7 +260,8 @@ install_runtime() {
   chmod 644 "$runtime/linux/lib/common.sh"
   local root
   root=$(t2_project_root)
-  cp -f -- "$root/config/ServerPrefs.cs.template" "$root/config/autoexec.cs.template" "$runtime/config/"
+  cp -f -- "$root/config/ServerPrefs.cs.template" "$root/config/autoexec.cs.template" \
+    "$root/config/wise-layout.txt" "$runtime/config/"
   if [[ ! -f $runtime/config/server.conf ]]; then
     cp -f -- "$root/config/server.conf" "$runtime/config/server.conf"
   fi
@@ -337,20 +328,38 @@ main() {
   if [[ -n $INSTALL_PATH ]] && ! t2_is_install "$INSTALL_PATH"; then
     t2_die "$INSTALL_PATH does not contain Tribes2.exe and a base folder."
   fi
-  local dest=""
+  local dest="" staged="" final
+  final=$(default_game_dir)
   if dest=$(find_existing); then
     t2_log "Using existing install: $dest"
+    # The patch installer only accepts a drive_c path with no spaces.
+    if [[ $dest != ${T2_WINEPREFIX:-/opt/tribes2/prefix}/drive_c/* ]]; then
+      staged=${T2_WINEPREFIX:-/opt/tribes2/prefix}/drive_c/t2game
+      rm -rf -- "$staged"
+      mkdir -p -- "$staged"
+      cp -a -- "$dest/." "$staged/"
+      chown -R tribes2:tribes2 "$staged"
+      apply_patch tribes2 "$staged"
+      rm -rf -- "$dest"
+      mkdir -p -- "$dest"
+      cp -a -- "$staged/." "$dest/"
+    else
+      apply_patch tribes2 "$dest"
+    fi
   else
-    dest=$(install_game tribes2)
+    staged=$(install_game tribes2)
+    t2_log "Laying out GameData."
+    apply_patch tribes2 "$staged"
+    rm -rf -- "$final"
+    mkdir -p -- "$final"
+    cp -a -- "$staged/." "$final/"
+    dest=$final
     t2_log "Installed Tribes 2 at $dest"
   fi
   t2_is_install "$dest" || t2_die "No Tribes 2 install at $dest."
-  # The prefix must stay writable by the service user, including an install
-  # that was pointed at with --install-path inside the prefix.
   if [[ $dest == /opt/tribes2/* ]]; then
-    chown -R tribes2:tribes2 /opt/tribes2/prefix /opt/tribes2
+    chown -R tribes2:tribes2 "$dest"
   fi
-  apply_patch tribes2 "$dest"
 
   local runtime config_dir
   runtime=$(install_runtime tribes2)

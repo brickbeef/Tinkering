@@ -11,6 +11,9 @@ $script:T2GameSize = [int64]564721416
 $script:T2GameSha256 = 'fe054cc0263a5a97e54d793a898ce9a471a8a5c76ad9920a64810e614b9ad58d'
 $script:T2GameMd5 = '93460541ddd3bdff9b30829ba04f2186'
 $script:T2GameName = 'tribes2gsi.exe'
+# Tribes2.exe after a correct GameData layout, before the TribesNEXT patch.
+$script:T2ExeSize = [int64]4354048
+$script:T2ExeSha256 = '7ad1d40a6aa74a25d089af6bd6f34fcc20a172fd5932ded82c69fca673e7f8f9'
 
 # Latest TribesNEXT patch on 5 December 2026. File version 2025.9.22.1.
 $script:T2PreviewUrl = 'https://www.tribesnext.com/files/TribesNEXT_20250922_preview.exe'
@@ -475,6 +478,67 @@ function Test-T2PatchPresent {
         return (Test-Path -LiteralPath (Join-Path $Root 'IFC22.dll'))
     }
     return (Test-Path -LiteralPath (Join-Path $Root 't2dll.dll'))
+}
+
+function Get-T2DefaultGameDir {
+    if ($env:T2_GAME_DIR) { return $env:T2_GAME_DIR }
+    return (Join-Path (Get-T2ProjectRoot) 'game')
+}
+
+function Get-T2WiseLayout {
+    $configDir = Get-T2ConfigDir
+    $path = Join-Path $configDir 'wise-layout.txt'
+    if (-not (Test-Path -LiteralPath $path)) {
+        $path = Join-Path (Get-T2ProjectRoot) 'config\wise-layout.txt'
+    }
+    if (-not (Test-Path -LiteralPath $path)) { throw "Missing $path" }
+    $map = @{}
+    foreach ($line in (Get-Content -LiteralPath $path)) {
+        $trimmed = $line.TrimEnd("`r")
+        if ($trimmed -match '^\s*#' -or $trimmed -match '^\s*$') { continue }
+        $tab = $trimmed.IndexOf("`t")
+        if ($tab -lt 1) { throw "Bad layout line: $trimmed" }
+        $base = $trimmed.Substring(0, $tab)
+        $rel = $trimmed.Substring($tab + 1)
+        if ($rel.Contains('..') -or $rel.StartsWith('/') -or $rel.StartsWith('\')) {
+            throw "Layout path escapes the game folder: $rel"
+        }
+        $map[$base.ToLowerInvariant()] = $rel
+    }
+    if ($map.Count -lt 1) { throw 'The layout file is empty.' }
+    return $map
+}
+
+function Copy-T2WiseLayout {
+    param(
+        [Parameter(Mandatory = $true)][string]$FlatDir,
+        [Parameter(Mandatory = $true)][string]$GameDir
+    )
+    $map = Get-T2WiseLayout
+    if (-not (Test-Path -LiteralPath $FlatDir)) { throw "Missing extract folder $FlatDir" }
+    New-Item -ItemType Directory -Force -Path $GameDir | Out-Null
+    $copied = 0
+    foreach ($file in (Get-ChildItem -LiteralPath $FlatDir -File)) {
+        $key = $file.Name.ToLowerInvariant()
+        if (-not $map.ContainsKey($key)) { continue }
+        $rel = $map[$key] -replace '/', '\'
+        $dest = Join-Path $GameDir $rel
+        $parent = Split-Path -Parent $dest
+        if ($parent -and -not (Test-Path -LiteralPath $parent)) {
+            New-Item -ItemType Directory -Force -Path $parent | Out-Null
+        }
+        Copy-Item -LiteralPath $file.FullName -Destination $dest -Force
+        $copied++
+    }
+    if ($copied -ne $map.Count) {
+        throw "The extract is missing files. Copied $copied of $($map.Count)."
+    }
+    $exe = Join-Path $GameDir 'Tribes2.exe'
+    if (-not (Test-Path -LiteralPath $exe)) { throw 'Tribes2.exe was not laid out.' }
+    $size = (Get-Item -LiteralPath $exe).Length
+    if ($size -ne $script:T2ExeSize) { throw "Tribes2.exe size was $size, expected $($script:T2ExeSize)." }
+    $sha = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($sha -ne $script:T2ExeSha256) { throw 'Tribes2.exe did not match the expected hash.' }
 }
 
 function Read-T2ServerConfig {
