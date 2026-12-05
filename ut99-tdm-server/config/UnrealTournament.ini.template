@@ -1,0 +1,222 @@
+; Team Deathmatch dedicated-server ini.
+; Regenerated from config/server.conf whenever the server starts.
+; Values match the v469 Default.ini shipped in OldUnreal-UTPatch469e,
+; the OldUnreal server guide, and the properties in that patch's
+; Botpack.u / IpServer.u / UWeb.u. Do not edit this copy by hand if you
+; can change server.conf instead: the next start overwrites this file.
+
+[URL]
+Protocol=unreal
+ProtocolDescription=Unreal Protocol
+Name=Player
+Map=__START_MAP__.unr
+LocalMap=__START_MAP__.unr
+Host=
+Portal=
+MapExt=unr
+SaveExt=usa
+Port=__PORT__
+Class=Botpack.TMale1
+
+[FirstRun]
+FirstRun=469
+
+[PackageRemap]
+UnrealShare=UnrealI
+
+[Engine.Engine]
+GameRenderDevice=OpenGLDrv.OpenGLRenderDevice
+AudioDevice=ALAudio.ALAudioSubsystem
+NetworkDevice=IpDrv.TcpNetDriver
+DemoRecordingDevice=udemo.udemodriver
+Console=UTMenu.UTConsole
+Language=int
+GameEngine=Engine.GameEngine
+EditorEngine=Editor.EditorEngine
+WindowedRenderDevice=OpenGLDrv.OpenGLRenderDevice
+RenderDevice=OpenGLDrv.OpenGLRenderDevice
+DefaultGame=Botpack.TeamGamePlus
+DefaultServerGame=Botpack.TeamGamePlus
+ViewportManager=__VIEWPORT_MANAGER__
+Render=Render.Render
+Input=Engine.Input
+Canvas=Engine.Canvas
+
+[Core.System]
+PurgeCacheDays=0
+SavePath=../Save
+CachePath=../Cache
+CacheExt=.uxx
+Paths=../System/*.u
+Paths=../Maps/*.unr
+Paths=../Textures/*.utx
+Paths=../Sounds/*.uax
+Paths=../Music/*.umx
+LangPaths=../SystemLocalized/<lang>/*.<lang>
+LangPaths=../System/*.<lang>
+Suppress=DevLoad
+Suppress=DevSave
+Suppress=DevNetTraffic
+Suppress=DevGarbage
+Suppress=DevKill
+Suppress=DevReplace
+Suppress=DevSound
+Suppress=DevCompile
+Suppress=DevBind
+Suppress=DevBsp
+Suppress=DevMD5
+Suppress=DevAudio
+Suppress=DevMusic
+Suppress=DevGraphics
+
+[Engine.GameEngine]
+CacheSizeMegs=32
+UseSound=False
+MinClientVersion=432
+MD5PostJoinCheck=true
+; 469e release notes: networked movers match a local game when this is true.
+UseNetMovingBrushTracker=True
+ServerActors=IpDrv.UdpBeacon
+ServerActors=IpServer.UdpServerQuery
+; Master servers copied from the v469e Default.ini. They do nothing while
+; DoUplink is False. Set advertise=true in server.conf to turn the uplink on.
+ServerActors=IpServer.UdpServerUplink MasterServerAddress=master.333networks.com MasterServerPort=27900
+ServerActors=IpServer.UdpServerUplink MasterServerAddress=master.qtracker.com MasterServerPort=27900
+ServerActors=IpServer.UdpServerUplink MasterServerAddress=master.telefragged.com MasterServerPort=27500
+ServerActors=IpServer.UdpServerUplink MasterServerAddress=master.errorist.eu MasterServerPort=27900
+ServerActors=IpServer.UdpServerUplink MasterServerAddress=master.hlkclan.net MasterServerPort=27900
+ServerActors=IpServer.UdpServerUplink MasterServerAddress=master.openspy.net MasterServerPort=27900
+ServerActors=IpServer.UdpServerUplink MasterServerAddress=master.oldunreal.com MasterServerPort=27900
+ServerActors=IpServer.UdpServerUplink MasterServerAddress=master2.oldunreal.com MasterServerPort=27900
+ServerActors=IpServer.UdpServerUplink MasterServerAddress=master.hypercoop.tk MasterServerPort=27900
+__WEB_SERVER_ACTOR__
+ServerPackages=SoldierSkins
+ServerPackages=CommandoSkins
+ServerPackages=FCommandoSkins
+ServerPackages=SGirlSkins
+ServerPackages=BossSkins
+ServerPackages=Botpack
+ServerPackages=MultiMesh
+ServerPackages=Relics
+ServerPackages=EpicCustomModels
+ServerPackages=TCowMeshSkins
+ServerPackages=TNaliMeshSkins
+ServerPackages=TSkMSkins
+
+[Engine.GameReplicationInfo]
+ServerName=__SERVER_NAME__
+ShortName=__SERVER_NAME__
+MOTDLine1=__MOTD__
+MOTDLine2=
+MOTDLine3=
+MOTDLine4=
+
+[Engine.GameInfo]
+bLowGore=False
+bVeryLowGore=False
+bLocalLog=False
+bWorldLog=False
+MaxPlayers=__MAX_PLAYERS__
+AdminPassword=__ADMIN_PASSWORD__
+GamePassword=__GAME_PASSWORD__
+
+[IpDrv.TcpNetDriver]
+AllowDownloads=True
+MaxDownloadSize=100000
+ConnectionTimeout=15.0
+InitialConnectTimeout=150.0
+AckTimeout=1.0
+KeepAliveTime=0.2
+MaxClientRate=__MAX_CLIENT_RATE__
+SimLatency=0
+RelevantTimeout=5.0
+SpawnPrioritySeconds=1.0
+ServerTravelPause=4.0
+NetServerMaxTickRate=50
+LanServerMaxTickRate=50
+DownloadManagers=IpDrv.HTTPDownload
+DownloadManagers=Engine.ChannelDownload
+MaxConnPerIPPerMinute=5
+LogMaxConnPerIPPerMin=False
+AllowPlayerPortUnreach=True
+LogPortUnreach=False
+MaxFileDownloadRate=-1
+
+[IpDrv.HTTPDownload]
+RedirectToURL=
+ProxyServerHost=
+ProxyServerPort=3128
+UseCompression=True
+
+[IpServer.UdpServerQuery]
+GameName=ut
+
+[IpServer.UdpServerUplink]
+DoUplink=__DO_UPLINK__
+UpdateMinutes=1
+MasterServerAddress=
+MasterServerPort=27900
+Region=0
+
+; UWeb.u binds ListenPort on every interface. There is no bind-address
+; setting. bEnabled=False makes the web server destroy itself, which is
+; the v469 default and the OldUnreal server guide. The firewall is what
+; keeps the port on the LAN when you turn web admin on.
+[UWeb.WebServer]
+Applications[0]=UTServerAdmin.UTServerAdmin
+ApplicationPaths[0]=/ServerAdmin
+Applications[1]=UTServerAdmin.UTImageServer
+ApplicationPaths[1]=/images
+DefaultApplication=0
+bEnabled=__WEB_ENABLED__
+ListenPort=__WEB_PORT__
+MaxConnections=4
+ServerName=localhost
+
+; The v469 default is admin/admin. These are replaced so that default
+; is never left in place, even while bEnabled is False.
+[UTServerAdmin.UTServerAdmin]
+AdminUsername=__WEB_USER__
+AdminPassword=__WEB_PASSWORD__
+
+; MinPlayers, bChangeLevels and InitialBots are globalconfig on
+; DeathMatchPlus, so this is the section the net game actually reads.
+; MinPlayers is "bots fill in to guarantee this level in net game".
+[Botpack.DeathMatchPlus]
+bNoviceMode=False
+bHardCoreMode=False
+bUseTranslocator=False
+bCoopWeaponMode=False
+bMultiWeaponStay=True
+bForceRespawn=False
+MinPlayers=__MIN_PLAYERS__
+InitialBots=0
+FragLimit=__FRAG_LIMIT__
+TimeLimit=__TIME_LIMIT__
+bChangeLevels=True
+MapListType=Botpack.TDMmaplist
+
+[Botpack.TeamGamePlus]
+bBalanceTeams=__BALANCE_TEAMS__
+bPlayersBalanceTeams=__PLAYERS_BALANCE_TEAMS__
+bNoTeamChanges=False
+FriendlyFireScale=__FRIENDLY_FIRE__
+MaxTeams=2
+GoalTeamScore=__GOAL_TEAM_SCORE__
+MaxTeamSize=__MAX_TEAM_SIZE__
+bUseTranslocator=False
+bCoopWeaponMode=False
+bMultiWeaponStay=True
+bForceRespawn=False
+FragLimit=__FRAG_LIMIT__
+TimeLimit=__TIME_LIMIT__
+MinPlayers=__MIN_PLAYERS__
+bChangeLevels=True
+MapListType=Botpack.TDMmaplist
+
+[Botpack.TDMmaplist]
+__MAP_ENTRIES__
+
+[Botpack.ChallengeBotInfo]
+Difficulty=__BOT_SKILL__
+bAdjustSkill=False

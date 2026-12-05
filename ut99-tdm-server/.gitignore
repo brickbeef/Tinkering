@@ -1,0 +1,21 @@
+# Generated on each machine. Contains the admin and join passwords.
+config/local.env
+
+# Runtime leftovers if a script is pointed at this tree by mistake.
+*.log
+*.pid
+cache/
+downloads/
+
+# Game data and patch archives must never be committed.
+*.iso
+*.ISO
+*.uz
+*.u
+*.umx
+*.utx
+*.uax
+*.unr
+OldUnreal-UTPatch*
+UT_GOTY*
+utbonuspack4*
