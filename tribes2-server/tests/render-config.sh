@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+# Render the dedicated-server scripts and check the private-server defaults.
+# shellcheck disable=SC2016 # expected text is TorqueScript, so dollar signs are literal
+set -euo pipefail
+
+ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd)
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=../linux/lib/common.sh
+. "$ROOT/linux/lib/common.sh"
+
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+
+[[ $(t2_patch_choice) == "preview" ]] || {
+  echo "default patch should be preview" >&2
+  exit 1
+}
+T2_PATCH=stable
+[[ $(t2_patch_choice) == "rc2a" ]] || {
+  echo "stable should select rc2a" >&2
+  exit 1
+}
+T2_PATCH=rc2a
+spec=$(t2_patch_spec)
+[[ $spec == "$T2_RC2A_URL"* && $spec == *"rc2a" ]] || {
+  echo "rc2a spec failed: $spec" >&2
+  exit 1
+}
+T2_PATCH=preview
+spec=$(t2_patch_spec)
+[[ $spec == *"20250922" ]] || {
+  echo "preview spec failed: $spec" >&2
+  exit 1
+}
+unset T2_PATCH
+if ( T2_PATCH=nope t2_patch_choice >/dev/null 2>&1 ); then
+  echo "bad patch id was accepted" >&2
+  exit 1
+fi
+
+[[ $(t2_bot_difficulty 0) == "0.00" ]] || exit 1
+[[ $(t2_bot_difficulty 4) == "0.57" ]] || {
+  echo "skill 4 difficulty was $(t2_bot_difficulty 4)" >&2
+  exit 1
+}
+[[ $(t2_bot_difficulty 7) == "0.99" ]] || exit 1
+
+cp "$ROOT/config/server.conf" "$tmp/server.conf"
+cat >"$tmp/local.env" <<'EOF'
+T2_INSTALL=/tmp/t2-test
+T2_PATCH=preview
+ADMIN_PASSWORD=AdminPass1234567890
+GAME_PASSWORD=GamePass1234567890
+PASSWORDS_SHOWN=1
+EOF
+
+T2_CONFIG_DIR=$tmp
+T2_PROJECT_ROOT=$ROOT
+export T2_CONFIG_DIR T2_PROJECT_ROOT
+t2_load_conf_file "$tmp/server.conf" server
+t2_load_conf_file "$tmp/local.env" local
+
+game=$tmp/GameData
+map=$(t2_render_files "$game")
+prefs=$game/base/prefs/ServerPrefs.cs
+auto=$game/base/scripts/autoexec/zz-home-server.cs
+[[ $map == "Sanctuary" ]] || {
+  echo "unexpected start map: $map" >&2
+  exit 1
+}
+
+require() {
+  grep -q -F -- "$1" "$2" || {
+    printf 'missing [%s] in %s\n' "$1" "$2" >&2
+    exit 1
+  }
+}
+reject() {
+  if grep -q -F -- "$1" "$2"; then
+    printf 'unexpected [%s] in %s\n' "$1" "$2" >&2
+    exit 1
+  fi
+}
+
+require '$Host::GameName = "Home CTF";' "$prefs"
+require '$Host::Port = 28000;' "$prefs"
+require '$Host::MaxPlayers = 12;' "$prefs"
+require '$Host::BotCount = 8;' "$prefs"
+require '$Host::BotsEnabled = 1;' "$prefs"
+require '$Host::MinBotDifficulty = 0.57;' "$prefs"
+require '$Host::MaxBotDifficulty = 0.57;' "$prefs"
+require '$Host::Map = "Sanctuary";' "$prefs"
+require '$Host::MissionType = "CTF";' "$prefs"
+require '$Host::Password = "GamePass1234567890";' "$prefs"
+require '$Host::AdminPassword = "AdminPass1234567890";' "$prefs"
+require '$Host::allowAdminPlayerVotes = 0;' "$prefs"
+require '$Host::HiVisibility = 0;' "$prefs"
+require '$Host::TN::master = "master.invalid";' "$prefs"
+require '$Host::TN::beat = 1440;' "$prefs"
+require '$playingOnline = false;' "$prefs"
+require '$HomeServer::Advertise = false;' "$auto"
+require '$HomeServer::Map[0] = "Sanctuary";' "$auto"
+require '$HomeServer::Map[3] = "DustToDust";' "$auto"
+require 'function StartHeartbeat()' "$auto"
+require 'function CycleMissions()' "$auto"
+require 'loadMission(%map, %type, false);' "$auto"
+require 'not registering with the TribesNEXT master' "$auto"
+reject 'telnetsetparameters' "$prefs"
+reject 'telnetsetparameters' "$auto"
+reject 'TelnetPort' "$prefs"
+reject 'TelnetPassword' "$prefs"
+reject '$Host::Telnet' "$prefs"
+reject '__' "$prefs"
+reject '__' "$auto"
+
+args=$(t2_launch_args)
+[[ $args == "-dedicated -mod base -mission Sanctuary CTF -bot 8" ]] || {
+  echo "unexpected launch: $args" >&2
+  exit 1
+}
+[[ $args != *"-online"* && $args != *"telnet"* && $args != *"-nologin"* ]] || {
+  echo "private launch has a public or admin flag: $args" >&2
+  exit 1
+}
+
+# shellcheck disable=SC2034
+SERVER_CONF[advertise]=true
+map=$(t2_render_files "$game")
+require '$Host::TN::master = "master.tribesnext.com";' "$prefs"
+require '$Host::TN::beat = 5;' "$prefs"
+require '$playingOnline = true;' "$prefs"
+require '$HomeServer::Advertise = true;' "$auto"
+args=$(t2_launch_args)
+[[ $args == "-online -dedicated -mod base -mission Sanctuary CTF -bot 8" ]] || {
+  echo "unexpected public launch: $args" >&2
+  exit 1
+}
+reject '__' "$prefs"
+reject '__' "$auto"
+
+# shellcheck disable=SC2034
+SERVER_CONF[advertise]=false
+# shellcheck disable=SC2034
+SERVER_CONF[max_players]=8
+if ( t2_validate_server_conf >/dev/null 2>"$tmp/err" ); then
+  echo "max_players equal to bot_count was accepted" >&2
+  exit 1
+fi
+grep -q "spare slot" "$tmp/err"
+
+# shellcheck disable=SC2034
+SERVER_CONF[max_players]=12
+# shellcheck disable=SC2034
+SERVER_CONF[bot_skill]=9
+if ( t2_validate_server_conf >/dev/null 2>"$tmp/err" ); then
+  echo "bot_skill 9 was accepted" >&2
+  exit 1
+fi
+
+t2_write_join_script "$game"
+join=$game/base/scripts/autoexec/zz-join-local.cs
+require '127.0.0.1:28000' "$join"
+require 'GamePass1234567890' "$join"
+require 'DedicatedServer' "$join"
+reject 'telnetsetparameters' "$join"
+reject 'TelnetPort' "$join"
+
+echo "render-config.sh: ok"

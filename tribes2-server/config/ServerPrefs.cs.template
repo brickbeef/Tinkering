@@ -1,0 +1,33 @@
+// Generated from server.conf whenever the server starts.
+// Edit config/server.conf (and local.env for passwords), not this file.
+// The next start overwrites it.
+
+$Host::GameName = "__SERVER_NAME__";
+$Host::Info = "Private Tribes 2 server.";
+$Host::Port = __PORT__;
+$Host::MaxPlayers = __MAX_PLAYERS__;
+$Host::Dedicated = 1;
+$Host::Password = "__GAME_PASSWORD__";
+$Host::AdminPassword = "__ADMIN_PASSWORD__";
+$Host::AdminList = "";
+$Host::SuperAdminList = "";
+$Host::allowAdminPlayerVotes = 0;
+$Host::Map = "__START_MAP__";
+$Host::MissionType = "__MISSION_TYPE__";
+$Host::TimeLimit = __TIME_LIMIT__;
+$Host::TeamDamageOn = __TEAM_DAMAGE__;
+$Host::BotCount = __BOT_COUNT__;
+$Host::BotsEnabled = __BOTS_ENABLED__;
+$Host::MinBotDifficulty = __BOT_DIFFICULTY__;
+$Host::MaxBotDifficulty = __BOT_DIFFICULTY__;
+$Host::RandomMissions = 0;
+$Host::HiVisibility = 0;
+$Host::PureServer = 0;
+$Host::CRCTextures = 0;
+$Host::FloodProtectionEnabled = 1;
+$Host::MaxMessageLen = 120;
+$Host::NoSmurfs = 0;
+$Host::TN::echo = 1;
+$Host::TN::master = "__TN_MASTER__";
+$Host::TN::beat = __TN_BEAT__;
+$playingOnline = __PLAYING_ONLINE__;
