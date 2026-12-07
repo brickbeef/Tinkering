@@ -1,0 +1,16 @@
+# Generated on each machine. Contains the admin and join passwords.
+config/local.env
+
+# Runtime leftovers if a script is pointed at this tree by mistake.
+*.log
+*.pid
+cache/
+
+# Default install directory.
+game/
+
+# Release archives must never be committed.
+*.exe
+*.bz2
+*.tar
+*.dll

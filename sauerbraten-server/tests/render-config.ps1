@@ -1,0 +1,78 @@
+# Render the dedicated-server files and check the private-server defaults.
+Set-StrictMode -Version 3.0
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+. (Join-Path $root 'windows\lib\Common.ps1')
+
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("sauer-test-" + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+try {
+    $env:SAUER_CONFIG_DIR = $tmp
+    $env:SAUER_PROJECT_ROOT = $root
+    Copy-Item -LiteralPath (Join-Path $root 'config\server.conf') -Destination (Join-Path $tmp 'server.conf')
+    Copy-Item -LiteralPath (Join-Path $root 'config\server-init.cfg.template') -Destination (Join-Path $tmp 'server-init.cfg.template')
+    Copy-Item -LiteralPath (Join-Path $root 'config\home-join.cfg.template') -Destination (Join-Path $tmp 'home-join.cfg.template')
+    $envLines = @(
+        'SAUER_INSTALL=/tmp/sauer-test'
+        'ADMIN_PASSWORD=AdminPass1234567890'
+        'GAME_PASSWORD=GamePass1234567890'
+        'PASSWORDS_SHOWN=1'
+    )
+    Set-Content -LiteralPath (Join-Path $tmp 'local.env') -Value $envLines -Encoding ascii
+
+    $script:ServerConf = @{}
+    $script:LocalConf = @{}
+    Read-SauerConfFile -Path (Join-Path $tmp 'server.conf') -Target $script:ServerConf
+    Read-SauerConfFile -Path (Join-Path $tmp 'local.env') -Target $script:LocalConf
+    $game = Join-Path $tmp 'game'
+    Write-SauerRenderedFiles -GameDir $game | Out-Null
+    $init = [System.IO.File]::ReadAllText((Join-Path $game 'server-init.cfg'))
+    $join = [System.IO.File]::ReadAllText((Join-Path $game 'home-join.cfg'))
+
+    function Assert-Has([string]$Needle, [string]$Haystack, [string]$Label) {
+        if (-not $Haystack.Contains($Needle)) { throw "missing [$Needle] in $Label" }
+    }
+    function Assert-Lacks([string]$Needle, [string]$Haystack, [string]$Label) {
+        if ($Haystack.Contains($Needle)) { throw "unexpected [$Needle] in $Label" }
+    }
+    Assert-Has 'updatemaster 0' $init 'server-init'
+    Assert-Has 'publicserver 0' $init 'server-init'
+    Assert-Has 'serverport 28785' $init 'server-init'
+    Assert-Has 'serverbotlimit 6' $init 'server-init'
+    Assert-Has 'serverpass "GamePass1234567890"' $init 'server-init'
+    Assert-Has 'adminpass "AdminPass1234567890"' $init 'server-init'
+    Assert-Has 'maprotation "ffa" "complex academy metl2"' $init 'server-init'
+    Assert-Has 'maprotation "ctf" "dust2"' $init 'server-init'
+    Assert-Lacks 'updatemaster 1' $init 'server-init'
+    Assert-Lacks '__' $init 'server-init'
+    Assert-Lacks '__' $join 'home-join'
+    Assert-Has 'setmaster "AdminPass1234567890"' $join 'home-join'
+    Assert-Has 'connect 127.0.0.1 28785 "GamePass1234567890"' $join 'home-join'
+    $bots = ([regex]::Matches($join, 'addbot 60')).Count
+    if ($bots -ne 6) { throw "expected 6 addbot lines, got $bots" }
+
+    $confPath = Join-Path $tmp 'server.conf'
+    $confText = [System.IO.File]::ReadAllText($confPath).Replace('advertise=false', 'advertise=true')
+    [System.IO.File]::WriteAllText($confPath, $confText)
+    $script:ServerConf = @{}
+    Read-SauerConfFile -Path $confPath -Target $script:ServerConf
+    Write-SauerRenderedFiles -GameDir $game | Out-Null
+    $init = [System.IO.File]::ReadAllText((Join-Path $game 'server-init.cfg'))
+    Assert-Has 'updatemaster 1' $init 'advertised server-init'
+
+    $bad = $confText + "`nrotation=ffa:complex,siege:dust2`n"
+    # The file already has a rotation line. Replace it.
+    $bad = [regex]::Replace($confText, '(?m)^rotation=.*$', 'rotation=ffa:complex,siege:dust2')
+    [System.IO.File]::WriteAllText($confPath, $bad)
+    $script:ServerConf = @{}
+    Read-SauerConfFile -Path $confPath -Target $script:ServerConf
+    $threw = $false
+    try { Test-SauerServerConf } catch { $threw = $true }
+    if (-not $threw) { throw 'bad mode was accepted' }
+    Write-Host 'render checks passed'
+}
+finally {
+    Remove-Item Env:SAUER_CONFIG_DIR -ErrorAction SilentlyContinue
+    Remove-Item Env:SAUER_PROJECT_ROOT -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+}
