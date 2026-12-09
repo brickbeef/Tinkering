@@ -1,0 +1,12 @@
+# Generated on each machine. The install path only.
+config/local.env
+
+# Downloads and the game itself. Never commit these.
+cache/
+game/
+*.log
+*.zip
+*.exe
+*.dll
+*.so
+PortableAppdata/
