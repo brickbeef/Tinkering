@@ -1,0 +1,17 @@
+# Generated on each machine. Contains the rcon password.
+config/local.env
+
+# Runtime leftovers if a script is pointed at this tree by mistake.
+*.log
+*.pid
+cache/
+
+# Default install directory.
+game/
+
+# Release archives and game binaries must never be committed.
+*.exe
+*.dll
+*.zip
+*.pk3
+*.so
