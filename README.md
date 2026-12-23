@@ -6,3 +6,4 @@ Small experiments and home projects.
 - [tribes2-server](tribes2-server/README.md) — Tribes 2 CTF server with bots, for a Windows PC now and a Linux home server later.
 - [daggerfall-unity](daggerfall-unity/README.md) — Single-player Daggerfall Unity, with the freeware game data already pointed at.
 - [sauerbraten-server](sauerbraten-server/README.md) — Cube 2: Sauerbraten server with bots, for a Windows PC now and a Linux home server later.
+- [et-legacy-server](et-legacy-server/README.md) — Wolfenstein: Enemy Territory server using ET: Legacy and Omni-bot, for a Windows PC now and a Linux home server later.
