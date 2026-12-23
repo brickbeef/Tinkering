@@ -1,0 +1,157 @@
+# UT2004 bot server
+
+A private Unreal Tournament 2004 dedicated server: Onslaught by default, bots on both teams, and the same settings on Windows and Linux. No game files are stored in this folder. Setup downloads them.
+
+## What you need to do
+
+On the Windows PC:
+
+1. Install [7-Zip](https://www.7-zip.org) if it is not already there. Setup uses it to unpack the official installer tools and the disc image.
+2. Run setup once as Administrator. Double-click `windows\setup.cmd` and approve the prompt, or open Terminal (Admin) and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\setup.ps1` from this folder. Type `YES` when it asks you to accept the Epic Games terms. The disc image is about 2.8 GB. Setup extracts the game into `ut2004-server\game`. It does not search the rest of the PC. The window stays open until you press a key. If setup fails, the message names `%LOCALAPPDATA%\ut2004-server\setup.log`.
+3. Save the printed passwords. The admin password is for controlling the server. The game password is what players type to join. They are not shown again.
+4. Double-click **UT2004 Server** on the desktop. Leave that window open while you play.
+5. Double-click **Join UT2004** to play on this PC. A friend on the same home network opens Unreal Tournament 2004 and enters your PC's address (for example `192.168.1.20:7777`) plus the game password.
+
+**Stop UT2004** on the desktop stops the server. Closing the server window does the same.
+
+Pass `-InstallPath "D:\Games\UT2004"` only when the game should live somewhere other than `ut2004-server\game`. That is the only override.
+
+## Where the game comes from
+
+Epic Games gave OldUnreal permission to make Unreal Tournament 2004 available to download for free. OldUnreal hosts installers that download the original ECE disc image from its own file servers:
+
+- https://www.oldunreal.com/downloads/ut2004/full-game-installers/
+- https://github.com/OldUnreal/FullGameInstallers/releases
+
+The Windows installer `UT2004.exe` is an NSIS downloader. It has no documented silent flags that skip the graphical pages, so this setup does not run it. It downloads the same disc, unpacks the InstallShield files with the `unshield.exe` that ships inside that official installer, and then applies the OldUnreal patch.
+
+The disc is `UT2004.ISO`, 2995322880 bytes, SHA-256 `43e9182ae20bcbc0f6f4588fee6c1b336c261f1465403118a1973b09b1a22541`, MD5 `4ad34b16d757e0752809eb9bf5fb1fba`. Setup tries `files.oldunreal.net`, then `files2` and `files3`. archive.org is only a fallback, and only for the redump zip of that same disc. The file is checked against those published values before it is unpacked.
+
+The official installer applies whatever GitHub currently calls the latest patch. As of 23 December 2026 that latest tag is **3374-rc3**, which OldUnreal still describes as a release candidate. There is no final 3374 release yet. This setup installs the newest tag that is not a preview. That is **3374-rc3**, published 3 November 2026. To pin a different tag, set the environment variable `UT2004_PATCH_TAG` before setup (for example `3374-rc3`).
+
+## Change maps, bots, and passwords
+
+Edit `config\server.conf` on Windows. On the Linux server the same file is copied to `/opt/ut2004/server/config/server.conf` the first time setup runs. Restart the server after saving.
+
+| What you want | What to change |
+| --- | --- |
+| Server name | `server_name` |
+| Game type | `game_type`: `onslaught`, `ctf`, `assault`, or `tdm`. The default is Onslaught. |
+| Bots | `min_players` is the number of humans plus bots. `14` fills a lively match. When you join, a bot leaves. `0` turns bots off. Keep `max_players` higher than `min_players` so someone can join. |
+| Bot skill | `bot_skill` from 0 to 7: Novice, Average, Experienced, Skilled, Adept, Masterful, Inhuman, Godlike. The names are the ones in the 3374 `GUI2K4.int`. `3` is Skilled. |
+| Maps | Leave `maps` empty to use the built-in rotation for `game_type`. Or set a comma-separated list, without `.ut2`. The first map is the one the server starts on. The default Onslaught rotation starts on `ONS-Torlan`. |
+| Match length | `time_limit` (minutes). `goal_score` `0` uses the usual default for the game type. |
+| Passwords | Open `local.env` (Windows: `config\local.env`, Linux: `/opt/ut2004/server/config/local.env`). Change `ADMIN_PASSWORD` or `GAME_PASSWORD`, save, and start the server again. Do not put passwords in `server.conf`. |
+| Show the passwords again | Windows: `setup.ps1 -ShowPasswords`. Linux: `sudo ./linux/setup.sh --show-passwords`. |
+
+Bot voice callouts, team chatter, and auto-taunts are turned on. The 3374 `DefUser.ini` turns voice taunts and auto-taunts off; this setup turns them back on.
+
+The in-game admin password is the admin password. Join the server, press the chat key, and type `adminlogin Admin` followed by that password.
+
+## Staying off the public server list
+
+`advertise=false` is the default. The server does not register with the community master servers, so strangers will not find it in the in-game browser. People who know the address and the game password can still join.
+
+Set `advertise=true` and restart when you want it listed. The master-server lines are the ones shipped in the 3374 `Default.ini` (`ut2004master.333networks.com` and the other hosts in that file). `DoUplink` in the server ini is the switch.
+
+## Web admin
+
+Web admin is off. The 3374 default is `bEnabled=False`. This setup never writes the old `Admin` / `Admin` password.
+
+Set `web_admin=true` and restart to turn it on. It listens on TCP port 8080 (change `web_admin_port` if 8080 is taken). The firewall then allows that port only from the home network, and on Windows only for `UCC.exe`. Do not forward this port on the router. On the server PC, open `http://127.0.0.1:8080/ServerAdmin` and sign in with username `Admin` and the admin password.
+
+## Linux home server
+
+Copy this folder to the Linux machine, then:
+
+```bash
+sudo ./linux/setup.sh
+```
+
+Type `YES` at the terms prompt. Setup installs curl, tar, jq, 7-Zip, and unshield if they are missing, downloads the same disc and the current Linux patch, creates an unprivileged user named `ut2004`, and registers a systemd service that runs the server as that user (never as root).
+
+```bash
+sudo systemctl status ut2004
+sudo systemctl stop ut2004
+sudo systemctl start ut2004
+journalctl -u ut2004 -e
+```
+
+The game log is also `HomeServer.log` next to `UCC` in the `System` folder. On the 3374 Linux patch that program is `System/UCC`.
+
+`--install-path /some/folder` uses that folder instead of `/opt/ut2004/game`.
+
+Edit `/opt/ut2004/server/config/server.conf` and restart the service. Re-running setup updates the scripts and does not replace that file or the passwords.
+
+## Firewall
+
+Windows setup adds one inbound rule, scoped to `UCC.exe`, for UDP on the game port, the query port, the old GameSpy query port, and the LAN query port (7777, 7778, 7787, and 10777 with the default port). It does not open TCP 28902. That port is only used outbound, when the server talks to a master server.
+
+On Linux, setup prints the rules and does not change the firewall unless you pass `--apply-firewall`. That flag adds ufw rules. It does not turn ufw on. Do not enable ufw on a machine you reach over SSH until you know SSH is allowed.
+
+```bash
+sudo ./linux/firewall.sh --apply
+```
+
+With the default port, the rules you want are:
+
+```bash
+ufw allow proto udp from any to any port 7777 comment 'UT2004'
+ufw allow proto udp from any to any port 7778 comment 'UT2004 query'
+ufw allow proto udp from any to any port 7787 comment 'UT2004 GameSpy query'
+ufw allow proto udp from any to any port 10777 comment 'UT2004 LAN query'
+```
+
+The same idea with iptables, without flushing anything already there:
+
+```bash
+iptables -A INPUT -p udp --dport 7777 -j ACCEPT
+iptables -A INPUT -p udp --dport 7778 -j ACCEPT
+iptables -A INPUT -p udp --dport 7787 -j ACCEPT
+iptables -A INPUT -p udp --dport 10777 -j ACCEPT
+```
+
+If web admin is on, allow TCP 8080 only from the machine itself and from private addresses (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`). `linux/firewall.sh` prints those lines too.
+
+## Friends from outside the house
+
+The safer way is a VPN. Install [Tailscale](https://tailscale.com/) (or another VPN you already use) on the server PC and on your friend's PC. They join your tailnet, then connect to the server's Tailscale address, for example `100.x.y.z:7777`, with the game password. You do not open the router, and with `advertise=false` the server stays off the public list. The game password still matters: it is what stops other people on the tailnet from walking in.
+
+Port forwarding is the other option. On the home router, forward UDP **7777, 7778, and 7787** to the server PC. Do not forward 10777 (that is only for the LAN browser), do not forward 28902, and do not forward the web-admin port. Your friend connects to your public IP address and port 7777, with the game password.
+
+## Troubleshooting
+
+- **The server window closes at once.** Open `HomeServer.log` in the `System` folder. A missing map name is the usual cause. The name in `server.conf` must match the file. Linux is case-sensitive: the ECE disc uses `CTF-Grassyknoll`, not `CTF-GrassyKnoll`.
+- **Nobody can join.** The server window has to stay open. The friend needs the game password. On Windows, the firewall rule is for `UCC.exe` only, so the server must be the one setup installed. A VPN or a forwarded UDP port is required from outside the house.
+- **Bots are missing.** `min_players` counts you as well. Set it to 14 and you play with 13 bots until someone else joins. The server also passes `QuickStart=True` so bots start the match before anyone connects.
+- **Windows setup says 7-Zip is missing.** Install 7-Zip and run setup again.
+- **Setup says the checksum failed.** Do not replace the URL. The hashes above are the official files.
+- **Linux will not start.** The 3374 patch needs a 64-bit CPU. The service user must be able to read `/opt/ut2004/game` and write the game folder. `journalctl -u ut2004 -e` shows the reason.
+
+## Versions and sources
+
+Checked on 23 December 2026.
+
+| What | Which version | Where |
+| --- | --- | --- |
+| Patch this setup installs | **3374-rc3** (3 November 2026). GitHub does not mark it prerelease, but the release title calls it a release candidate. There is no final 3374 yet. | https://github.com/OldUnreal/UT2004Patches/releases/tag/3374-rc3 |
+| Newer tags that were not selected | 3374 previews 9, 17, and 23. This setup skips preview tags. | https://github.com/OldUnreal/UT2004Patches/releases |
+| How to install the patch | Unpack the zip (Windows) or tar.bz2 (Linux) on top of the game folder. Linux dedicated server binary is `System/UCC`. | https://github.com/OldUnreal/UT2004Patches/blob/main/README.md |
+| Disc download | `UT2004.ISO`, 2995322880 bytes, SHA-256 `43e9182ae20bcbc0f6f4588fee6c1b336c261f1465403118a1973b09b1a22541`, MD5 `4ad34b16d757e0752809eb9bf5fb1fba` | https://github.com/OldUnreal/FullGameInstallers/blob/master/Linux/src/entrypoints/install-ut2004.sh and https://github.com/OldUnreal/FullGameInstallers/blob/master/Windows/Installer/install.php |
+| Windows installer | `UT2004.exe`, 33743368 bytes, SHA-256 `b48126fb32629e050c789269fcd4f25b35295281d6ed85541347edca07c9fc49`. Setup extracts `unshield.exe` from it and does not run the graphical installer. | https://github.com/OldUnreal/FullGameInstallers/releases/tag/windows-game-installers |
+| Installer page | OldUnreal full-game installers | https://www.oldunreal.com/downloads/ut2004/full-game-installers/ |
+| Epic's permission | OldUnreal was given permission to make UT2004 available for free (February 2026) | https://www.videogameschronicle.com/news/fan-group-makes-unreal-tournament-2004-available-to-play-for-free-and-in-4k-with-epics-permission/ |
+| Dedicated server command line, `MinPlayers`, `NumBots`, `QuickStart` | UnrealAdmin | https://wiki.unrealadmin.org/Commandline_Parameters_(UT2004) |
+| Onslaught start line | UnrealAdmin server setup | https://wiki.unrealadmin.org/Server_Setup_(UT2004) |
+| `DoUplink` and the master-server lines | 3374 `Default.ini` inside the Linux patch | the 3374-rc3 Linux tarball |
+| UDP 7777, 7778, 7787, and 10777 | PCGamingWiki, matching the 3374 default `Port=7777`, `QueryPort=7778`, and `LANServerPort=10777` | https://www.pcgamingwiki.com/wiki/Unreal_Tournament_2004 |
+
+The Windows zip for 3374-rc3 is `OldUnreal-UT2004Patch3374-Windows-d906d39a.zip`. Setup reads the SHA-256 digest from the GitHub release at download time and rejects the file if it does not match. The digest published for that zip on 23 December 2026 is `16bd65fcf736163e1f00fbb9404a492489bea6869d87496dcd15c2fed4d96dd2`. The Linux tarball digest checked the same day is `d79eb45fda3ace2b7a68e6a0b9730b7d6602004b111e0b16f3f7cc28f3111572`.
+
+## What was run, and what was not
+
+The ECE disc image was downloaded from `files.oldunreal.net`. Its size, SHA-256, and MD5 matched the values above. 7-Zip listed the ISO, including `Disk1` through `Disk5`. unshield unpacked `data1.cab`. The extracted `Maps` folder contained `ONS-Torlan.ut2` and the other maps in the default rotations. The 3374-rc3 Windows zip, Linux tarball, and official `UT2004.exe` were downloaded, and each size and SHA-256 matched GitHub.
+
+The Linux patch was unpacked onto the extracted game files. `UCC` started a dedicated Onslaught match on `ONS-Torlan` from the generated `HomeServer.ini`. The log said `DoUplink is False`, `Query Port 7778`, and `START MATCH` after `QuickStart=True`. Bot meshes loaded after the match started. The process listened on UDP 7777, 7778, and 10777.
+
+The scripts were checked with shellcheck. PowerShell 7.4 parsed the scripts and ran the config renderer. Windows PowerShell 5.1 was not available. The Windows dedicated server, firewall rule, desktop shortcuts, and graphical client were not exercised. systemd was not running on this machine, so the Linux service itself did not start.

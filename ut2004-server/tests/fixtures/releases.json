@@ -1,0 +1,36 @@
+[
+  {
+    "tag_name": "3374-preview-23",
+    "name": "UT2004 Patch 3374 - Preview 23",
+    "draft": false,
+    "prerelease": false,
+    "assets": [
+      {
+        "name": "OldUnreal-UT2004Patch3374-Linux-094b94dc.tar.bz2",
+        "browser_download_url": "https://example.invalid/preview-linux.tar.bz2",
+        "size": 10,
+        "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ]
+  },
+  {
+    "tag_name": "3374-rc3",
+    "name": "UT2004 Patch 3374 - Release Candidate 3",
+    "draft": false,
+    "prerelease": false,
+    "assets": [
+      {
+        "name": "OldUnreal-UT2004Patch3374-Linux-fc0484d6.tar.bz2",
+        "browser_download_url": "https://example.invalid/3374-rc3-linux.tar.bz2",
+        "size": 59191321,
+        "digest": "sha256:d79eb45fda3ace2b7a68e6a0b9730b7d6602004b111e0b16f3f7cc28f3111572"
+      },
+      {
+        "name": "OldUnreal-UT2004Patch3374-Windows-d906d39a.zip",
+        "browser_download_url": "https://example.invalid/3374-rc3-windows.zip",
+        "size": 47460147,
+        "digest": "sha256:16bd65fcf736163e1f00fbb9404a492489bea6869d87496dcd15c2fed4d96dd2"
+      }
+    ]
+  }
+]
