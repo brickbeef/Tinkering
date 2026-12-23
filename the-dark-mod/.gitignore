@@ -1,0 +1,16 @@
+# Generated on each machine. The install path only.
+config/local.env
+
+# Downloads and the game itself. Never commit these.
+cache/
+game/
+*.log
+*.zip
+*.exe
+*.dll
+*.pk4
+*.x64
+*.x86
+.zipsync/
+tdm_installer.ini
+manifest.iniz
