@@ -26,6 +26,9 @@ try {
 
     $script:ServerConf = @{}
     $script:LocalConf = @{}
+    $confPathInit = Join-Path $tmp 'server.conf'
+    $pinned = [System.IO.File]::ReadAllText($confPathInit).Replace('start_map=random', 'start_map=plat23')
+    [System.IO.File]::WriteAllText($confPathInit, $pinned)
     Read-UnvConfFile -Path (Join-Path $tmp 'server.conf') -Target $script:ServerConf
     Read-UnvConfFile -Path (Join-Path $tmp 'local.env') -Target $script:LocalConf
     $game = Join-Path $tmp 'game'
@@ -108,6 +111,39 @@ try {
     Assert-Has 'karith' $rotation 'community rotation'
     Assert-Has 'atcshd' $rotation 'community rotation'
     Assert-Has 'plat23' $rotation 'community rotation'
+
+    $confPath = Join-Path $tmp 'server.conf'
+    $confText = [System.IO.File]::ReadAllText($confPath).Replace('start_map=plat23', 'start_map=random')
+    [System.IO.File]::WriteAllText($confPath, $confText)
+    $script:ServerConf = @{}
+    Read-UnvConfFile -Path $confPath -Target $script:ServerConf
+    Write-UnvRenderedFiles -GameDir $game | Out-Null
+    $init = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\config\server.cfg'))
+    $rotation = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\game\maprotation.cfg'))
+    if ($init -notmatch '(?m)^map ([A-Za-z0-9_-]+)\r?$') { throw 'random start map line missing' }
+    $randomStart = $Matches[1]
+    $pool = @('plat23', 'parpax', 'yocto', 'chasm', 'antares', 'vega', 'karith', 'atcshd')
+    if ($pool -notcontains $randomStart) { throw "random start map was not in the rotation: $randomStart" }
+    if ($rotation -notmatch '(?m)^  ([A-Za-z0-9_-]+)') { throw 'rotation map missing' }
+    if ($Matches[1] -ne $randomStart) { throw "rotation did not start on $randomStart" }
+
+    $confText = [System.IO.File]::ReadAllText($confPath).Replace('start_map=random', 'start_map=karith')
+    [System.IO.File]::WriteAllText($confPath, $confText)
+    $script:ServerConf = @{}
+    Read-UnvConfFile -Path $confPath -Target $script:ServerConf
+    Write-UnvRenderedFiles -GameDir $game | Out-Null
+    $init = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\config\server.cfg'))
+    $rotation = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\game\maprotation.cfg'))
+    Assert-Has 'map karith' $init 'community start map'
+    if ($rotation -notmatch '(?m)^  karith\b') { throw 'community start map did not lead the rotation' }
+
+    Write-UnvRenderedFiles -GameDir $game -StartMap 'vega' | Out-Null
+    $init = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\config\server.cfg'))
+    Assert-Has 'map vega' $init 'cli start map'
+    $confText = [System.IO.File]::ReadAllText($confPath).Replace('start_map=karith', 'start_map=plat23')
+    [System.IO.File]::WriteAllText($confPath, $confText)
+    $script:ServerConf = @{}
+    Read-UnvConfFile -Path $confPath -Target $script:ServerConf
 
     $confPath = Join-Path $tmp 'server.conf'
     $confText = [System.IO.File]::ReadAllText($confPath).Replace('advertise=false', 'advertise=true')

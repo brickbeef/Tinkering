@@ -45,6 +45,7 @@ EOF
 UT_CONFIG_DIR=$tmp
 UT_PROJECT_ROOT=$ROOT
 export UT_CONFIG_DIR UT_PROJECT_ROOT
+sed -i 's/^start_map=random$/start_map=DM-Deck16][/' "$tmp/server.conf"
 ut_load_conf_file "$tmp/server.conf" server
 ut_load_conf_file "$tmp/local.env" local
 
@@ -114,5 +115,37 @@ require 'bEnabled=True' "$ini"
 require 'ServerActors=UWeb.WebServer' "$ini"
 require 'ViewportManager=WinDrv.WindowsClient' "$ini"
 reject '__' "$ini"
+
+# start_map=random picks from maps and rotates that map to Maps[0].
+# shellcheck disable=SC2034
+SERVER_CONF[start_map]=random
+map=$(ut_render_files "$sys" "SDLDrv.SDLClient")
+case $map in
+  'DM-Deck16][' | DM-Fractal | DM-Turbine | DM-Liandri | DM-Codex | DM-Morpheus | DM-Peak | DM-Phobos | DM-HyperBlast | 'DM-Curse][' | DM-Gothic | DM-Conveyor | DM-Tempest | DM-Pressure | DM-Stalwart | DM-Zeto) ;;
+  *)
+    echo "random start map was not in maps: $map" >&2
+    exit 1
+    ;;
+esac
+require "Maps[0]=${map}.unr" "$ini"
+require "Map=${map}.unr" "$ini"
+
+# A concrete start_map is honored.
+# shellcheck disable=SC2034
+SERVER_CONF[start_map]='DM-Fractal'
+map=$(ut_render_files "$sys" "SDLDrv.SDLClient")
+[[ $map == 'DM-Fractal' ]] || {
+  echo "start_map override failed: $map" >&2
+  exit 1
+}
+require 'Maps[0]=DM-Fractal.unr' "$ini"
+
+# A start-server map argument overrides start_map.
+UT_CLI_MAP='DM-Turbine'
+map=$(ut_render_files "$sys" "SDLDrv.SDLClient")
+[[ $map == 'DM-Turbine' ]] || {
+  echo "cli map override failed: $map" >&2
+  exit 1
+}
 
 echo "render-config.sh: ok"

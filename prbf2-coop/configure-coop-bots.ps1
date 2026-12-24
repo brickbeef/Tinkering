@@ -15,6 +15,7 @@ param(
     [int]$TicketRatio = 150,
     [ValidateRange(5, 60)]
     [int]$SpawnTime = 20,
+    [string]$Map = '',
     [switch]$RestoreDefaults
 )
 
@@ -74,6 +75,7 @@ if (-not $gameDir -or -not (Test-Path -LiteralPath $gameDir)) {
 
 $aiPath = Get-Prbf2AiDefaultPath -GameDir $gameDir
 $modSettings = Get-Prbf2ModServerSettingsPath -GameDir $gameDir
+$maplist = Get-Prbf2MaplistPath -GameDir $gameDir
 if (-not $aiPath) {
     throw "Could not find mods\pr\ai\AIDefault.ai under $gameDir"
 }
@@ -85,6 +87,7 @@ $profileSettings = @(Get-Prbf2ProfileServerSettings)
 $targets = New-Object System.Collections.Generic.List[string]
 $targets.Add($aiPath)
 $targets.Add($modSettings)
+if ($maplist) { $targets.Add($maplist) }
 foreach ($p in $profileSettings) { $targets.Add($p) }
 
 if ($RestoreDefaults) {
@@ -136,6 +139,18 @@ foreach ($path in $settingsPaths) {
     Write-Prbf2Log "Updated $path"
 }
 
+$startMapNote = 'maplist.con was not found, so the Local Co-op screen still picks the map.'
+if ($maplist) {
+    $mapText = Read-Prbf2TextFile -Path $maplist
+    $mapText = Update-Prbf2MaplistText -Text $mapText -StartMap $Map
+    Write-Prbf2TextFile -Path $maplist -Text $mapText
+    Write-Prbf2Log "Updated $maplist"
+    $parsed = Get-Prbf2MaplistEntries -Text $mapText
+    if ($parsed.Pool.Count -gt 0) {
+        $startMapNote = ('Starting map:   {0} {1} {2}' -f $parsed.Pool[0].Map, $parsed.Pool[0].Mode, $parsed.Pool[0].Layer)
+    }
+}
+
 Write-Host @"
 
 Local Co-op preset $($presetInfo.Name) is applied.
@@ -145,6 +160,7 @@ Local Co-op preset $($presetInfo.Name) is applied.
   Max players:    $MaxPlayers
   Ticket ratio:   $TicketRatio
   Spawn time:     $SpawnTime
+  $startMapNote
 
 Start the game with PRLauncher.exe, not BF2.exe.
 Create an offline profile if you have not already.

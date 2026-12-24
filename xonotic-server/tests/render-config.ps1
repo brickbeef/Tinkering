@@ -21,6 +21,8 @@ try {
 
     $script:ServerConf = @{}
     $script:LocalConf = @{}
+    $pinned = [System.IO.File]::ReadAllText((Join-Path $tmp 'server.conf')).Replace('start_map=random', 'start_map=stormkeep')
+    [System.IO.File]::WriteAllText((Join-Path $tmp 'server.conf'), $pinned)
     Read-XonConfFile -Path (Join-Path $tmp 'server.conf') -Target $script:ServerConf
     Read-XonConfFile -Path (Join-Path $tmp 'local.env') -Target $script:LocalConf
     $game = Join-Path $tmp 'game'
@@ -70,6 +72,23 @@ try {
     $threw = $false
     try { Test-XonServerConf } catch { $threw = $true }
     if (-not $threw) { throw 'bad map was accepted' }
+
+    $script:ServerConf['rotation'] = 'tdm:stormkeep,tdm:afterslime,tdm:erbium,ctf:dance,ctf:courtfun,ctf:go,instagib:solarium,instagib:glowplant,ctf:runningmanctf,tdm:implosion'
+    $script:ServerConf['start_map'] = 'random'
+    Write-XonRenderedFiles -GameDir $game | Out-Null
+    $init = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\data\server.cfg'))
+    if ($init -notmatch 'alias home_step1 ".*?g_maplist ([A-Za-z0-9_-]+);') { throw 'home_step1 missing' }
+    $pool = @('stormkeep', 'afterslime', 'erbium', 'dance', 'courtfun', 'go', 'solarium', 'glowplant', 'runningmanctf', 'implosion')
+    if ($pool -notcontains $Matches[1]) { throw "random start map was not in the rotation: $($Matches[1])" }
+
+    $script:ServerConf['start_map'] = 'dance'
+    Write-XonRenderedFiles -GameDir $game | Out-Null
+    $init = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\data\server.cfg'))
+    Assert-Has 'alias home_step1 "gametype ctf;' $init 'start_map dance'
+
+    Write-XonRenderedFiles -GameDir $game -StartMap 'solarium' | Out-Null
+    $init = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\data\server.cfg'))
+    if ($init -notmatch 'alias home_step1 ".*?g_maplist solarium;') { throw 'cli map override failed' }
     Write-Host 'render checks passed'
 }
 finally {

@@ -26,6 +26,8 @@ try {
     $env:UT_PROJECT_ROOT = $root
     $env:UT_CONFIG_DIR = $tmp
     Copy-Item (Join-Path $root 'config\server.conf') (Join-Path $tmp 'server.conf')
+    $pinned = [System.IO.File]::ReadAllText((Join-Path $tmp 'server.conf')).Replace('start_map=random', 'start_map=DM-Deck16][')
+    [System.IO.File]::WriteAllText((Join-Path $tmp 'server.conf'), $pinned)
     @(
         'UT_INSTALL=C:\UT'
         'ADMIN_PASSWORD=AdminPass1234567890'
@@ -79,6 +81,20 @@ try {
     if ($ini.Contains('DoUplink=True') -eq $false) { throw 'advertise did not enable uplink' }
     if ($ini.Contains('bEnabled=True') -eq $false) { throw 'web admin stayed off' }
     if ($ini.Contains('ServerActors=UWeb.WebServer') -eq $false) { throw 'web admin actor missing' }
+
+    $script:ServerConf['start_map'] = 'random'
+    $map = Write-UTRenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient'
+    $pool = @((Get-UTMapList (Get-UTServerValue 'maps' '')))
+    if ($pool -notcontains $map) { throw "random start map was not in maps: $map" }
+    $ini = Get-Content -Raw -LiteralPath (Join-Path $sys 'TDMServer.ini')
+    if ($ini.Contains("Maps[0]=$map.unr") -eq $false) { throw "rotation did not start on $map" }
+
+    $script:ServerConf['start_map'] = 'DM-Fractal'
+    $map = Write-UTRenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient'
+    if ($map -ne 'DM-Fractal') { throw "start_map override failed: $map" }
+
+    $map = Write-UTRenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient' -StartMap 'DM-Turbine'
+    if ($map -ne 'DM-Turbine') { throw "cli map override failed: $map" }
     Write-Host 'render-config.ps1: ok'
 }
 finally {

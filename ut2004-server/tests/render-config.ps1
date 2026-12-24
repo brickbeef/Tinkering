@@ -28,6 +28,8 @@ try {
     $env:HOME = $tmp
     $env:USERPROFILE = $tmp
     Copy-Item (Join-Path $root 'config\server.conf') (Join-Path $tmp 'server.conf')
+    $pinned = [System.IO.File]::ReadAllText((Join-Path $tmp 'server.conf')).Replace('start_map=random', 'start_map=ONS-Torlan')
+    [System.IO.File]::WriteAllText((Join-Path $tmp 'server.conf'), $pinned)
     Copy-Item (Join-Path $root 'config\HomeServer.ini.template') (Join-Path $tmp 'HomeServer.ini.template')
     Copy-Item (Join-Path $root 'config\HomeUser.ini.template') (Join-Path $tmp 'HomeUser.ini.template')
     @(
@@ -112,6 +114,7 @@ bNoMatureLanguage=True
     $script:ServerConf['advertise'] = 'true'
     $script:ServerConf['web_admin'] = 'true'
     $script:ServerConf['game_type'] = 'ctf'
+    $script:ServerConf['start_map'] = 'CTF-FaceClassic'
     Write-U4RenderedFiles -SystemDir $sys | Out-Null
     $ini = Get-Content -Raw -LiteralPath (Join-Path $sys 'HomeServer.ini')
     if ($ini.Contains('DoUplink=True') -eq $false) { throw 'advertise did not enable uplink' }
@@ -125,6 +128,21 @@ bNoMatureLanguage=True
     $threw = $false
     try { Test-U4ServerConf } catch { $threw = $true }
     if (-not $threw) { throw 'bad game_type was accepted' }
+
+    $script:ServerConf['game_type'] = 'onslaught'
+    $script:ServerConf['start_map'] = 'random'
+    $map = Write-U4RenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient'
+    $pool = @((Get-U4MapList (Get-U4DefaultMaps 'onslaught')))
+    if ($pool -notcontains $map) { throw "random start map was not in the onslaught rotation: $map" }
+    $ini = Get-Content -Raw -LiteralPath (Join-Path $sys 'HomeServer.ini')
+    if ($ini.Contains("Map=$map.ut2") -eq $false) { throw "ini did not start on $map" }
+
+    $script:ServerConf['start_map'] = 'ONS-Dria'
+    $map = Write-U4RenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient'
+    if ($map -ne 'ONS-Dria') { throw "start_map override failed: $map" }
+
+    $map = Write-U4RenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient' -StartMap 'ONS-Crossfire'
+    if ($map -ne 'ONS-Crossfire') { throw "cli map override failed: $map" }
     Write-Host 'render-config.ps1: ok'
 }
 finally {

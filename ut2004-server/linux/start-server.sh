@@ -11,6 +11,14 @@ if [[ $(id -u) -eq 0 ]]; then
   u4_die "Refusing to run the game server as root."
 fi
 
+U4_CLI_MAP=""
+if [[ ${1:-} == "--map" ]]; then
+  U4_CLI_MAP=${2:-}
+  [[ -n $U4_CLI_MAP ]] || u4_die "Pass a map name after --map."
+elif [[ -n ${1:-} ]]; then
+  U4_CLI_MAP=$1
+fi
+
 u4_read_server_config
 install=$(u4_local UT_INSTALL)
 [[ -n $install ]] || u4_die "UT_INSTALL is empty. Run setup."

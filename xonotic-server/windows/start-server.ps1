@@ -1,6 +1,8 @@
 # Start the dedicated Xonotic server in this window.
 [CmdletBinding()]
-param()
+param(
+    [string]$Map
+)
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
@@ -12,7 +14,7 @@ if (-not (Test-XonInstall $install)) {
     throw "No Xonotic install at $install. Run windows\setup.ps1."
 }
 $exe = Get-XonWindowsServer $install
-Write-XonRenderedFiles -GameDir $install | Out-Null
+Write-XonRenderedFiles -GameDir $install -StartMap $Map | Out-Null
 $pidFile = Get-XonPidFile $install
 if (Test-Path -LiteralPath $pidFile) {
     $old = (Get-Content -LiteralPath $pidFile -TotalCount 1).Trim()

@@ -2,6 +2,8 @@
 # Dot-source this file. It does not download or start anything on its own.
 
 Set-StrictMode -Version 3.0
+$script:EtChosenStartMap = ''
+$script:EtCliMap = ''
 
 # Official ET: Legacy 2.86.2 Windows zip from https://www.etlegacy.com/download
 # Win32 is the build that page marks Recommended. SHA-256 and MD5 are the
@@ -176,9 +178,59 @@ function Get-EtMapList {
     return $list
 }
 
-function Get-EtMapCycle {
-    param([string]$Maps)
+function Get-EtRequestedStartMap {
+    param([string]$CliMap = '')
+    $value = $CliMap
+    if (-not $value -and $script:EtCliMap) { $value = $script:EtCliMap }
+    if (-not $value) { $value = Get-EtServerValue 'start_map' 'random' }
+    $value = $value.Trim()
+    if (-not $value -or $value.ToLowerInvariant() -eq 'random') { return 'random' }
+    return $value
+}
+
+function Get-EtStartMap {
+    param(
+        [string]$Maps,
+        [string]$CliMap = ''
+    )
+    if ($script:EtChosenStartMap) { return $script:EtChosenStartMap }
     $list = @(Get-EtMapList $Maps)
+    $requested = Get-EtRequestedStartMap -CliMap $CliMap
+    if ($requested -eq 'random') {
+        $script:EtChosenStartMap = [string]$list[(Get-Random -Maximum $list.Count)]
+    }
+    else {
+        if ($requested -notmatch '^[A-Za-z0-9_-]+$') {
+            throw "start_map '$requested' must be random or a map name."
+        }
+        $script:EtChosenStartMap = $requested
+    }
+    return $script:EtChosenStartMap
+}
+
+function Get-EtRotatedMaps {
+    param(
+        [string[]]$List,
+        [string]$Start
+    )
+    $index = [array]::IndexOf($List, $Start)
+    if ($index -lt 0) {
+        if ($Start) { return @($Start) + $List }
+        return $List
+    }
+    $rotated = New-Object System.Collections.Generic.List[string]
+    for ($i = $index; $i -lt $List.Count; $i++) { $rotated.Add($List[$i]) }
+    for ($i = 0; $i -lt $index; $i++) { $rotated.Add($List[$i]) }
+    return $rotated.ToArray()
+}
+
+function Get-EtMapCycle {
+    param(
+        [string]$Maps,
+        [string]$CliMap = ''
+    )
+    $start = Get-EtStartMap -Maps $Maps -CliMap $CliMap
+    $list = @(Get-EtRotatedMaps -List @(Get-EtMapList $Maps) -Start $start)
     $lines = New-Object System.Collections.Generic.List[string]
     for ($i = 0; $i -lt $list.Count; $i++) {
         $n = $i + 1
@@ -241,8 +293,13 @@ function Get-EtFilledTemplate {
 }
 
 function Write-EtRenderedFiles {
-    param([Parameter(Mandatory = $true)][string]$GameDir)
+    param(
+        [Parameter(Mandatory = $true)][string]$GameDir,
+        [string]$StartMap = ''
+    )
     Test-EtServerConf
+    $script:EtChosenStartMap = ''
+    $script:EtCliMap = $StartMap
     $admin = Get-EtLocalValue 'ADMIN_PASSWORD'
     $game = Get-EtLocalValue 'GAME_PASSWORD'
     Test-EtText 'admin password' $admin
@@ -277,7 +334,7 @@ function Write-EtRenderedFiles {
         '__BOT_COUNT__'      = $maxBots
         '__BOT_SKILL__'      = (Get-EtServerValue 'bot_skill' '4')
         '__BOT_MOVESKILL__'  = (Get-EtServerValue 'bot_moveskill' '3')
-        '__MAP_CYCLE__'      = (Get-EtMapCycle (Get-EtServerValue 'maps' ''))
+        '__MAP_CYCLE__'      = (Get-EtMapCycle -Maps (Get-EtServerValue 'maps' '') -CliMap $StartMap)
         '__MAP_TALK__'       = $talk
     }
     $etmain = Join-Path $GameDir 'etmain'

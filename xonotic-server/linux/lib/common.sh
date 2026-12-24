@@ -256,13 +256,32 @@ xon_per_team() {
   printf '%s' "$(((bots + 1) / 2))"
 }
 
-xon_rotation_aliases() {
+xon_reset_start_map() {
+  XON_CHOSEN_START_INDEX=""
+}
+
+xon_requested_start_map() {
+  local value
+  if [[ -n ${XON_CLI_MAP:-} ]]; then
+    value=$XON_CLI_MAP
+  else
+    value=$(xon_cfg start_map random)
+  fi
+  value=${value#"${value%%[![:space:]]*}"}
+  value=${value%"${value##*[![:space:]]}"}
+  if [[ -z $value || ${value,,} == "random" ]]; then
+    printf '%s' random
+  else
+    printf '%s' "$value"
+  fi
+}
+
+xon_parse_rotation() {
   local rotation=$1
-  local bots=$2
   local IFS=','
-  local -a modes=()
-  local -a maps=()
-  local item mode map n next gametype instagib minplayers perteam count
+  local item mode map
+  XON_ROT_MODES=()
+  XON_ROT_MAPS=()
   for item in $rotation; do
     item=${item#"${item%%[![:space:]]*}"}
     item=${item%"${item##*[![:space:]]}"}
@@ -276,8 +295,71 @@ xon_rotation_aliases() {
     map=${map%"${map##*[![:space:]]}"}
     xon_mode_ok "$mode" || xon_die "Mode '$mode' must be tdm, ctf, or instagib."
     [[ $map =~ ^[A-Za-z0-9_-]+$ ]] || xon_die "Map '$map' must be letters, numbers, underscores, or hyphens."
-    modes+=("$mode")
-    maps+=("$map")
+    XON_ROT_MODES+=("$mode")
+    XON_ROT_MAPS+=("$map")
+  done
+  ((${#XON_ROT_MAPS[@]} > 0)) || xon_die "rotation is empty."
+}
+
+xon_start_index() {
+  local rotation=$1
+  local requested i
+  if [[ -n ${XON_CHOSEN_START_INDEX:-} ]]; then
+    printf '%s' "$XON_CHOSEN_START_INDEX"
+    return 0
+  fi
+  xon_parse_rotation "$rotation"
+  requested=$(xon_requested_start_map)
+  if [[ $requested == "random" ]]; then
+    XON_CHOSEN_START_INDEX=$((RANDOM % ${#XON_ROT_MAPS[@]}))
+  else
+    XON_CHOSEN_START_INDEX=""
+    for i in "${!XON_ROT_MAPS[@]}"; do
+      if [[ $requested == "${XON_ROT_MAPS[$i]}" || $requested == "${XON_ROT_MODES[$i]}:${XON_ROT_MAPS[$i]}" ]]; then
+        XON_CHOSEN_START_INDEX=$i
+        break
+      fi
+    done
+    if [[ -z $XON_CHOSEN_START_INDEX ]]; then
+      [[ $requested =~ ^[A-Za-z0-9_:-]+$ ]] || xon_die "start_map '$requested' must be random, a map name, or mode:map."
+      # Honor a concrete map that is not in the rotation by starting on it in the first mode.
+      XON_ROT_MODES=("${XON_ROT_MODES[0]}" "${XON_ROT_MODES[@]}")
+      XON_ROT_MAPS=("$requested" "${XON_ROT_MAPS[@]}")
+      XON_CHOSEN_START_INDEX=0
+    fi
+  fi
+  printf '%s' "$XON_CHOSEN_START_INDEX"
+}
+
+xon_rotation_aliases() {
+  local rotation=$1
+  local bots=$2
+  local -a modes=()
+  local -a maps=()
+  local n next gametype instagib minplayers perteam count start i idx
+  start=$(xon_start_index "$rotation")
+  xon_parse_rotation "$rotation"
+  if [[ $(xon_requested_start_map) != "random" ]]; then
+    local requested
+    requested=$(xon_requested_start_map)
+    local found=0
+    for i in "${!XON_ROT_MAPS[@]}"; do
+      if [[ $requested == "${XON_ROT_MAPS[$i]}" || $requested == "${XON_ROT_MODES[$i]}:${XON_ROT_MAPS[$i]}" ]]; then
+        found=1
+        break
+      fi
+    done
+    if ((found == 0)); then
+      XON_ROT_MODES=("${XON_ROT_MODES[0]}" "${XON_ROT_MODES[@]}")
+      XON_ROT_MAPS=("$requested" "${XON_ROT_MAPS[@]}")
+      start=0
+    fi
+  fi
+  count=${#XON_ROT_MAPS[@]}
+  for ((i = 0; i < count; i++)); do
+    idx=$(((start + i) % count))
+    modes+=("${XON_ROT_MODES[$idx]}")
+    maps+=("${XON_ROT_MAPS[$idx]}")
   done
   count=${#maps[@]}
   ((count > 0)) || xon_die "rotation is empty."
@@ -318,6 +400,7 @@ xon_rotation_aliases() {
 
 xon_validate() {
   local port clients bots skill name host advertise skill_auto
+  xon_reset_start_map
   port=$(xon_cfg port 26000)
   clients=$(xon_cfg max_clients 18)
   bots=$(xon_cfg bot_count 16)
@@ -368,6 +451,7 @@ xon_template() {
 xon_fill_template() {
   local template=$1
   local text bots public join_empty skill_auto minplayers perteam
+  xon_start_index "$(xon_cfg rotation "")" >/dev/null
   text=$(<"$template")
   bots=$(xon_cfg bot_count 16)
   if xon_is_true "$(xon_cfg advertise false)"; then

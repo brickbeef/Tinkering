@@ -1,6 +1,8 @@
 # Start the dedicated Sauerbraten server in this window.
 [CmdletBinding()]
-param()
+param(
+    [string]$Map
+)
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
@@ -12,7 +14,7 @@ if (-not (Test-SauerInstall $install)) {
     throw "No Sauerbraten install at $install. Run windows\setup.ps1."
 }
 $exe = Get-SauerWindowsExe $install
-Write-SauerRenderedFiles -GameDir $install | Out-Null
+Write-SauerRenderedFiles -GameDir $install -StartMap $Map | Out-Null
 $pidFile = Get-SauerPidFile $install
 if (Test-Path -LiteralPath $pidFile) {
     $old = (Get-Content -LiteralPath $pidFile -TotalCount 1).Trim()

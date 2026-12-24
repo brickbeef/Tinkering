@@ -60,6 +60,7 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | Bot name prefix | `bot_prefix`. Empty is the default. Set `[BOT]` for the stock tag. |
 | Where Join connects | `join_host`. `127.0.0.1` is this PC. |
 | Maps | `rotation`, comma-separated `mode:map`. Modes are `tdm`, `ctf`, and `instagib`. These maps need waypoints. |
+| Start map | `start_map`. `random` is the default and picks from `rotation` on each start. Set a map name or `mode:map` to always start there. `start-server` also accepts a map argument. |
 | Public listing | `advertise`. `false` stays off the master. `true` registers. |
 | Password | Open `local.env` (Windows: `config\local.env`, Linux: `/opt/xonotic/server/config/local.env`). Change `ADMIN_PASSWORD`, save, and start the server again. Do not put the password in `server.conf`. |
 | Show the password again | Windows: `setup.ps1 -ShowPasswords`. Linux: `sudo ./linux/setup.sh --show-passwords`. |

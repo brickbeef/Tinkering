@@ -11,6 +11,14 @@ if [[ $(id -u) -eq 0 ]]; then
   ut_die "Refusing to run the game server as root."
 fi
 
+UT_CLI_MAP=""
+if [[ ${1:-} == "--map" ]]; then
+  UT_CLI_MAP=${2:-}
+  [[ -n $UT_CLI_MAP ]] || ut_die "Pass a map name after --map."
+elif [[ -n ${1:-} ]]; then
+  UT_CLI_MAP=$1
+fi
+
 ut_read_server_config
 install=$(ut_local UT_INSTALL)
 [[ -n $install ]] || ut_die "UT_INSTALL is empty. Run setup."

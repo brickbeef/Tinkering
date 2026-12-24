@@ -386,8 +386,9 @@ unv_rotation_maps() {
 
 unv_map_rotation() {
   local maps=$1 bots=$2 skill=$3 gamedir=${4-}
-  local map maps_text
-  maps_text=$(unv_rotation_maps "$maps" "$gamedir")
+  local map maps_text start
+  start=$(unv_start_map "$maps" "$gamedir")
+  maps_text=$(unv_rotated_rotation_maps "$maps" "$gamedir" "$start")
   while IFS= read -r map; do
     [[ -n $map ]] || continue
     if ((bots > 0)); then
@@ -458,10 +459,79 @@ unv_map_default_config() {
   printf '%s\n' "$text"
 }
 
+unv_reset_start_map() {
+  UNV_CHOSEN_START_MAP=""
+}
+
+unv_requested_start_map() {
+  local value
+  if [[ -n ${UNV_CLI_MAP:-} ]]; then
+    value=$UNV_CLI_MAP
+  else
+    value=$(unv_cfg start_map random)
+  fi
+  value=${value#"${value%%[![:space:]]*}"}
+  value=${value%"${value##*[![:space:]]}"}
+  if [[ -z $value || ${value,,} == "random" ]]; then
+    printf '%s' random
+  else
+    printf '%s' "$value"
+  fi
+}
+
+unv_rotation_pool() {
+  local maps=$1 gamedir=${2-}
+  unv_rotation_maps "$maps" "$gamedir"
+}
+
 unv_start_map() {
-  local first
-  first=$(unv_map_list "$1" | head -n 1)
-  printf '%s\n' "$first"
+  local maps=$1 gamedir=${2-}
+  local requested map
+  local -a list=()
+  if [[ -n ${UNV_CHOSEN_START_MAP:-} ]]; then
+    printf '%s\n' "$UNV_CHOSEN_START_MAP"
+    return 0
+  fi
+  requested=$(unv_requested_start_map)
+  while IFS= read -r map; do
+    [[ -n $map ]] || continue
+    list+=("$map")
+  done < <(unv_rotation_pool "$maps" "$gamedir")
+  ((${#list[@]} > 0)) || unv_die "maps is empty."
+  if [[ $requested == "random" ]]; then
+    UNV_CHOSEN_START_MAP=${list[$((RANDOM % ${#list[@]}))]}
+  else
+    [[ $requested =~ ^[A-Za-z0-9_-]+$ ]] || unv_die "start_map '$requested' must be random or a map name."
+    UNV_CHOSEN_START_MAP=$requested
+  fi
+  printf '%s\n' "$UNV_CHOSEN_START_MAP"
+}
+
+unv_rotated_rotation_maps() {
+  local maps=$1 gamedir=$2 start=$3
+  local map found=0
+  local -a list=() rotated=()
+  while IFS= read -r map; do
+    [[ -n $map ]] || continue
+    list+=("$map")
+  done < <(unv_rotation_maps "$maps" "$gamedir")
+  for map in "${list[@]}"; do
+    if ((found)); then
+      rotated+=("$map")
+    elif [[ $map == "$start" ]]; then
+      found=1
+      rotated+=("$map")
+    fi
+  done
+  if ((found)); then
+    for map in "${list[@]}"; do
+      [[ $map == "$start" ]] && break
+      rotated+=("$map")
+    done
+    printf '%s\n' "${rotated[@]}"
+  else
+    printf '%s\n' "${list[@]}"
+  fi
 }
 
 unv_validate() {
@@ -520,6 +590,7 @@ unv_fill_template() {
   local template=$1
   local gamedir=${2-}
   local text bots skill private scope gameplay cvars
+  unv_start_map "$(unv_cfg maps "")" "$gamedir" >/dev/null
   text=$(<"$template")
   bots=$(unv_cfg bot_count 8)
   skill=$(unv_cfg bot_skill 6)
@@ -545,7 +616,7 @@ unv_fill_template() {
   text=${text//__NETWORK_SCOPE__/$scope}
   text=${text//__BOT_COUNT__/$bots}
   text=${text//__BOT_SKILL__/$skill}
-  text=${text//__START_MAP__/$(unv_start_map "$(unv_cfg maps "")")}
+  text=${text//__START_MAP__/$(unv_start_map "$(unv_cfg maps "")" "$gamedir")}
   text=${text//__MAP_ROTATION__/$(unv_map_rotation "$(unv_cfg maps "")" "$bots" "$skill" "$gamedir")}
   text=${text//__GAMEPLAY_MODE__/$gameplay}
   text=${text//__GAMEPLAY_CVARS__/$cvars}
@@ -564,6 +635,7 @@ unv_home_path() {
 unv_render_files() {
   local gamedir=$1
   local init_template rotation_template map_template bt_template home tree
+  unv_reset_start_map
   unv_validate
   unv_reject_text "admin password" "$(unv_local ADMIN_PASSWORD)"
   unv_reject_text "game password" "$(unv_local GAME_PASSWORD)"

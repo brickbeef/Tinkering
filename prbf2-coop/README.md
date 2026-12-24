@@ -30,8 +30,8 @@ Then:
 1. Double-click **Project Reality BF2** on the desktop. That starts `PRLauncher.exe`. Starting `BF2.exe` or `PRBF2.exe` does not work.
 2. On the first launcher screen, choose offline play if you only want Local Co-op. An online PR account is not required for offline play.
 3. Hover **PLAY**, choose **Select Profile**, then **Manage Profiles**, and create an **offline profile**.
-4. Double-click `configure-coop-bots.cmd`. The default preset is 64 bots, skill 0.85.
-5. Start the launcher again, click **Play**, then pick **Co-operative** and **Create Local**. Add a map and deploy.
+4. Double-click `configure-coop-bots.cmd`. The default preset is 64 bots, skill 0.85. That also rewrites `mods\pr\settings\maplist.con` so a co-op map is first. Pass `-Map random` or a map name such as `-Map kashan_desert`.
+5. Start the launcher again, click **Play**, then pick **Co-operative** and **Create Local**. Add a map and deploy. Create Local still lets you pick the map in the menu. A local or dedicated server starts on the first `maplist.con` entry.
 
 Starter Co-op maps that are easier to learn on: Kashan Desert INF, Lashkar Valley INF, Ramiel INF, and Muttrah City INF or STD.
 
@@ -95,6 +95,7 @@ Team 1 gets `sv.coopBotCount * sv.coopBotRatio / 100` bots. The rest, up to `aiS
 | Human slots | `-MaxPlayers 4` (keep this at 16 or below for Co-op) |
 | Longer rounds | `-TicketRatio 150` |
 | Respawn wait | `-SpawnTime 20` |
+| Start map | `-Map random` (default) picks a co-op map from `maplist.con` and moves it to the front. A concrete map name, or `map layer`, starts on that entry. |
 | Play online later | `-RestoreDefaults` |
 
 Example:

@@ -134,6 +134,7 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | Squad roles | `bot_squad_mode`. `mixed` is the default. `uniform` keeps every bot on `default.bt`. |
 | Where Join connects | `join_host`. `127.0.0.1` is this PC. |
 | Maps | `maps`, comma-separated names without a version suffix. These maps ship in the 0.56.2 zip. |
+| Start map | `start_map`. `random` is the default and picks from the rotation on each start, including community maps that arrived. Set a map name to always start there. `start-server` also accepts a map argument. |
 | Community maps | `community_maps`. `true` downloads the curated pack and adds every map that arrived. |
 | Gameplay | `gameplay_mode`. `vampire` is the default. `mining` restores drills and leeches. |
 | Public listing | `advertise`. `false` stays off the master. `true` registers. |
@@ -141,7 +142,7 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | Passwords | Open `local.env` (Windows: `config\local.env`, Linux: `/opt/unvanquished/server/config/local.env`). Change `ADMIN_PASSWORD` or `GAME_PASSWORD`, save, and start the server again. Do not put passwords in `server.conf`. |
 | Show the passwords again | Windows: `setup.ps1 -ShowPasswords`. Linux: `sudo ./linux/setup.sh --show-passwords`. |
 
-The default stock rotation is plat23, parpax, yocto, chasm, antares, and vega. With `community_maps=true`, setup appends every community map that downloaded cleanly.
+The default stock rotation is plat23, parpax, yocto, chasm, antares, and vega. With `community_maps=true`, setup appends every community map that downloaded cleanly. Each start picks a random map from that full rotation unless `start_map` or a start-server map argument names one. The rotation is turned so the next map is not the one that just started.
 
 Join already sets the rcon password for this PC. Admin from another client is still rcon. Open the console and type `/set rcon.client.password your-admin-password`, then `/rcon status`. There is no separate telnet port.
 

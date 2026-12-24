@@ -11,6 +11,14 @@ if [[ $(id -u) -eq 0 ]]; then
   sauer_die "Refusing to run the game server as root."
 fi
 
+SAUER_CLI_MAP=""
+if [[ ${1:-} == "--map" ]]; then
+  SAUER_CLI_MAP=${2:-}
+  [[ -n $SAUER_CLI_MAP ]] || sauer_die "Pass a map name after --map."
+elif [[ -n ${1:-} ]]; then
+  SAUER_CLI_MAP=$1
+fi
+
 sauer_read_server_config
 install=$(sauer_local SAUER_INSTALL)
 [[ -n $install ]] || sauer_die "SAUER_INSTALL is empty. Run setup."

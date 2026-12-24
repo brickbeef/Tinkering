@@ -40,7 +40,8 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | Bots | `min_players` is the number of humans plus bots. `16` fills a full 8v8. When you join a team, a bot leaves. `0` turns bots off. Keep `max_players` higher than `min_players` so someone can join or spectate. The default `max_players` is 18. |
 | Bot skill | `bot_skill` from 0 to 7: Novice, Average, Experienced, Skilled, Adept, Masterful, Inhuman, Godlike. The names are the ones in the 3374 `GUI2K4.int`. `4` is Adept. Target leading unlocks at Adept. |
 | Smarter Bots | `smarter_bots`. `true` is the default. Setup downloads Wormbo's package and the server loads `SmarterBots.SmarterBots` when `SmarterBots.u` is present. `false` leaves the stock controller. |
-| Maps | Leave `maps` empty to use the built-in rotation for `game_type`. Or set a comma-separated list, without `.ut2`. The first map is the one the server starts on. The default Onslaught rotation starts on `ONS-Torlan`. |
+| Maps | Leave `maps` empty to use the built-in rotation for `game_type`. Or set a comma-separated list, without `.ut2`. |
+| Start map | `start_map`. `random` is the default and picks from the active rotation on each start. Set a map name to always start there. `start-server` also accepts a map argument. |
 | Match length | `time_limit` (minutes). `goal_score` `0` uses the usual default for the game type. |
 | Passwords | Open `local.env` (Windows: `config\local.env`, Linux: `/opt/ut2004/server/config/local.env`). Change `ADMIN_PASSWORD` or `GAME_PASSWORD`, save, and start the server again. Do not put passwords in `server.conf`. |
 | Show the passwords again | Windows: `setup.ps1 -ShowPasswords`. Linux: `sudo ./linux/setup.sh --show-passwords`. |

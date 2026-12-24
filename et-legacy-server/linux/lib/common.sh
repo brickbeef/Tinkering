@@ -246,31 +246,96 @@ et_reject_text() {
   esac
 }
 
-et_map_cycle() {
+et_reset_start_map() {
+  ET_CHOSEN_START_MAP=""
+}
+
+et_requested_start_map() {
+  local value
+  if [[ -n ${ET_CLI_MAP:-} ]]; then
+    value=$ET_CLI_MAP
+  else
+    value=$(et_cfg start_map random)
+  fi
+  value=${value#"${value%%[![:space:]]*}"}
+  value=${value%"${value##*[![:space:]]}"}
+  if [[ -z $value || ${value,,} == "random" ]]; then
+    printf '%s' random
+  else
+    printf '%s' "$value"
+  fi
+}
+
+et_collect_maps() {
   local maps=$1
+  local -n et_map_dest=$2
   local IFS=','
-  local -a list=()
-  local item n next
+  local item
+  et_map_dest=()
   for item in $maps; do
     item=${item#"${item%%[![:space:]]*}"}
     item=${item%"${item##*[![:space:]]}"}
     [[ -n $item ]] || continue
     [[ $item =~ ^[A-Za-z0-9_-]+$ ]] || et_die "Map '$item' must be letters, numbers, underscores, or hyphens."
-    list+=("$item")
+    et_map_dest+=("$item")
   done
-  ((${#list[@]} > 0)) || et_die "maps is empty."
-  for n in "${!list[@]}"; do
+  ((${#et_map_dest[@]} > 0)) || et_die "maps is empty."
+}
+
+et_start_map() {
+  local maps=$1
+  local requested
+  local -a list=()
+  if [[ -n ${ET_CHOSEN_START_MAP:-} ]]; then
+    printf '%s' "$ET_CHOSEN_START_MAP"
+    return 0
+  fi
+  requested=$(et_requested_start_map)
+  et_collect_maps "$maps" list
+  if [[ $requested == "random" ]]; then
+    ET_CHOSEN_START_MAP=${list[$((RANDOM % ${#list[@]}))]}
+  else
+    [[ $requested =~ ^[A-Za-z0-9_-]+$ ]] || et_die "start_map '$requested' must be random or a map name."
+    ET_CHOSEN_START_MAP=$requested
+  fi
+  printf '%s' "$ET_CHOSEN_START_MAP"
+}
+
+et_map_cycle() {
+  local maps=$1
+  local -a list=() rotated=()
+  local map n next start found=0
+  et_collect_maps "$maps" list
+  start=$(et_start_map "$maps")
+  for map in "${list[@]}"; do
+    if ((found)); then
+      rotated+=("$map")
+    elif [[ $map == "$start" ]]; then
+      found=1
+      rotated+=("$map")
+    fi
+  done
+  if ((found)); then
+    for map in "${list[@]}"; do
+      [[ $map == "$start" ]] && break
+      rotated+=("$map")
+    done
+  else
+    rotated=("$start" "${list[@]}")
+  fi
+  for n in "${!rotated[@]}"; do
     next=$((n + 2))
-    if ((next > ${#list[@]})); then
+    if ((next > ${#rotated[@]})); then
       next=1
     fi
-    printf 'set d%s "set g_gametype 2 ; map %s ; set nextmap vstr d%s"\n' "$((n + 1))" "${list[$n]}" "$next"
+    printf 'set d%s "set g_gametype 2 ; map %s ; set nextmap vstr d%s"\n' "$((n + 1))" "${rotated[$n]}" "$next"
   done
   printf 'vstr d1\n'
 }
 
 et_validate() {
   local port clients bots skill move name host advertise
+  et_reset_start_map
   port=$(et_cfg port 27960)
   clients=$(et_cfg max_clients 20)
   bots=$(et_cfg bot_count 18)
@@ -311,6 +376,7 @@ et_template() {
 et_fill_template() {
   local template=$1
   local text bots enable maxbots dedicated advert master
+  et_start_map "$(et_cfg maps "")" >/dev/null
   text=$(<"$template")
   bots=$(et_cfg bot_count 18)
   if ((bots > 0)); then

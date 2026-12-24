@@ -44,6 +44,7 @@ UT2004_PROJECT_ROOT=$ROOT
 HOME=$tmp/home
 export UT2004_CONFIG_DIR UT2004_PROJECT_ROOT HOME
 mkdir -p -- "$HOME"
+sed -i 's/^start_map=random$/start_map=ONS-Torlan/' "$tmp/server.conf"
 u4_load_conf_file "$tmp/server.conf" server
 u4_load_conf_file "$tmp/local.env" local
 
@@ -139,6 +140,8 @@ SERVER_CONF[advertise]=true
 SERVER_CONF[web_admin]=true
 # shellcheck disable=SC2034
 SERVER_CONF[game_type]=ctf
+# shellcheck disable=SC2034
+SERVER_CONF[start_map]=CTF-FaceClassic
 map=$(u4_render_files "$sys" "WinDrv.WindowsClient")
 require 'DoUplink=True' "$ini"
 require 'bEnabled=True' "$ini"
@@ -158,5 +161,36 @@ if ( u4_validate >/dev/null 2>&1 ); then
   echo "bad game_type was accepted" >&2
   exit 1
 fi
+
+# Restore onslaught and check random / override start maps.
+# shellcheck disable=SC2034
+SERVER_CONF[game_type]=onslaught
+# shellcheck disable=SC2034
+SERVER_CONF[start_map]=random
+map=$(u4_render_files "$sys" "SDLDrv.SDLClient")
+case $map in
+  ONS-Torlan | ONS-ArcticStronghold | ONS-Crossfire | ONS-Dria | ONS-Severance | ONS-RedPlanet | ONS-FrostBite | ONS-Primeval) ;;
+  *)
+    echo "random start map was not in the onslaught rotation: $map" >&2
+    exit 1
+    ;;
+esac
+require "Map=${map}.ut2" "$ini"
+require "Maps=${map}?LinkSetup=Default" "$ini"
+
+# shellcheck disable=SC2034
+SERVER_CONF[start_map]=ONS-Dria
+map=$(u4_render_files "$sys" "SDLDrv.SDLClient")
+[[ $map == 'ONS-Dria' ]] || {
+  echo "start_map override failed: $map" >&2
+  exit 1
+}
+
+U4_CLI_MAP=ONS-Crossfire
+map=$(u4_render_files "$sys" "SDLDrv.SDLClient")
+[[ $map == 'ONS-Crossfire' ]] || {
+  echo "cli map override failed: $map" >&2
+  exit 1
+}
 
 echo "render-config.sh: ok"

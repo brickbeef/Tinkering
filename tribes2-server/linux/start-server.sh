@@ -11,6 +11,14 @@ if [[ $(id -u) -eq 0 ]]; then
   t2_die "Refusing to run the game server as root."
 fi
 
+T2_CLI_MAP=""
+if [[ ${1:-} == "--map" ]]; then
+  T2_CLI_MAP=${2:-}
+  [[ -n $T2_CLI_MAP ]] || t2_die "Pass a map name after --map."
+elif [[ -n ${1:-} ]]; then
+  T2_CLI_MAP=$1
+fi
+
 t2_read_server_config
 install=$(t2_local T2_INSTALL)
 [[ -n $install ]] || t2_die "T2_INSTALL is empty. Run setup."
@@ -35,7 +43,7 @@ if [[ -f $pidfile ]]; then
   fi
 fi
 
-read -r -a args <<<"$(t2_launch_args)"
+read -r -a args <<<"$(t2_launch_args "$map")"
 t2_log "Starting ${args[*]}"
 t2_log "Game folder: $install"
 printf '%s\n' "$$" >"$pidfile"

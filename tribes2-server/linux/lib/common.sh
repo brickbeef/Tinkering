@@ -293,14 +293,96 @@ Saved in: $where
 EOF
 }
 
-t2_first_map() {
+t2_reset_start_map() {
+  T2_CHOSEN_START_MAP=""
+}
+
+t2_requested_start_map() {
+  local value
+  if [[ -n ${T2_CLI_MAP:-} ]]; then
+    value=$T2_CLI_MAP
+  else
+    value=$(t2_cfg start_map random)
+  fi
+  value=${value#"${value%%[![:space:]]*}"}
+  value=${value%"${value##*[![:space:]]}"}
+  value=${value%.mis}
+  if [[ -z $value || ${value,,} == "random" ]]; then
+    printf '%s' random
+  else
+    printf '%s' "$value"
+  fi
+}
+
+t2_collect_maps() {
   local maps=$1
-  local first
-  first=${maps%%,*}
-  first=${first#"${first%%[![:space:]]*}"}
-  first=${first%"${first##*[![:space:]]}"}
-  first=${first%.mis}
-  printf '%s' "$first"
+  local -n t2_map_dest=$2
+  local raw name
+  local IFS=','
+  t2_map_dest=()
+  # shellcheck disable=SC2086
+  for raw in $maps; do
+    name=${raw#"${raw%%[![:space:]]*}"}
+    name=${name%"${name##*[![:space:]]}"}
+    name=${name%.mis}
+    [[ -n $name ]] || continue
+    t2_map_dest+=("$name")
+  done
+}
+
+t2_first_map() {
+  t2_start_map "$1"
+}
+
+t2_start_map() {
+  local maps=$1
+  local requested
+  local -a list=()
+  if [[ -n ${T2_CHOSEN_START_MAP:-} ]]; then
+    printf '%s' "$T2_CHOSEN_START_MAP"
+    return 0
+  fi
+  requested=$(t2_requested_start_map)
+  t2_collect_maps "$maps" list
+  ((${#list[@]} > 0)) || t2_die "maps is empty."
+  if [[ $requested == "random" ]]; then
+    T2_CHOSEN_START_MAP=${list[$((RANDOM % ${#list[@]}))]}
+  else
+    [[ $requested =~ ^[A-Za-z0-9_]+$ ]] || t2_die "start_map '$requested' must be random or a mission name."
+    T2_CHOSEN_START_MAP=$requested
+  fi
+  printf '%s' "$T2_CHOSEN_START_MAP"
+}
+
+t2_rotated_maps_csv() {
+  local maps=$1 start=$2
+  local -a list=() rotated=()
+  local map found=0 first=1
+  t2_collect_maps "$maps" list
+  for map in "${list[@]}"; do
+    if ((found)); then
+      rotated+=("$map")
+    elif [[ $map == "$start" ]]; then
+      found=1
+      rotated+=("$map")
+    fi
+  done
+  if ((found)); then
+    for map in "${list[@]}"; do
+      [[ $map == "$start" ]] && break
+      rotated+=("$map")
+    done
+  else
+    rotated=("$start" "${list[@]}")
+  fi
+  for map in "${rotated[@]}"; do
+    if ((first)); then
+      printf '%s' "$map"
+      first=0
+    else
+      printf ',%s' "$map"
+    fi
+  done
 }
 
 t2_map_lines() {
@@ -460,11 +542,13 @@ t2_validate_server_conf() {
 t2_fill_template() {
   local template=$1
   local text
+  t2_start_map "$(t2_cfg maps "")" >/dev/null
   text=$(<"$template")
   local maps first count lines bots skill advertise master beat online enabled
   local diffmin diffmax chatter disablechat profiles
   maps=$(t2_cfg maps "")
-  first=$(t2_first_map "$maps")
+  first=$(t2_start_map "$maps")
+  maps=$(t2_rotated_maps_csv "$maps" "$first")
   count=$(t2_map_count "$maps")
   lines=$(t2_map_lines "$maps")
   bots=$(t2_cfg bot_count 20)
@@ -548,6 +632,7 @@ t2_render_files() {
   local root config_dir base prefs auto
   root=$(t2_project_root)
   config_dir=$(t2_config_dir)
+  t2_reset_start_map
   t2_validate_server_conf
   [[ -n $(t2_local ADMIN_PASSWORD) && -n $(t2_local GAME_PASSWORD) ]] || t2_die "Passwords are missing. Run setup first."
   base=$(t2_mod_dir "$gamedir")
@@ -571,8 +656,11 @@ t2_render_files() {
 }
 
 t2_launch_args() {
-  local map type bots
-  map=$(t2_first_map "$(t2_cfg maps "")")
+  local map=${1-}
+  local type bots
+  if [[ -z $map ]]; then
+    map=$(t2_first_map "$(t2_cfg maps "")")
+  fi
   type=$(t2_cfg mission_type CTF)
   bots=$(t2_cfg bot_count 20)
   local mod

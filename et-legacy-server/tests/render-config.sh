@@ -25,6 +25,7 @@ EOF
 ET_CONFIG_DIR=$tmp
 ET_PROJECT_ROOT=$ROOT
 export ET_CONFIG_DIR ET_PROJECT_ROOT
+sed -i 's/^start_map=random$/start_map=oasis/' "$tmp/server.conf"
 et_load_conf_file "$tmp/server.conf" server
 et_load_conf_file "$tmp/local.env" local
 
@@ -102,5 +103,41 @@ if ( et_validate >/dev/null 2>&1 ); then
   echo "bad map was accepted" >&2
   exit 1
 fi
+
+# Restore maps and check random / override start maps.
+sed -i 's/^maps=oasis,bad map$/maps=oasis,battery,goldrush,radar,railgun,fueldump/' "$tmp/server.conf"
+sed -i 's/^start_map=oasis$/start_map=random/' "$tmp/server.conf"
+et_load_conf_file "$tmp/server.conf" server
+et_render_files "$game"
+d1=$(grep -E '^set d1 ' "$init")
+start_map=""
+for candidate in oasis battery goldrush radar railgun fueldump; do
+  if [[ $d1 == *"map $candidate ;"* ]]; then
+    start_map=$candidate
+    break
+  fi
+done
+[[ -n $start_map ]] || {
+  echo "random start map was not in maps: $d1" >&2
+  exit 1
+}
+
+# shellcheck disable=SC2034
+SERVER_CONF[start_map]=radar
+et_render_files "$game"
+require 'map radar' "$init"
+d1=$(grep -E '^set d1 ' "$init")
+[[ $d1 == *"map radar ;"* ]] || {
+  echo "start_map override did not lead the cycle: $d1" >&2
+  exit 1
+}
+
+ET_CLI_MAP=fueldump
+et_render_files "$game"
+d1=$(grep -E '^set d1 ' "$init")
+[[ $d1 == *"map fueldump ;"* ]] || {
+  echo "cli map override failed: $d1" >&2
+  exit 1
+}
 
 echo "render checks passed"

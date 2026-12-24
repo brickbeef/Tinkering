@@ -2,6 +2,8 @@
 # Dot-source this file. It does not download or start anything on its own.
 
 Set-StrictMode -Version 3.0
+$script:U4ChosenStartMap = ''
+$script:U4CliMap = ''
 
 # Official UT2004 ECE disc image from OldUnreal's full-game installer.
 # Size and MD5 are from Windows/Installer/install.php.
@@ -244,9 +246,48 @@ function Get-U4ActiveMaps {
     return (Get-U4DefaultMaps (Get-U4GameType))
 }
 
-function Get-U4FirstMap {
+function Get-U4RequestedStartMap {
+    param([string]$CliMap = '')
+    $value = $CliMap
+    if (-not $value -and $script:U4CliMap) { $value = $script:U4CliMap }
+    if (-not $value) { $value = Get-U4ServerValue 'start_map' 'random' }
+    $value = $value.Trim()
+    $cut = $value.IndexOf('?')
+    if ($cut -ge 0) { $value = $value.Substring(0, $cut) }
+    if ($value.EndsWith('.ut2')) { $value = $value.Substring(0, $value.Length - 4) }
+    if (-not $value -or $value.ToLowerInvariant() -eq 'random') { return 'random' }
+    return $value
+}
+
+function Get-U4StartMap {
+    param([string]$CliMap = '')
+    if ($script:U4ChosenStartMap) { return $script:U4ChosenStartMap }
     $list = @(Get-U4MapList (Get-U4ActiveMaps))
-    return [string]$list[0]
+    $requested = Get-U4RequestedStartMap -CliMap $CliMap
+    if ($requested -eq 'random') {
+        $script:U4ChosenStartMap = [string]$list[(Get-Random -Maximum $list.Count)]
+    }
+    else {
+        $script:U4ChosenStartMap = $requested
+    }
+    return $script:U4ChosenStartMap
+}
+
+function Get-U4RotatedMaps {
+    param(
+        [string[]]$List,
+        [string]$Start
+    )
+    $index = [array]::IndexOf($List, $Start)
+    if ($index -lt 0) { return ($List -join ',') }
+    $rotated = New-Object System.Collections.Generic.List[string]
+    for ($i = $index; $i -lt $List.Count; $i++) { $rotated.Add($List[$i]) }
+    for ($i = 0; $i -lt $index; $i++) { $rotated.Add($List[$i]) }
+    return ($rotated -join ',')
+}
+
+function Get-U4FirstMap {
+    return (Get-U4StartMap)
 }
 
 function Get-U4MapEntries {
@@ -338,9 +379,12 @@ function Get-U4FilledTemplate {
 function Write-U4RenderedFiles {
     param(
         [Parameter(Mandatory = $true)][string]$SystemDir,
-        [string]$Viewport = 'WinDrv.WindowsClient'
+        [string]$Viewport = 'WinDrv.WindowsClient',
+        [string]$StartMap = ''
     )
     Test-U4ServerConf
+    $script:U4ChosenStartMap = ''
+    $script:U4CliMap = $StartMap
     $admin = Get-U4LocalValue 'ADMIN_PASSWORD'
     $gamePass = Get-U4LocalValue 'GAME_PASSWORD'
     Test-U4Text 'admin password' $admin
@@ -348,6 +392,7 @@ function Write-U4RenderedFiles {
     $gameType = Get-U4GameType
     $maps = Get-U4ActiveMaps
     $first = Get-U4FirstMap
+    $maps = Get-U4RotatedMaps -List @(Get-U4MapList $maps) -Start $first
     $port = [int](Get-U4ServerValue 'port' '7777')
     $webActor = ''
     $webEnabled = 'False'

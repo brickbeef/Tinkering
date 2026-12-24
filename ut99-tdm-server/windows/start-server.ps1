@@ -1,6 +1,8 @@
 # Start the dedicated Team Deathmatch server in this window.
 [CmdletBinding()]
-param()
+param(
+    [string]$Map
+)
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
@@ -13,7 +15,7 @@ if (-not (Test-UTInstall $install)) {
 }
 $ucc = Join-Path $install 'System\ucc.exe'
 $sys = Split-Path -Parent $ucc
-$map = Write-UTRenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient'
+$map = Write-UTRenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient' -StartMap $Map
 $mapFile = Join-Path $install "Maps\$map.unr"
 if (-not (Test-Path -LiteralPath $mapFile)) {
     Write-UTLog "warning: Maps\$map.unr is not in this install."

@@ -2,6 +2,8 @@
 # Dot-source this file. It does not download or start anything on its own.
 
 Set-StrictMode -Version 3.0
+$script:XonChosenStartIndex = $null
+$script:XonCliMap = ''
 
 # Official Xonotic 0.8.6 standalone zip from https://dl.xonotic.org/
 # The same archive holds the Windows and Linux client and dedicated server.
@@ -200,12 +202,67 @@ function Get-XonModeSettings {
     }
 }
 
+function Get-XonRequestedStartMap {
+    param([string]$CliMap = '')
+    $value = $CliMap
+    if (-not $value -and $script:XonCliMap) { $value = $script:XonCliMap }
+    if (-not $value) { $value = Get-XonServerValue 'start_map' 'random' }
+    $value = $value.Trim()
+    if (-not $value -or $value.ToLowerInvariant() -eq 'random') { return 'random' }
+    return $value
+}
+
+function Get-XonStartIndex {
+    param(
+        [object[]]$Entries,
+        [string]$CliMap = ''
+    )
+    if ($null -ne $script:XonChosenStartIndex) { return [int]$script:XonChosenStartIndex }
+    $requested = Get-XonRequestedStartMap -CliMap $CliMap
+    if ($requested -eq 'random') {
+        $script:XonChosenStartIndex = Get-Random -Maximum $Entries.Count
+        return [int]$script:XonChosenStartIndex
+    }
+    for ($i = 0; $i -lt $Entries.Count; $i++) {
+        $token = '{0}:{1}' -f $Entries[$i].Mode, $Entries[$i].Map
+        if ($requested -eq $Entries[$i].Map -or $requested -eq $token) {
+            $script:XonChosenStartIndex = $i
+            return $i
+        }
+    }
+    if ($requested -notmatch '^[A-Za-z0-9_:-]+$') {
+        throw "start_map '$requested' must be random, a map name, or mode:map."
+    }
+    $script:XonChosenStartIndex = 0
+    return 0
+}
+
 function Get-XonRotationAliases {
     param(
         [string]$Rotation,
-        [int]$BotCount
+        [int]$BotCount,
+        [string]$CliMap = ''
     )
     $entries = @(Get-XonRotationEntries $Rotation)
+    $requested = Get-XonRequestedStartMap -CliMap $CliMap
+    $start = Get-XonStartIndex -Entries $entries -CliMap $CliMap
+    $found = $false
+    foreach ($entry in $entries) {
+        $token = '{0}:{1}' -f $entry.Mode, $entry.Map
+        if ($requested -eq $entry.Map -or $requested -eq $token -or $requested -eq 'random') { $found = $true; break }
+    }
+    if (-not $found) {
+        $mapName = $requested
+        if ($requested.Contains(':')) { $mapName = $requested.Split(':')[-1] }
+        $extra = [pscustomobject]@{ Mode = $entries[0].Mode; Map = $mapName }
+        $entries = @($extra) + $entries
+        $start = 0
+    }
+    $rotated = New-Object System.Collections.Generic.List[object]
+    for ($i = 0; $i -lt $entries.Count; $i++) {
+        $rotated.Add($entries[($start + $i) % $entries.Count])
+    }
+    $entries = $rotated.ToArray()
     $lines = New-Object System.Collections.Generic.List[string]
     $count = $entries.Count
     for ($i = 0; $i -lt $count; $i++) {
@@ -293,8 +350,13 @@ function Get-XonUserDir {
 }
 
 function Write-XonRenderedFiles {
-    param([Parameter(Mandatory = $true)][string]$GameDir)
+    param(
+        [Parameter(Mandatory = $true)][string]$GameDir,
+        [string]$StartMap = ''
+    )
     Test-XonServerConf
+    $script:XonChosenStartIndex = $null
+    $script:XonCliMap = $StartMap
     $admin = Get-XonLocalValue 'ADMIN_PASSWORD'
     Test-XonText 'admin password' $admin
     $bots = [int](Get-XonServerValue 'bot_count' '16')
@@ -322,7 +384,7 @@ function Write-XonRenderedFiles {
         '__BOT_JOIN_EMPTY__'       = $joinEmpty
         '__MINPLAYERS__'           = $minPlayers
         '__MINPLAYERS_PER_TEAM__'  = $perTeam
-        '__ROTATION_ALIASES__'     = (Get-XonRotationAliases -Rotation (Get-XonServerValue 'rotation' '') -BotCount $bots)
+        '__ROTATION_ALIASES__'     = (Get-XonRotationAliases -Rotation (Get-XonServerValue 'rotation' '') -BotCount $bots -CliMap $StartMap)
     }
     $userDir = Get-XonUserDir -GameDir $GameDir -Name 'home-server'
     $utf8 = New-Object System.Text.UTF8Encoding $false

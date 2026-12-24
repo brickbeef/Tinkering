@@ -2,6 +2,9 @@
 # Dot-source this file. It does not download or start anything on its own.
 
 Set-StrictMode -Version 3.0
+$script:SauerChosenStartMode = ''
+$script:SauerChosenStartMap = ''
+$script:SauerCliMap = ''
 
 # Official SourceForge release. The file listing is the 2020_11_29 folder.
 # Windows build dated 21 December 2020. SHA-256 computed 7 December 2026.
@@ -172,9 +175,86 @@ function Get-SauerRotationEntries {
     return $entries
 }
 
-function Get-SauerRotationLines {
-    param([string]$Rotation)
+function Get-SauerRequestedStartMap {
+    param([string]$CliMap = '')
+    $value = $CliMap
+    if (-not $value -and $script:SauerCliMap) { $value = $script:SauerCliMap }
+    if (-not $value) { $value = Get-SauerServerValue 'start_map' 'random' }
+    $value = $value.Trim()
+    if (-not $value -or $value.ToLowerInvariant() -eq 'random') { return 'random' }
+    return $value
+}
+
+function Get-SauerModeNumber {
+    param([string]$Mode)
+    switch ($Mode) {
+        'ffa' { return 0 }
+        'instagib' { return 3 }
+        'capture' { return 9 }
+        'ctf' { return 11 }
+        default { throw "Mode '$Mode' must be ffa, instagib, capture, or ctf." }
+    }
+}
+
+function Select-SauerStart {
+    param(
+        [string]$Rotation,
+        [string]$CliMap = ''
+    )
+    if ($script:SauerChosenStartMap) { return }
     $entries = @(Get-SauerRotationEntries $Rotation)
+    $requested = Get-SauerRequestedStartMap -CliMap $CliMap
+    if ($requested -eq 'random') {
+        $pick = $entries[(Get-Random -Maximum $entries.Count)]
+        $script:SauerChosenStartMode = $pick.Mode
+        $script:SauerChosenStartMap = $pick.Map
+        return
+    }
+    foreach ($entry in $entries) {
+        $token = '{0}:{1}' -f $entry.Mode, $entry.Map
+        if ($requested -eq $entry.Map -or $requested -eq $token) {
+            $script:SauerChosenStartMode = $entry.Mode
+            $script:SauerChosenStartMap = $entry.Map
+            return
+        }
+    }
+    if ($requested.Contains(':')) {
+        $script:SauerChosenStartMode = $requested.Split(':')[0]
+        $script:SauerChosenStartMap = $requested.Split(':')[-1]
+    }
+    else {
+        $script:SauerChosenStartMode = $entries[0].Mode
+        $script:SauerChosenStartMap = $requested
+    }
+    if ($script:SauerModes -notcontains $script:SauerChosenStartMode) {
+        throw "start_map mode '$($script:SauerChosenStartMode)' must be ffa, instagib, capture, or ctf."
+    }
+    if ($script:SauerChosenStartMap -notmatch '^[A-Za-z0-9_-]+$') {
+        throw "start_map '$requested' must be random, a map name, or mode:map."
+    }
+}
+
+function Get-SauerRotatedBucket {
+    param(
+        [string]$Maps,
+        [string]$Start
+    )
+    $list = @($Maps -split ' ' | Where-Object { $_ })
+    $index = [array]::IndexOf($list, $Start)
+    if ($index -lt 0) { return $Maps }
+    $rotated = New-Object System.Collections.Generic.List[string]
+    for ($i = $index; $i -lt $list.Count; $i++) { $rotated.Add($list[$i]) }
+    for ($i = 0; $i -lt $index; $i++) { $rotated.Add($list[$i]) }
+    return ($rotated -join ' ')
+}
+
+function Get-SauerRotationLines {
+    param(
+        [string]$Rotation,
+        [string]$CliMap = ''
+    )
+    $entries = @(Get-SauerRotationEntries $Rotation)
+    Select-SauerStart -Rotation $Rotation -CliMap $CliMap
     $order = New-Object System.Collections.Generic.List[string]
     $bucket = @{}
     foreach ($entry in $entries) {
@@ -186,11 +266,28 @@ function Get-SauerRotationLines {
             $bucket[$entry.Mode] = $bucket[$entry.Mode] + ' ' + $entry.Map
         }
     }
+    if ($bucket.ContainsKey($script:SauerChosenStartMode)) {
+        $bucket[$script:SauerChosenStartMode] = Get-SauerRotatedBucket -Maps $bucket[$script:SauerChosenStartMode] -Start $script:SauerChosenStartMap
+    }
+    else {
+        $order.Insert(0, $script:SauerChosenStartMode)
+        $bucket[$script:SauerChosenStartMode] = $script:SauerChosenStartMap
+    }
     $lines = New-Object System.Collections.Generic.List[string]
     foreach ($mode in $order) {
         $lines.Add(('maprotation "{0}" "{1}"' -f $mode, $bucket[$mode]))
     }
     return ($lines -join "`n")
+}
+
+function Get-SauerStartCommands {
+    param(
+        [string]$Rotation,
+        [string]$CliMap = ''
+    )
+    Select-SauerStart -Rotation $Rotation -CliMap $CliMap
+    $modeNumber = Get-SauerModeNumber $script:SauerChosenStartMode
+    return ("mode {0}`nmap `"{1}`"" -f $modeNumber, $script:SauerChosenStartMap)
 }
 
 function Get-SauerSkillSpread {
@@ -301,8 +398,14 @@ function Get-SauerFilledTemplate {
 }
 
 function Write-SauerRenderedFiles {
-    param([Parameter(Mandatory = $true)][string]$GameDir)
+    param(
+        [Parameter(Mandatory = $true)][string]$GameDir,
+        [string]$StartMap = ''
+    )
     Test-SauerServerConf
+    $script:SauerChosenStartMode = ''
+    $script:SauerChosenStartMap = ''
+    $script:SauerCliMap = $StartMap
     $admin = Get-SauerLocalValue 'ADMIN_PASSWORD'
     $game = Get-SauerLocalValue 'GAME_PASSWORD'
     Test-SauerCubeText 'admin password' $admin
@@ -324,7 +427,8 @@ function Write-SauerRenderedFiles {
         '__ADMIN_PASS__'   = $admin
         '__UPDATE_MASTER__' = $update
         '__JOIN_HOST__'    = (Get-SauerServerValue 'join_host' '127.0.0.1')
-        '__MAP_ROTATION__' = (Get-SauerRotationLines (Get-SauerServerValue 'rotation' ''))
+        '__MAP_ROTATION__' = (Get-SauerRotationLines -Rotation (Get-SauerServerValue 'rotation' '') -CliMap $StartMap)
+        '__START_COMMANDS__' = (Get-SauerStartCommands -Rotation (Get-SauerServerValue 'rotation' '') -CliMap $StartMap)
         '__MAPSTART__'     = (Get-SauerMapStart -Count $bots -Skills $skills -MasterPass $admin -Balance $balance)
     }
     if (-not (Test-Path -LiteralPath $GameDir)) {

@@ -76,6 +76,7 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | Bot chatter | `bot_chatter`. `true` turns voice callouts on. |
 | Where Join connects | `join_host`. `127.0.0.1` is this PC. |
 | Maps | `maps`, comma-separated names without `.bsp`. These maps need Omni-bot waypoints. |
+| Start map | `start_map`. `random` is the default and picks from `maps` on each start. Set a map name to always start there. `start-server` also accepts a map argument. |
 | Public listing | `advertise`. `false` stays off the master. `true` registers. |
 | Passwords | Open `local.env` (Windows: `config\local.env`, Linux: `/opt/etlegacy/server/config/local.env`). Change `ADMIN_PASSWORD` or `GAME_PASSWORD`, save, and start the server again. Do not put passwords in `server.conf`. |
 | Show the passwords again | Windows: `setup.ps1 -ShowPasswords`. Linux: `sudo ./linux/setup.sh --show-passwords`. |
