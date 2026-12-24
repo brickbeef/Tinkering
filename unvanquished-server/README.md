@@ -33,7 +33,7 @@ The universal zip contains engine archives for each platform plus the `pkg` game
 
 Unvanquished ships bots in the dedicated server. `g_bot_defaultFill` fills both Humans and Aliens with that number of bots at the start of a game. The generated map rotation also runs `bot fill` for `humans` and `aliens` on each map, which is the same team fill command the in-game console documents.
 
-The default is `bot_count=4`. That is four bots on each team. When a person joins a team, a filler bot on that team leaves so the team size stays at 4. `bot_skill=6` is this server's default. The game default is 3. Skill runs from 1 to 9.
+The default is `bot_count=8`. That is eight bots on each team. When a person joins a team, a filler bot on that team leaves so the team size stays at 8. A spectator does not join a team, so the match stays 8v8 while you watch. `bot_skill=6` is this server's default. The game default is 3. Skill runs from 1 to 9.
 
 Skill breakpoints in 0.56.2, from `g_bot_skillset_baseSkills`:
 
@@ -52,9 +52,9 @@ Human bots buy grenades, firebombs, and flamers. In 0.56.2 those three `g_bot_*`
 
 Each map load runs `home-server/config/map/default.cfg`. That file clears the stock bot names and installs pub-style handles. The custom `home-server/game/bots/default.bt` keeps the stock combat, building, and healing tree, and adds rare team and all-chat lines. Unvanquished has no bot voice pack, so those lines are text chat.
 
-`bot_squad_mode=mixed` is the default. After `bot fill` puts the filler bots in, the server waits six seconds and runs `bot behavior` so a 4v4 is one builder, one defender, and two fighters on each team. Those roles use `home_build.bt`, `home_defend.bt`, and `home_attack.bt`, which keep the same chatter. `bot fill` still owns team size: when a person joins a team, a filler bot on that team leaves. `bot add` is not used for the squad, because added bots are not fillers and would stay after a person joins. Set `bot_squad_mode=uniform` to leave every bot on `default.bt`. Mixed mode needs `bot_count` of 14 or lower so every bot has a reserved name.
+`bot_squad_mode=mixed` is the default. After `bot fill` puts the filler bots in, the server waits six seconds and runs `bot behavior` so an 8v8 is one builder, one defender, and six fighters on each team. Those roles use `home_build.bt`, `home_defend.bt`, and `home_attack.bt`, which keep the same chatter. `bot fill` still owns team size: when a person joins a team, a filler bot on that team leaves. `bot add` is not used for the squad, because added bots are not fillers and would stay after a person joins. Set `bot_squad_mode=uniform` to leave every bot on `default.bt`. Mixed mode needs `bot_count` of 14 or lower so every bot has a reserved name. The custom name list has 14 handles per team.
 
-An empty server is already populated. Join does not have to add bots.
+An empty server is already populated. Join does not have to add bots. The generated `server.cfg` sets `g_doWarmup 0`, `g_warmup 0`, and `g_maxGameClients 0`, so the match starts without waiting for a human to pick a team. A spectator still occupies one of the two spare `max_clients` slots.
 
 ## Community maps
 
@@ -128,8 +128,8 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | --- | --- |
 | Server name | `server_name`. At most 60 characters. |
 | Port | `port`. The default is 27960. |
-| Room for people | `max_clients` includes the bots. It must be higher than `bot_count` times two. The default `16` leaves eight slots when `bot_count` is 4. |
-| Bots | `bot_count` is bots per team. `4` is the default. `0` turns bots off. |
+| Room for people | `max_clients` includes the bots. It must be higher than `bot_count` times two. The default `18` leaves two slots when `bot_count` is 8. |
+| Bots | `bot_count` is bots per team. `8` is the default. `0` turns bots off. |
 | Bot skill | `bot_skill` from 1 to 9. The default is 6. Set 7 for head aim and predictive aim. |
 | Squad roles | `bot_squad_mode`. `mixed` is the default. `uniform` keeps every bot on `default.bt`. |
 | Where Join connects | `join_host`. `127.0.0.1` is this PC. |
@@ -239,6 +239,8 @@ Checked on 23 December 2026.
 | Allowed tactics | `g_tacticBehaviors` default `default, defend, attack, stay_here, follow` | 0.56.2 `sg_spawn.cpp` |
 | Delayed config | `delay <time> <command>` | Daemon `delay` command |
 | Missing navmesh | `g_bot_navgen_onDemand 1`, `navgen missing` | 0.56.2 `sg_bot.cpp` and admin help |
+| Warmup off | `g_doWarmup 0`, `g_warmup 0` | 0.56.2 `g_doWarmup` default is already off; `g_warmup` is the countdown length |
+| Team slots | `g_maxGameClients 0` | 0.56.2 default. A positive value caps players on teams and ignores spectators |
 | Community maps | curated `.dpk` files and `DEPS` | Illwieckz and kai package servers, 24 December 2026 |
 
 ## What was run, and what was not

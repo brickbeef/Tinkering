@@ -45,7 +45,7 @@ reject() {
 
 require 'sv_public 0' "$init"
 require 'port 26000' "$init"
-require 'maxplayers 16' "$init"
+require 'maxplayers 18' "$init"
 require 'rcon_password "AdminPass1234567890"' "$init"
 require 'hostname "Home Xonotic"' "$init"
 require 'skill 10' "$init"
@@ -57,8 +57,8 @@ require 'sv_autotaunt 1' "$init"
 require 'Brick' "$bots"
 require 'RailRat' "$bots"
 require 'bot_join_empty 1' "$init"
-require 'minplayers 10' "$init"
-require 'minplayers_per_team 5' "$init"
+require 'minplayers 16' "$init"
+require 'minplayers_per_team 8' "$init"
 require 'g_maplist stormkeep' "$init"
 require 'gametype ctf' "$init"
 require 'g_maplist dance' "$init"
@@ -77,7 +77,7 @@ require 'sv_public 1' "$init"
 
 # bot_count=0 turns bots off.
 sed -i 's/^advertise=true$/advertise=false/' "$tmp/server.conf"
-sed -i 's/^bot_count=10$/bot_count=0/' "$tmp/server.conf"
+sed -i 's/^bot_count=16$/bot_count=0/' "$tmp/server.conf"
 xon_load_conf_file "$tmp/server.conf" server
 xon_render_files "$game"
 require 'bot_join_empty 0' "$init"
@@ -86,7 +86,7 @@ require 'minplayers_per_team 0' "$init"
 require 'skill_auto 0' "$init"
 
 # A bad map name is rejected.
-sed -i 's/^bot_count=0$/bot_count=10/' "$tmp/server.conf"
+sed -i 's/^bot_count=0$/bot_count=16/' "$tmp/server.conf"
 printf 'rotation=tdm:stormkeep,tdm:bad map\n' >>"$tmp/server.conf"
 xon_load_conf_file "$tmp/server.conf" server
 if ( xon_validate >/dev/null 2>&1 ); then

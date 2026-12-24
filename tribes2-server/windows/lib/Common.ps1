@@ -305,8 +305,8 @@ function Test-T2TorqueText {
 function Test-T2ServerConf {
     $port = [int](Get-T2ServerValue 'port' '28000')
     $skill = Get-T2ServerValue 'bot_skill' '5'
-    $bots = [int](Get-T2ServerValue 'bot_count' '16')
-    $maxPlayers = [int](Get-T2ServerValue 'max_players' '20')
+    $bots = [int](Get-T2ServerValue 'bot_count' '20')
+    $maxPlayers = [int](Get-T2ServerValue 'max_players' '24')
     $pack = Get-T2ServerValue 'bot_pack' 'advbasebots'
     $chatter = Get-T2ServerValue 'bot_chatter' 'true'
     $name = Get-T2ServerValue 'server_name' 'Home CTF'
@@ -340,7 +340,7 @@ function Get-T2FilledTemplate {
     Test-T2ServerConf
     $text = Get-Content -Raw -LiteralPath $TemplatePath
     $maps = Get-T2ServerValue 'maps' ''
-    $bots = [int](Get-T2ServerValue 'bot_count' '16')
+    $bots = [int](Get-T2ServerValue 'bot_count' '20')
     $enabled = '0'
     if ($bots -gt 0) { $enabled = '1' }
     $advertise = 'false'
@@ -362,7 +362,7 @@ function Get-T2FilledTemplate {
     $replacements = @{
         '__SERVER_NAME__'         = (Get-T2ServerValue 'server_name' 'Home CTF')
         '__PORT__'                = (Get-T2ServerValue 'port' '28000')
-        '__MAX_PLAYERS__'         = (Get-T2ServerValue 'max_players' '20')
+        '__MAX_PLAYERS__'         = (Get-T2ServerValue 'max_players' '24')
         '__BOT_COUNT__'           = "$bots"
         '__BOTS_ENABLED__'        = $enabled
         '__BOT_DIFFICULTY_MIN__'  = (Get-T2BotDifficultyMin)
@@ -435,7 +435,7 @@ function Write-T2RenderedFiles {
 function Get-T2LaunchArgs {
     $map = Get-T2FirstMap (Get-T2ServerValue 'maps' '')
     $type = Get-T2ServerValue 'mission_type' 'CTF'
-    $bots = Get-T2ServerValue 'bot_count' '16'
+    $bots = Get-T2ServerValue 'bot_count' '20'
     $mod = Get-T2ModName
     $launch = "-dedicated -mod $mod -mission $map $type -bot $bots"
     if (Test-T2True (Get-T2ServerValue 'advertise' 'false')) {

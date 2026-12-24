@@ -31,7 +31,7 @@ The SHA-512 is the checksum published at [xonotic-0.8.6.sha512](https://dl.xonot
 
 Xonotic's dedicated server fills the match itself. Join does not have to add bots. An empty server is already populated, because the generated `server.cfg` sets `bot_join_empty 1`.
 
-The default is `bot_count=10`. In team modes that is `minplayers_per_team 5`: five against five on an empty server. In Instagib it is `minplayers 10`. When a person joins, a bot leaves so the total stays at 10. `bot_skill=10` is this server's default. The 0.8.6 default is 8. Skill runs from 0 to 100 for ordinary bots. Skill 10 is above `bot_ai_bunnyhop_skilloffset` 7, so the bots bunny-hop. `skill_auto=false` keeps that skill steady. Set `skill_auto=true` if you want the server to raise or lower skill to match the best human on the map.
+The default is `bot_count=16`. In team modes that is `minplayers_per_team 8`: eight against eight on an empty server. In Instagib it is `minplayers 16`. When a person joins, a bot leaves so the total stays at 16. A spectator does not replace a bot. `bot_join_empty 1` keeps bots spawning and fighting with 0 active human players. `bot_skill=10` is this server's default. The 0.8.6 default is 8. Skill runs from 0 to 100 for ordinary bots. Skill 10 is above `bot_ai_bunnyhop_skilloffset` 7, so the bots bunny-hop. `skill_auto=false` keeps that skill steady. Set `skill_auto=true` if you want the server to raise or lower skill to match the best human on the map.
 
 The server loads `home-server/data/bots-live-lobby.txt` through `bot_config_file`. That file is a 0.8.6 `bots.txt`: tab-separated name, model, skin, shirt, pants, team, and 12 personality offsets. It has 20 pub-style handles and distinct playstyles, including rushers, rail snipers, rocket jugglers, and dodgers. `bot_prefix` is empty, so the names do not carry the stock `[BOT]` tag. Set `bot_prefix=[BOT]` to put the tag back. `sv_taunt 1` and `sv_autotaunt 1` keep post-frag voice taunts on.
 
@@ -53,8 +53,8 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | --- | --- |
 | Server name | `server_name`. At most 64 characters. |
 | Port | `port`. The default is 26000. |
-| Room for people | `max_clients` includes the bots. It must be higher than `bot_count`. The default `16` leaves six slots when `bot_count` is 10. |
-| Bots | `bot_count` is humans plus bots. `10` is the default. `0` turns bots off. |
+| Room for people | `max_clients` includes the bots. It must be higher than `bot_count`. The default `18` leaves two slots when `bot_count` is 16. |
+| Bots | `bot_count` is humans plus bots. `16` is the default. `0` turns bots off. |
 | Bot skill | `bot_skill` from 0 to 100. The default is 10. |
 | Skill that follows the players | `skill_auto`. `false` is the default. |
 | Bot name prefix | `bot_prefix`. Empty is the default. Set `[BOT]` for the stock tag. |

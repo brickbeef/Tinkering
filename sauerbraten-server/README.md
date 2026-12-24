@@ -40,7 +40,9 @@ So an empty server looks empty. That is the engine, not a failed start. Bots sho
 
 The Join shortcut is what sends them. It writes `home-join.cfg` next to the game and launches the client with `-x"exec home-join.cfg"`. That file defines `mapstart`, which the client runs after each map loads (`fps.cpp` calls `execident("mapstart")`). `mapstart` waits a moment, claims admin with `/setmaster` and the admin password, then sends one `addbot` per `bot_count`. The wait is there so the claim is accepted before the bots are requested. Admin is used because a spectator cannot claim ordinary master, and admin can add bots even when someone else already holds master. `serverbotlimit` is set to the same count so a normal master cannot add more than that.
 
-The default is 8 bots with skills spread from 75 to 95. Skill runs from 1 to 101. 101 is the hardest the engine allows. Each bot gets a different skill in that range, so a match has top fraggers and mid-pack players. `botbalance 1` keeps the teams even. The stock maps in the rotation ship with waypoint files (`packages/base/<map>.wpt`). Bots need those. A map without a `.wpt` leaves them with nothing to follow.
+The default is 16 bots with skills spread from 75 to 95. Skill runs from 1 to 101. 101 is the hardest the engine allows. Each bot gets a different skill in that range, so a match has top fraggers and mid-pack players. `botbalance 1` keeps the teams even. `max_clients` counts humans only, so 18 human slots still leave room to spectate a 16-bot match. The stock maps in the rotation ship with waypoint files (`packages/base/<map>.wpt`). Bots need those. A map without a `.wpt` leaves them with nothing to follow.
+
+A spectator still counts as a connected human. Join claims admin, which a spectator is allowed to do, then adds the 16 bots. The bots keep fighting while you watch. An empty dedicated server still has no bots, because this engine deletes them when nobody is connected.
 
 After a map change the server deletes the bots again, and `mapstart` adds them again. When the last human leaves, the server deletes them until the next person joins with a client that adds them. A friend who connects with an ordinary client, without this `home-join.cfg`, can open the console and type `/setmaster your-admin-password` and then `/addbot 85` once per bot.
 
@@ -60,11 +62,11 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | --- | --- |
 | Server name | `server_name` |
 | Port | `port`. The info port is the next number. The default pair is 28785 and 28786. |
-| Humans | `max_clients`. Bots do not use these slots. |
-| Bots | `bot_count`. `0` turns them off. `8` is the default. The engine allows at most 32. |
+| Humans | `max_clients`. Bots do not use these slots. The default is 18. |
+| Bots | `bot_count`. `0` turns them off. `16` is the default. The engine allows at most 32. |
 | Bot skill | `bot_skill_min` and `bot_skill_max`, each from 1 to 101. The default spread is 75 to 95. `bot_skill` is the middle of that range. |
 | Team balance | `bot_balance`. `1` moves bots to keep teams even. |
-| Master bot cap | `server_bot_limit`. The default `16` is higher than `bot_count` so a master can add a few more. |
+| Master bot cap | `server_bot_limit`. The default `16` matches `bot_count`. |
 | Where Join connects | `join_host`. `127.0.0.1` is this PC. |
 | Maps | `rotation`, comma-separated `mode:map`. Modes are `ffa`, `instagib`, `capture`, and `ctf`. |
 | Public listing | `advertise`. `false` stays off the master. `true` registers. |

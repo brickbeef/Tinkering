@@ -467,8 +467,8 @@ unv_start_map() {
 unv_validate() {
   local port clients bots skill name host advertise lan_only community
   port=$(unv_cfg port 27960)
-  clients=$(unv_cfg max_clients 16)
-  bots=$(unv_cfg bot_count 4)
+  clients=$(unv_cfg max_clients 18)
+  bots=$(unv_cfg bot_count 8)
   skill=$(unv_cfg bot_skill 6)
   name=$(unv_cfg server_name "Home Unvanquished")
   host=$(unv_cfg join_host "127.0.0.1")
@@ -521,7 +521,7 @@ unv_fill_template() {
   local gamedir=${2-}
   local text bots skill private scope gameplay cvars
   text=$(<"$template")
-  bots=$(unv_cfg bot_count 4)
+  bots=$(unv_cfg bot_count 8)
   skill=$(unv_cfg bot_skill 6)
   gameplay=$(unv_gameplay_mode)
   cvars=$(unv_gameplay_cvars "$gameplay")
@@ -537,7 +537,7 @@ unv_fill_template() {
     fi
   fi
   text=${text//__PORT__/$(unv_cfg port 27960)}
-  text=${text//__MAX_CLIENTS__/$(unv_cfg max_clients 16)}
+  text=${text//__MAX_CLIENTS__/$(unv_cfg max_clients 18)}
   text=${text//__SERVER_NAME__/$(unv_cfg server_name "Home Unvanquished")}
   text=${text//__GAME_PASS__/$(unv_local GAME_PASSWORD)}
   text=${text//__ADMIN_PASS__/$(unv_local ADMIN_PASSWORD)}
@@ -577,8 +577,8 @@ unv_render_files() {
   umask 077
   unv_fill_template "$init_template" "$gamedir" >"$home/config/server.cfg"
   unv_fill_template "$rotation_template" "$gamedir" >"$home/game/maprotation.cfg"
-  unv_squad_config "$(unv_cfg bot_count 4)" >"$home/config/squad.cfg"
-  unv_map_default_config "$(unv_cfg bot_count 4)" >"$home/config/map/default.cfg"
+  unv_squad_config "$(unv_cfg bot_count 8)" >"$home/config/squad.cfg"
+  unv_map_default_config "$(unv_cfg bot_count 8)" >"$home/config/map/default.cfg"
   cp -f -- "$bt_template" "$home/game/bots/default.bt"
   for tree in chatter.bt home_attack.bt home_defend.bt home_build.bt home_follow.bt; do
     cp -f -- "$(unv_template "$tree")" "$home/game/bots/$tree"

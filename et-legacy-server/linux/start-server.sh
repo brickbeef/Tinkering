@@ -29,7 +29,7 @@ if [[ -f $pidfile ]]; then
 fi
 
 missing=""
-if (($(et_cfg bot_count 12) > 0)); then
+if (($(et_cfg bot_count 18) > 0)); then
   IFS=',' read -r -a items <<<"$(et_cfg maps "")"
   for item in "${items[@]}"; do
     item=${item#"${item%%[![:space:]]*}"}

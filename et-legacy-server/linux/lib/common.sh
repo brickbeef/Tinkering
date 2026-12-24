@@ -272,8 +272,8 @@ et_map_cycle() {
 et_validate() {
   local port clients bots skill move name host advertise
   port=$(et_cfg port 27960)
-  clients=$(et_cfg max_clients 18)
-  bots=$(et_cfg bot_count 12)
+  clients=$(et_cfg max_clients 20)
+  bots=$(et_cfg bot_count 18)
   skill=$(et_cfg bot_skill 4)
   move=$(et_cfg bot_moveskill 3)
   name=$(et_cfg server_name "Home ET")
@@ -312,7 +312,7 @@ et_fill_template() {
   local template=$1
   local text bots enable maxbots dedicated advert master
   text=$(<"$template")
-  bots=$(et_cfg bot_count 12)
+  bots=$(et_cfg bot_count 18)
   if ((bots > 0)); then
     enable=1
     maxbots=$bots
@@ -334,7 +334,7 @@ et_fill_template() {
     master=""
   fi
   text=${text//__PORT__/$(et_cfg port 27960)}
-  text=${text//__MAX_CLIENTS__/$(et_cfg max_clients 18)}
+  text=${text//__MAX_CLIENTS__/$(et_cfg max_clients 20)}
   text=${text//__SERVER_NAME__/$(et_cfg server_name "Home ET")}
   text=${text//__GAME_PASS__/$(et_local GAME_PASSWORD)}
   text=${text//__ADMIN_PASS__/$(et_local ADMIN_PASSWORD)}

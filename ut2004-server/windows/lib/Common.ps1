@@ -282,8 +282,8 @@ function Test-U4ServerConf {
     $friendly = -1
     [void][int]::TryParse((Get-U4ServerValue 'port' '7777'), [ref]$port)
     [void][int]::TryParse((Get-U4ServerValue 'bot_skill' '4'), [ref]$skill)
-    [void][int]::TryParse((Get-U4ServerValue 'min_players' '14'), [ref]$minPlayers)
-    [void][int]::TryParse((Get-U4ServerValue 'max_players' '16'), [ref]$maxPlayers)
+    [void][int]::TryParse((Get-U4ServerValue 'min_players' '16'), [ref]$minPlayers)
+    [void][int]::TryParse((Get-U4ServerValue 'max_players' '18'), [ref]$maxPlayers)
     [void][int]::TryParse((Get-U4ServerValue 'time_limit' '20'), [ref]$timeLimit)
     [void][int]::TryParse((Get-U4GoalScore), [ref]$goal)
     [void][int]::TryParse((Get-U4ServerValue 'friendly_fire' '0'), [ref]$friendly)
@@ -373,8 +373,8 @@ function Write-U4RenderedFiles {
         '__DO_UPLINK__'        = (ConvertTo-U4Bool (Get-U4ServerValue 'advertise' 'false'))
         '__WEB_ENABLED__'      = $webEnabled
         '__WEB_PORT__'         = (Get-U4ServerValue 'web_admin_port' '8080')
-        '__MAX_PLAYERS__'      = (Get-U4ServerValue 'max_players' '16')
-        '__MIN_PLAYERS__'      = (Get-U4ServerValue 'min_players' '14')
+        '__MAX_PLAYERS__'      = (Get-U4ServerValue 'max_players' '18')
+        '__MIN_PLAYERS__'      = (Get-U4ServerValue 'min_players' '16')
         '__TIME_LIMIT__'       = (Get-U4ServerValue 'time_limit' '20')
         '__GOAL_SCORE__'       = (Get-U4GoalScore)
         '__FRIENDLY_FIRE__'    = (Get-U4ServerValue 'friendly_fire' '0')
@@ -800,9 +800,9 @@ function Enable-U4ClientVoice {
 function Get-U4ServerUrl {
     param([string]$Map)
     $game = Get-U4GameClass
-    $minPlayers = Get-U4ServerValue 'min_players' '14'
+    $minPlayers = Get-U4ServerValue 'min_players' '16'
     $skill = Get-U4ServerValue 'bot_skill' '4'
-    $maxPlayers = Get-U4ServerValue 'max_players' '16'
+    $maxPlayers = Get-U4ServerValue 'max_players' '18'
     # QuickStart lets bots start the match when nobody is connected yet.
     # NumBots is the initial fill, up to MinPlayers. Both are UnrealAdmin command-line options.
     # The configured roster classes read Characters= from HomeServer.ini.

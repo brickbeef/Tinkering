@@ -197,8 +197,8 @@ function Test-EtServerConf {
     $skill = 0
     $move = 0
     [void][int]::TryParse((Get-EtServerValue 'port' '27960'), [ref]$port)
-    [void][int]::TryParse((Get-EtServerValue 'max_clients' '18'), [ref]$clients)
-    [void][int]::TryParse((Get-EtServerValue 'bot_count' '12'), [ref]$bots)
+    [void][int]::TryParse((Get-EtServerValue 'max_clients' '20'), [ref]$clients)
+    [void][int]::TryParse((Get-EtServerValue 'bot_count' '18'), [ref]$bots)
     [void][int]::TryParse((Get-EtServerValue 'bot_skill' '4'), [ref]$skill)
     [void][int]::TryParse((Get-EtServerValue 'bot_moveskill' '3'), [ref]$move)
     $name = Get-EtServerValue 'server_name' 'Home ET'
@@ -247,7 +247,7 @@ function Write-EtRenderedFiles {
     $game = Get-EtLocalValue 'GAME_PASSWORD'
     Test-EtText 'admin password' $admin
     Test-EtText 'game password' $game
-    $bots = [int](Get-EtServerValue 'bot_count' '12')
+    $bots = [int](Get-EtServerValue 'bot_count' '18')
     $enable = '0'
     $maxBots = '-1'
     if ($bots -gt 0) {
@@ -266,7 +266,7 @@ function Write-EtRenderedFiles {
     if (Test-EtTrue (Get-EtServerValue 'bot_chatter' 'true')) { $talk = 'true' }
     $shared = @{
         '__PORT__'           = (Get-EtServerValue 'port' '27960')
-        '__MAX_CLIENTS__'    = (Get-EtServerValue 'max_clients' '18')
+        '__MAX_CLIENTS__'    = (Get-EtServerValue 'max_clients' '20')
         '__SERVER_NAME__'    = (Get-EtServerValue 'server_name' 'Home ET')
         '__GAME_PASS__'      = $game
         '__ADMIN_PASS__'     = $admin

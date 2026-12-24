@@ -414,8 +414,8 @@ t2_validate_server_conf() {
   local port skill bots maxp name mtype map maps
   port=$(t2_cfg port 28000)
   skill=$(t2_cfg bot_skill 5)
-  bots=$(t2_cfg bot_count 16)
-  maxp=$(t2_cfg max_players 20)
+  bots=$(t2_cfg bot_count 20)
+  maxp=$(t2_cfg max_players 24)
   name=$(t2_cfg server_name "Home CTF")
   mtype=$(t2_cfg mission_type CTF)
   maps=$(t2_cfg maps "")
@@ -467,7 +467,7 @@ t2_fill_template() {
   first=$(t2_first_map "$maps")
   count=$(t2_map_count "$maps")
   lines=$(t2_map_lines "$maps")
-  bots=$(t2_cfg bot_count 16)
+  bots=$(t2_cfg bot_count 20)
   skill=$(t2_cfg bot_skill 5)
   diffmin=$(t2_bot_difficulty_min)
   diffmax=$(t2_bot_difficulty_max)
@@ -497,7 +497,7 @@ t2_fill_template() {
   fi
   text=${text//__SERVER_NAME__/$(t2_cfg server_name "Home CTF")}
   text=${text//__PORT__/$(t2_cfg port 28000)}
-  text=${text//__MAX_PLAYERS__/$(t2_cfg max_players 20)}
+  text=${text//__MAX_PLAYERS__/$(t2_cfg max_players 24)}
   text=${text//__BOT_COUNT__/$bots}
   text=${text//__BOTS_ENABLED__/$enabled}
   text=${text//__BOT_DIFFICULTY_MIN__/$diffmin}
@@ -574,7 +574,7 @@ t2_launch_args() {
   local map type bots
   map=$(t2_first_map "$(t2_cfg maps "")")
   type=$(t2_cfg mission_type CTF)
-  bots=$(t2_cfg bot_count 16)
+  bots=$(t2_cfg bot_count 20)
   local mod
   mod=$(t2_mod_name)
   if t2_is_true "$(t2_cfg advertise false)"; then

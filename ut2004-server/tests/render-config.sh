@@ -73,20 +73,25 @@ require 'DoUplink=False' "$ini"
 require 'UplinkToGamespy=False' "$ini"
 require 'bEnabled=False' "$ini"
 require 'ListenPort=8080' "$ini"
-require 'MinPlayers=14' "$ini"
+require 'MinPlayers=16' "$ini"
+require 'MaxPlayers=18' "$ini"
+require 'MaxSpectators=2' "$ini"
+require 'bPlayersMustBeReady=False' "$ini"
 require 'GameDifficulty=4' "$ini"
 require '[XGame.TeamRedConfigured]' "$ini"
 require '[XGame.TeamBlueConfigured]' "$ini"
 require '[XGame.DMRosterConfigured]' "$ini"
 require 'Characters="Gorge"' "$ini"
 require 'Characters="Malcolm"' "$ini"
+require 'Characters="Frostbite"' "$ini"
+require 'Characters="Outlaw"' "$ini"
 reject 'ServerActors=SmarterBots.SmarterBots' "$ini"
 require 'DefaultServerGame=Onslaught.ONSOnslaughtGame' "$ini"
 require 'Maps=ONS-Torlan?LinkSetup=Default' "$ini"
 require 'AdminName=Admin' "$ini"
 require 'AdminPassword=AdminPass1234567890' "$ini"
 url=$(u4_server_url "$map")
-[[ $url == *'QuickStart=True'* && $url == *'NumBots=14'* && $url == *'GameDifficulty=4'* ]] || {
+[[ $url == *'QuickStart=True'* && $url == *'NumBots=16'* && $url == *'GameDifficulty=4'* ]] || {
   echo "server url missing bot options: $url" >&2
   exit 1
 }

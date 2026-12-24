@@ -374,8 +374,8 @@ ut_validate_server_conf() {
   local port skill minp maxp name
   port=$(ut_cfg port 7777)
   skill=$(ut_cfg bot_skill 4)
-  minp=$(ut_cfg min_players 10)
-  maxp=$(ut_cfg max_players 12)
+  minp=$(ut_cfg min_players 16)
+  maxp=$(ut_cfg max_players 18)
   name=$(ut_cfg server_name "Home TDM")
   [[ $port =~ ^[0-9]+$ && $port -ge 1 && $port -le 65535 ]] || ut_die "port must be a number from 1 to 65535."
   [[ $skill =~ ^[0-7]$ ]] || ut_die "bot_skill must be a whole number from 0 to 7."
@@ -420,9 +420,9 @@ ut_render_files() {
   maps=$(ut_cfg maps "")
   entries=$(ut_map_entries "$maps")
   first=$(ut_first_map "$maps")
-  max_team=$(ut_cfg max_players 12)
+  max_team=$(ut_cfg max_players 18)
   local minp
-  minp=$(ut_cfg min_players 10)
+  minp=$(ut_cfg min_players 16)
   if ((minp > max_team)); then
     max_team=$minp
   fi
@@ -456,7 +456,7 @@ ut_render_files() {
   rendered=${rendered//__DO_UPLINK__/$do_uplink}
   rendered=${rendered//__WEB_ENABLED__/$web_enabled}
   rendered=${rendered//__WEB_PORT__/$(ut_cfg web_admin_port 8080)}
-  rendered=${rendered//__MAX_PLAYERS__/$(ut_cfg max_players 12)}
+  rendered=${rendered//__MAX_PLAYERS__/$(ut_cfg max_players 18)}
   rendered=${rendered//__MIN_PLAYERS__/$minp}
   rendered=${rendered//__MAX_TEAM_SIZE__/$max_team}
   rendered=${rendered//__FRAG_LIMIT__/$(ut_cfg frag_limit 0)}
@@ -787,7 +787,7 @@ ut_prepare_runtime() {
 
 ut_server_url() {
   local map=$1
-  printf '%s?game=Botpack.TeamGamePlus?MaxPlayers=%s' "$map" "$(ut_cfg max_players 12)"
+  printf '%s?game=Botpack.TeamGamePlus?MaxPlayers=%s' "$map" "$(ut_cfg max_players 18)"
 }
 
 ut_pid_file() {

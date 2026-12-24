@@ -26,7 +26,7 @@ foreach ($map in @(Get-EtMapList (Get-EtServerValue 'maps' ''))) {
     $way = Join-Path $install "legacy\omni-bot\et\nav\$map.way"
     if (-not (Test-Path -LiteralPath $way)) { $missing += $map }
 }
-if ($missing.Count -gt 0 -and [int](Get-EtServerValue 'bot_count' '12') -gt 0) {
+if ($missing.Count -gt 0 -and [int](Get-EtServerValue 'bot_count' '18') -gt 0) {
     throw "These maps have no Omni-bot waypoint file: $($missing -join ', ')."
 }
 $homePath = Get-EtHomePath -GameDir $install -Name 'home-server'

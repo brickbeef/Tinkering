@@ -51,7 +51,7 @@ The Windows Enemy Territory file is an NSIS installer. When 7-Zip is installed, 
 
 Omni-bot is bundled with ET: Legacy 2.86.2. The dedicated server loads `legacy/omni-bot` and fills the match itself. Join does not have to add bots. An empty server is already populated.
 
-The default is `bot_count=12`. That is Omni-bot's `maxbots`: humans plus bots. On an empty server that is twelve bots, six against six. When a person joins, a bot leaves so the total stays at 12. `bot_skill=4` is Omni-bot difficulty 4 (standard). Difficulty runs from 0 to 6. 6 is uber. `bot_moveskill=3` is hard combat movement. `bot_chatter=true` lets bots use voice chat. The generated `et_botnames_ext.gm` gives them classic pub handles, and the class mins keep medics, engineers, and field ops on both teams.
+The default is `bot_count=18`. That is Omni-bot's `maxbots`: humans plus bots. On an empty server that is eighteen bots, nine against nine. When a person joins, a bot leaves so the total stays at 18. A spectator is not counted, because Omni-bot `CountSpectators` is 0 and `SleepBots` is 0. `g_doWarmup`, `g_warmup`, `match_minplayers`, and `g_minGameClients` are 0, so the match does not wait for a human. `bot_skill=4` is Omni-bot difficulty 4 (standard). Difficulty runs from 0 to 6. 6 is uber. `bot_moveskill=3` is hard combat movement. `bot_chatter=true` lets bots use voice chat. The generated `et_botnames_ext.gm` gives them classic pub handles, and the class mins keep medics, engineers, and field ops on both teams. The Axis and Allied lists plus the overflow names cover more than 18 bots.
 
 The stock maps in the rotation ship with waypoint files (`legacy/omni-bot/et/nav/<map>.way`). Bots need those. A map without a `.way` file leaves them with nothing to follow.
 
@@ -69,8 +69,8 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | --- | --- |
 | Server name | `server_name`. At most 26 characters. |
 | Port | `port`. The default is 27960. |
-| Room for people | `max_clients` includes the bots. It must be higher than `bot_count`. The default `18` leaves six slots when `bot_count` is 12. |
-| Bots | `bot_count` is humans plus bots. `12` is the default. `0` turns bots off. |
+| Room for people | `max_clients` includes the bots. It must be higher than `bot_count`. The default `20` leaves two slots when `bot_count` is 18. |
+| Bots | `bot_count` is humans plus bots. `18` is the default. `0` turns bots off. |
 | Bot skill | `bot_skill` from 0 to 6. |
 | Bot movement | `bot_moveskill` from 0 to 4. |
 | Bot chatter | `bot_chatter`. `true` turns voice callouts on. |

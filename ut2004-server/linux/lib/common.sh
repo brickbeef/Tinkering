@@ -441,8 +441,8 @@ u4_validate() {
   local port skill minp maxp time goal friendly name host advertise maps
   port=$(u4_cfg port 7777)
   skill=$(u4_cfg bot_skill 4)
-  minp=$(u4_cfg min_players 14)
-  maxp=$(u4_cfg max_players 16)
+  minp=$(u4_cfg min_players 16)
+  maxp=$(u4_cfg max_players 18)
   time=$(u4_cfg time_limit 20)
   goal=$(u4_goal_score)
   friendly=$(u4_cfg friendly_fire 0)
@@ -532,8 +532,8 @@ u4_fill_template() {
   text=${text//__DO_UPLINK__/$(u4_ini_bool "$(u4_cfg advertise false)")}
   text=${text//__WEB_ENABLED__/$web_enabled}
   text=${text//__WEB_PORT__/$(u4_cfg web_admin_port 8080)}
-  text=${text//__MAX_PLAYERS__/$(u4_cfg max_players 16)}
-  text=${text//__MIN_PLAYERS__/$(u4_cfg min_players 14)}
+  text=${text//__MAX_PLAYERS__/$(u4_cfg max_players 18)}
+  text=${text//__MIN_PLAYERS__/$(u4_cfg min_players 16)}
   text=${text//__TIME_LIMIT__/$(u4_cfg time_limit 20)}
   text=${text//__GOAL_SCORE__/$(u4_goal_score)}
   text=${text//__FRIENDLY_FIRE__/$(u4_cfg friendly_fire 0)}
@@ -716,7 +716,7 @@ u4_server_url() {
   # QuickStart lets bots start the match when nobody is connected yet.
   # NumBots is the initial fill, up to MinPlayers. Both are UnrealAdmin command-line options.
   printf '%s?game=%s?MinPlayers=%s?NumBots=%s?GameDifficulty=%s?MaxPlayers=%s?QuickStart=True?RedTeam=XGame.TeamRedConfigured?BlueTeam=XGame.TeamBlueConfigured?DMTeam=XGame.DMRosterConfigured' \
-    "$map" "$(u4_game_class)" "$(u4_cfg min_players 14)" "$(u4_cfg min_players 14)" "$(u4_cfg bot_skill 4)" "$(u4_cfg max_players 16)"
+    "$map" "$(u4_game_class)" "$(u4_cfg min_players 16)" "$(u4_cfg min_players 16)" "$(u4_cfg bot_skill 4)" "$(u4_cfg max_players 18)"
 }
 
 # Wormbo Smarter Bots. Zip SHA-256 checked on 24 December 2026.

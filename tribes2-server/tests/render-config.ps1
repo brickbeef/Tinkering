@@ -42,8 +42,10 @@ try {
     foreach ($needle in @(
             '$Host::GameName = "Home CTF";'
             '$Host::Port = 28000;'
-            '$Host::BotCount = 16;'
+            '$Host::MaxPlayers = 24;'
+            '$Host::BotCount = 20;'
             '$Host::BotsEnabled = 1;'
+            '$Host::TournamentMode = 0;'
             '$Host::MinBotDifficulty = 0.42;'
             '$Host::MaxBotDifficulty = 0.85;'
             '$Host::Password = "GamePass1234567890";'
@@ -68,7 +70,7 @@ try {
     }
     if ($prefs.Contains('__') -or $auto.Contains('__')) { throw 'unfilled placeholder' }
     $launch = Get-T2LaunchArgs
-    if ($launch -ne '-dedicated -mod advbasebots -mission Katabatic_AIV CTF -bot 16') {
+    if ($launch -ne '-dedicated -mod advbasebots -mission Katabatic_AIV CTF -bot 20') {
         throw "unexpected launch: $launch"
     }
     if ($launch.Contains('-online') -or $launch.Contains('telnet') -or $launch.Contains('-nologin')) {
@@ -82,7 +84,7 @@ try {
     if ($prefs.Contains('$Host::TN::master = "master.tribesnext.com";') -eq $false) { throw 'public master missing' }
     if ($auto.Contains('$HomeServer::Advertise = true;') -eq $false) { throw 'advertise flag missing' }
     $launch = Get-T2LaunchArgs
-    if ($launch -ne '-online -dedicated -mod advbasebots -mission Katabatic_AIV CTF -bot 16') {
+    if ($launch -ne '-online -dedicated -mod advbasebots -mission Katabatic_AIV CTF -bot 20') {
         throw "unexpected public launch: $launch"
     }
     if ($prefs.Contains('__') -or $auto.Contains('__')) { throw 'unfilled placeholder' }
@@ -95,7 +97,7 @@ try {
     if ($join.Contains('`$')) { throw 'a PowerShell escape leaked into the join script' }
 
     $script:ServerConf['advertise'] = 'false'
-    $script:ServerConf['max_players'] = '16'
+    $script:ServerConf['max_players'] = '20'
     $failed = $false
     try { Test-T2ServerConf } catch { $failed = $true }
     if (-not $failed) { throw 'max_players equal to bot_count was accepted' }

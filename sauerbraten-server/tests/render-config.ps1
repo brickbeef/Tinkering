@@ -38,6 +38,7 @@ try {
     Assert-Has 'updatemaster 0' $init 'server-init'
     Assert-Has 'publicserver 0' $init 'server-init'
     Assert-Has 'serverport 28785' $init 'server-init'
+    Assert-Has 'maxclients 18' $init 'server-init'
     Assert-Has 'serverbotlimit 16' $init 'server-init'
     Assert-Has 'botbalance 1' $init 'server-init'
     Assert-Has 'serverpass "GamePass1234567890"' $init 'server-init'
@@ -52,7 +53,8 @@ try {
     if ($join.Contains('addbot 75') -eq $false) { throw 'skill spread min missing' }
     if ($join.Contains('addbot 95') -eq $false) { throw 'skill spread max missing' }
     $bots = ([regex]::Matches($join, 'addbot [0-9]')).Count
-    if ($bots -ne 8) { throw "expected 8 addbot lines, got $bots" }
+    if ($bots -ne 16) { throw "expected 16 addbot lines, got $bots" }
+    if ($join.Contains('botbalance 1') -eq $false) { throw 'botbalance missing from home-join' }
 
     $confPath = Join-Path $tmp 'server.conf'
     $confText = [System.IO.File]::ReadAllText($confPath).Replace('advertise=false', 'advertise=true')

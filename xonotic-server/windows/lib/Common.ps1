@@ -231,8 +231,8 @@ function Test-XonServerConf {
     $bots = 0
     $skill = 0
     [void][int]::TryParse((Get-XonServerValue 'port' '26000'), [ref]$port)
-    [void][int]::TryParse((Get-XonServerValue 'max_clients' '16'), [ref]$clients)
-    [void][int]::TryParse((Get-XonServerValue 'bot_count' '10'), [ref]$bots)
+    [void][int]::TryParse((Get-XonServerValue 'max_clients' '18'), [ref]$clients)
+    [void][int]::TryParse((Get-XonServerValue 'bot_count' '16'), [ref]$bots)
     [void][int]::TryParse((Get-XonServerValue 'bot_skill' '10'), [ref]$skill)
     $name = Get-XonServerValue 'server_name' 'Home Xonotic'
     $hostName = Get-XonServerValue 'join_host' '127.0.0.1'
@@ -297,7 +297,7 @@ function Write-XonRenderedFiles {
     Test-XonServerConf
     $admin = Get-XonLocalValue 'ADMIN_PASSWORD'
     Test-XonText 'admin password' $admin
-    $bots = [int](Get-XonServerValue 'bot_count' '10')
+    $bots = [int](Get-XonServerValue 'bot_count' '16')
     $public = '0'
     if (Test-XonTrue (Get-XonServerValue 'advertise' 'false')) { $public = '1' }
     $joinEmpty = '0'
@@ -313,7 +313,7 @@ function Write-XonRenderedFiles {
     $shared = @{
         '__SV_PUBLIC__'            = $public
         '__PORT__'                 = (Get-XonServerValue 'port' '26000')
-        '__MAX_CLIENTS__'          = (Get-XonServerValue 'max_clients' '16')
+        '__MAX_CLIENTS__'          = (Get-XonServerValue 'max_clients' '18')
         '__SERVER_NAME__'          = (Get-XonServerValue 'server_name' 'Home Xonotic')
         '__ADMIN_PASS__'           = $admin
         '__BOT_SKILL__'            = (Get-XonServerValue 'bot_skill' '10')

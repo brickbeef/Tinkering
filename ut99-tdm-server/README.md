@@ -34,7 +34,7 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | What you want | What to change |
 | --- | --- |
 | Server name | `server_name` |
-| Bots | `min_players` is the number of humans plus bots. `10` fills a packed home lobby. When you join, a bot leaves. `0` turns bots off. Keep `max_players` higher than `min_players` so someone can join. |
+| Bots | `min_players` is the number of humans plus bots. `16` uses the full classic roster. When you join a team, a bot leaves. `0` turns bots off. Keep `max_players` higher than `min_players` so someone can join or spectate. The default `max_players` is 18. |
 | Bot skill | `bot_skill` from 0 to 7: Novice, Average, Experienced, Skilled, Adept, Masterful, Inhuman, Godlike. The names are the ones in the v469 `Botpack.int`. `4` is Adept. `bot_skill_spread=true` lets each roster bot sit a bit above or below that. |
 | Taunts | `bot_taunts=true` turns on auto-taunts and voice callouts. |
 | SmartStockBots | `smart_stock_bots=true` loads the mutator when `SmartStockBots.u` is already in `System`. Setup does not download it. |
@@ -117,7 +117,7 @@ Port forwarding is the other option. On the home router, forward UDP **7777, 777
 
 - **The server window closes at once.** Open `TDMServer.log` in the `System` folder (or `System64` on the v469e Linux build). A missing map name is the usual cause. The name in `server.conf` must match the file, including `][`.
 - **Nobody can join.** The server window has to stay open. The friend needs the game password. On Windows, the firewall rule is for `ucc.exe` only, so the server must be the one setup installed. A VPN or a forwarded UDP port is required from outside the house.
-- **Bots are missing.** `min_players` counts you as well. Set it to 10 and you play with 9 bots until someone else joins.
+- **Bots are missing.** `min_players` counts you as well. Set it to 16 and you play with 15 bots until someone else joins. A spectator does not replace a bot. The generated ini sets `bTournament=False`, `bRequireReady=False`, and `MaxSpectators=2`, so the match starts without waiting for a ready click.
 - **SmartStockBots is not loaded.** The published zip is on ModDB and the UT99.org thread. Both sit behind Cloudflare or a forum login from this setup's downloader, so the file is a manual drop-in. Unpack it into the game folder, confirm `System\SmartStockBots.u` exists, leave `smart_stock_bots=true`, and start the server again.
 - **Windows Defender warns about the download.** OldUnreal's signed installers are sometimes flagged. This setup checks the published checksums and stops if the file does not match. Do not replace those URLs with a link from a comment or a review.
 - **Setup says the folder is a release candidate.** That happens if `UT_GOTY.exe` already installed the newer candidate. Leave it, or re-run with `-ForceStablePatch` (Windows) or `--force-stable-patch` (Linux) to unpack v469e on top. A fresh download from this setup does not install the candidate.
@@ -140,6 +140,7 @@ Checked on 4 December 2026.
 | Dedicated server command line, web admin left off, map list, bots filling to a minimum | OldUnreal server guide | https://www.oldunreal.com/wiki/index.php?title=UnrealTournament_Server_Guide |
 | `DoUplink` and the master-server lines | 333networks, and the v469e `Default.ini` inside the Linux patch (`System64/Default.ini`) | https://333networks.com/instructions/ut/s |
 | `MinPlayers` is what fills a net game with bots. It is `globalconfig` on `DeathMatchPlus`. Team settings are on `TeamGamePlus`. Bot skill is `Difficulty` on `ChallengeBotInfo` in User.ini. | v469e `System/Botpack.u` and `SystemLocalized/int/Botpack.int` | the v469e Linux tarball |
+| Spectator-live match | `bTournament=False`, `bRequireReady=False`, `MaxSpectators=2` | v469 `DeathMatchPlus` and `GameInfo` |
 | Web admin has `bEnabled` and `ListenPort` and no bind address. `DoUplink=False` skips the master server. | v469e `UWeb.u` and `IpServer.u` | the same tarball |
 | `UseNetMovingBrushTracker` | 469e release notes | https://github.com/OldUnreal/UnrealTournamentPatches/blob/v469e/ReleaseNotes.md |
 | UDP 7777-7779, 8777, and TCP 8080 for web admin | PCGamingWiki, matching the v469e default `Listenport=8080` | https://www.pcgamingwiki.com/wiki/Unreal_Tournament |
