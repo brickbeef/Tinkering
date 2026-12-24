@@ -59,13 +59,16 @@ try {
             '$BotProfile[0, name] = "Storm";'
             'function StartHeartbeat()'
             'function HomeServerChatter()'
+            'addTaggedString(%msg)'
+            'serverCmdCannedChat(%bot, %tag, true)'
+            'stopHeartbeat();'
             'not registering with the TribesNEXT master'
         )) {
         if ($prefs.Contains($needle) -eq $false -and $auto.Contains($needle) -eq $false) {
             throw "missing $needle"
         }
     }
-    foreach ($banned in @('telnetsetparameters', 'TelnetPort', 'TelnetPassword', '$Host::Telnet')) {
+    foreach ($banned in @('telnetsetparameters', 'TelnetPort', 'TelnetPassword', '$Host::Telnet', 'isFunction(')) {
         if ($prefs.Contains($banned) -or $auto.Contains($banned)) { throw "$banned leaked into a generated script" }
     }
     if ($prefs.Contains('__') -or $auto.Contains('__')) { throw 'unfilled placeholder' }
@@ -93,7 +96,11 @@ try {
     $join = Get-Content -Raw -LiteralPath (Join-Path $game 'advbasebots\scripts\autoexec\zz-join-local.cs')
     if ($join.Contains('127.0.0.1:28000') -eq $false) { throw 'join address missing' }
     if ($join.Contains('GamePass1234567890') -eq $false) { throw 'join password missing' }
+    if ($join.Contains('$JoinGamePassword = "GamePass1234567890";') -eq $false) { throw 'JoinGame password missing' }
+    if ($join.Contains('JoinGame($HomeJoinAddress);') -eq $false) { throw 'JoinGame call missing' }
     if ($join.Contains('if ($LaunchMode $= "DedicatedServer")') -eq $false) { throw "join guard was: $join" }
+    if ($join.Contains('isFunction(')) { throw 'join script still calls isFunction' }
+    if ($join.Contains('$Client::Password')) { throw 'join script still sets Client::Password' }
     if ($join.Contains('`$')) { throw 'a PowerShell escape leaked into the join script' }
 
     $script:ServerConf['advertise'] = 'false'

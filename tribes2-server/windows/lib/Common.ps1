@@ -455,17 +455,17 @@ function Write-T2JoinScript {
     $file = Join-Path $autoDir 'zz-join-local.cs'
     $text = @"
 // One-shot local join. A dedicated server ignores this file.
+// JoinGame is defined later in GameGui.cs, so this waits until the LAN shell is up.
+// JoinGame reads `$JoinGamePassword.
 if (`$LaunchMode `$= "DedicatedServer")
    return;
 deleteFile("scripts/autoexec/zz-join-local.cs");
 `$HomeJoinAddress = "$address";
-`$Client::Password = "$pass";
+`$JoinGamePassword = "$pass";
+`$PlayingOnline = false;
 function HomeJoinAttempt()
 {
-   if (isFunction("JoinGame"))
-      JoinGame(`$HomeJoinAddress);
-   else
-      connect(`$HomeJoinAddress);
+   JoinGame(`$HomeJoinAddress);
 }
 schedule(8000, 0, "HomeJoinAttempt");
 "@

@@ -26,4 +26,4 @@ if [[ -z ${WINEPREFIX:-} && -n ${T2_WINEPREFIX:-} ]]; then
   export WINEPREFIX=$T2_WINEPREFIX
 fi
 cd -- "$install"
-exec wine "$exe" -mod "$(t2_mod_name)"
+exec wine "$exe" -nologin -mod "$(t2_mod_name)"
