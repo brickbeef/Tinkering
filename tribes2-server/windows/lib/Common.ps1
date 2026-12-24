@@ -427,8 +427,8 @@ function Write-T2RenderedFiles {
     $utf8 = New-Object System.Text.UTF8Encoding $false
     [System.IO.File]::WriteAllText((Join-Path $prefsDir 'ServerPrefs.cs'), (Get-T2FilledTemplate $prefsTemplate), $utf8)
     [System.IO.File]::WriteAllText((Join-Path $autoDir 'zz-home-server.cs'), (Get-T2FilledTemplate $autoTemplate), $utf8)
-    $join = Join-Path $autoDir 'zz-join-local.cs'
-    if (Test-Path -LiteralPath $join) { Remove-Item -LiteralPath $join -Force }
+    # A leftover join script must not be waiting in the folder the server is about to load.
+    Remove-T2JoinScript -GameDir $GameDir
     return (Get-T2FirstMap (Get-T2ServerValue 'maps' ''))
 }
 
@@ -444,33 +444,32 @@ function Get-T2LaunchArgs {
     return $launch
 }
 
-function Write-T2JoinScript {
+function Remove-T2JoinScript {
     param([Parameter(Mandatory = $true)][string]$GameDir)
-    $pass = Get-T2LocalValue 'GAME_PASSWORD'
-    Test-T2TorqueText 'game password' $pass
-    $address = '127.0.0.1:{0}' -f (Get-T2ServerValue 'port' '28000')
-    $base = Get-T2ModDir $GameDir
-    $autoDir = Join-Path $base 'scripts\autoexec'
-    New-Item -ItemType Directory -Force -Path $autoDir | Out-Null
-    $file = Join-Path $autoDir 'zz-join-local.cs'
-    $text = @"
-// One-shot local join. A dedicated server ignores this file.
-// JoinGame is defined later in GameGui.cs, so this waits until the LAN shell is up.
-// JoinGame reads `$JoinGamePassword.
-if (`$LaunchMode `$= "DedicatedServer")
-   return;
-deleteFile("scripts/autoexec/zz-join-local.cs");
-`$HomeJoinAddress = "$address";
-`$JoinGamePassword = "$pass";
-`$PlayingOnline = false;
-function HomeJoinAttempt()
-{
-   JoinGame(`$HomeJoinAddress);
+    $autoDirs = @(
+        (Join-Path $GameDir 'advbasebots\scripts\autoexec')
+        (Join-Path (Get-T2BaseDir $GameDir) 'scripts\autoexec')
+    )
+    foreach ($autoDir in $autoDirs) {
+        foreach ($name in @('zz-join-local.cs', 'zz-join-local.cs.dso')) {
+            $path = Join-Path $autoDir $name
+            if (Test-Path -LiteralPath $path) {
+                Remove-Item -LiteralPath $path -Force
+            }
+        }
+    }
 }
-schedule(8000, 0, "HomeJoinAttempt");
-"@
-    $utf8 = New-Object System.Text.UTF8Encoding $false
-    [System.IO.File]::WriteAllText($file, $text, $utf8)
+
+function Get-T2JoinArgs {
+    $port = Get-T2ServerValue 'port' '28000'
+    $mod = Get-T2ModName
+    $joinArgs = @('-w', '-nologin', '-mod', $mod, '-connect', "127.0.0.1:$port")
+    $pass = Get-T2LocalValue 'GAME_PASSWORD'
+    if ($pass) {
+        Test-T2TorqueText 'game password' $pass
+        $joinArgs += @('-password', $pass)
+    }
+    return $joinArgs
 }
 
 function Test-T2Install {
