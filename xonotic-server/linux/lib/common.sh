@@ -1,0 +1,472 @@
+#!/usr/bin/env bash
+# Shared helpers for the Xonotic home server.
+# Safe to source. Does not download or start anything on its own.
+# shellcheck disable=SC2034 # read by setup.sh after this file is sourced
+
+# Official Xonotic 0.8.6 standalone zip from https://dl.xonotic.org/
+# The same archive holds the Windows and Linux client and dedicated server.
+# SHA-512 is the checksum published at https://dl.xonotic.org/xonotic-0.8.6.sha512
+# SHA-256 was computed from that file on 23 December 2026.
+XON_LINUX_URL="https://dl.xonotic.org/xonotic-0.8.6.zip"
+XON_LINUX_SIZE=1238439495
+XON_LINUX_SHA512=cb39879e96f19abb2877588c2d50c5d3e64dd68153bec3dd1bebedf4d765e506afa419c28381d7005aed664cb1a042571c132b5b319e4308cab67745d996c2a6
+XON_LINUX_SHA256=50850f8d800e7499722f6ea61e478e96464a375494b5a24da93aa0598cbe964d
+XON_LINUX_NAME="xonotic-0.8.6.zip"
+
+declare -gA SERVER_CONF=()
+declare -gA LOCAL_CONF=()
+
+xon_project_root() {
+  if [[ -n ${XON_PROJECT_ROOT:-} ]]; then
+    printf '%s\n' "$XON_PROJECT_ROOT"
+    return 0
+  fi
+  local here
+  here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+  if [[ -f $here/../setup.sh ]]; then
+    cd -- "$here/../.." && pwd
+  elif [[ -f $here/../../config/server.conf ]]; then
+    cd -- "$here/../.." && pwd
+  else
+    printf '%s\n' "$here"
+  fi
+}
+
+xon_config_dir() {
+  if [[ -n ${XON_CONFIG_DIR:-} ]]; then
+    printf '%s\n' "$XON_CONFIG_DIR"
+    return 0
+  fi
+  printf '%s/config\n' "$(xon_project_root)"
+}
+
+xon_default_game_dir() {
+  if [[ -n ${XON_GAME_DIR:-} ]]; then
+    printf '%s\n' "$XON_GAME_DIR"
+    return 0
+  fi
+  printf '%s\n' "${XON_LINUX_GAME_DIR:-/opt/xonotic/game}"
+}
+
+xon_log() {
+  printf '%s\n' "$*" >&2
+}
+
+xon_die() {
+  xon_log "error: $*"
+  exit 1
+}
+
+xon_need_cmd() {
+  local cmd=$1
+  command -v "$cmd" >/dev/null 2>&1 || xon_die "Required program '$cmd' is not installed."
+}
+
+xon_sha256() {
+  sha256sum "$1" | awk '{print $1}'
+}
+
+xon_sha512() {
+  sha512sum "$1" | awk '{print $1}'
+}
+
+xon_file_size() {
+  stat -c '%s' "$1"
+}
+
+xon_download() {
+  local url=$1 dest=$2
+  local tmp="${dest}.partial"
+  mkdir -p -- "$(dirname -- "$dest")"
+  xon_log "Downloading $url"
+  curl -fL --retry 4 --retry-delay 2 -A "xonotic-server" -o "$tmp" "$url" || {
+    rm -f -- "$tmp"
+    return 1
+  }
+  mv -f -- "$tmp" "$dest"
+}
+
+xon_verify_file() {
+  local path=$1 expect_size=$2 expect_sha512=$3 expect_sha256=$4
+  local actual_size actual_sha512 actual_sha256
+  [[ -f $path ]] || return 1
+  actual_size=$(xon_file_size "$path")
+  if [[ $actual_size != "$expect_size" ]]; then
+    xon_log "Size mismatch for $(basename -- "$path"): got $actual_size, expected $expect_size."
+    return 1
+  fi
+  actual_sha512=$(xon_sha512 "$path")
+  if [[ ${actual_sha512,,} != "${expect_sha512,,}" ]]; then
+    xon_log "SHA-512 mismatch for $(basename -- "$path")."
+    return 1
+  fi
+  actual_sha256=$(xon_sha256 "$path")
+  if [[ ${actual_sha256,,} != "${expect_sha256,,}" ]]; then
+    xon_log "SHA-256 mismatch for $(basename -- "$path")."
+    return 1
+  fi
+  return 0
+}
+
+xon_download_verified() {
+  local dest=$1 expect_size=$2 expect_sha512=$3 expect_sha256=$4 url=$5
+  if xon_verify_file "$dest" "$expect_size" "$expect_sha512" "$expect_sha256"; then
+    xon_log "Using cached $(basename -- "$dest")"
+    return 0
+  fi
+  rm -f -- "$dest"
+  if xon_download "$url" "$dest" && xon_verify_file "$dest" "$expect_size" "$expect_sha512" "$expect_sha256"; then
+    return 0
+  fi
+  xon_log "That copy failed the checksum. Not using it."
+  rm -f -- "$dest"
+  return 1
+}
+
+xon_load_conf_file() {
+  local file=$1
+  local which=$2
+  local line key val
+  [[ -f $file ]] || xon_die "Missing $file"
+  while IFS= read -r line || [[ -n $line ]]; do
+    line=${line%$'\r'}
+    [[ $line =~ ^[[:space:]]*# ]] && continue
+    [[ $line =~ ^[[:space:]]*$ ]] && continue
+    [[ $line == *=* ]] || continue
+    key=${line%%=*}
+    val=${line#*=}
+    key=${key//[[:space:]]/}
+    if [[ $which == "server" ]]; then
+      SERVER_CONF[$key]=$val
+    else
+      LOCAL_CONF[$key]=$val
+    fi
+  done <"$file"
+}
+
+xon_cfg() {
+  local key=$1
+  local def=${2-}
+  if [[ -v SERVER_CONF[$key] ]]; then
+    printf '%s' "${SERVER_CONF[$key]}"
+  else
+    printf '%s' "$def"
+  fi
+}
+
+xon_local() {
+  local key=$1
+  local def=${2-}
+  if [[ -v LOCAL_CONF[$key] ]]; then
+    printf '%s' "${LOCAL_CONF[$key]}"
+  else
+    printf '%s' "$def"
+  fi
+}
+
+xon_is_true() {
+  local v=${1,,}
+  [[ $v == "1" || $v == "true" || $v == "yes" || $v == "on" ]]
+}
+
+xon_new_password() {
+  local chars='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+  local n=${#chars}
+  local pass="" byte
+  # shellcheck disable=SC2046
+  for byte in $(od -An -N40 -tu1 /dev/urandom); do
+    pass+="${chars:$((10#$byte % n)):1}"
+    if ((${#pass} >= 20)); then
+      printf '%s' "$pass"
+      return 0
+    fi
+  done
+  return 1
+}
+
+xon_write_local_env() {
+  local file=$1
+  mkdir -p -- "$(dirname -- "$file")"
+  umask 077
+  cat >"$file" <<EOF
+# Generated by xonotic-server setup. Do not commit this file.
+XONOTIC_INSTALL=${LOCAL_CONF[XONOTIC_INSTALL]-}
+ADMIN_PASSWORD=${LOCAL_CONF[ADMIN_PASSWORD]-}
+PASSWORDS_SHOWN=${LOCAL_CONF[PASSWORDS_SHOWN]-0}
+EOF
+  chmod 600 "$file" || true
+}
+
+xon_ensure_passwords() {
+  local file=$1
+  if [[ -f $file ]]; then
+    xon_load_conf_file "$file" local
+  fi
+  local changed=0
+  if [[ -z ${LOCAL_CONF[ADMIN_PASSWORD]-} || ${LOCAL_CONF[ADMIN_PASSWORD]} == "generate-me" ]]; then
+    LOCAL_CONF[ADMIN_PASSWORD]=$(xon_new_password)
+    changed=1
+  fi
+  if [[ -z ${LOCAL_CONF[PASSWORDS_SHOWN]-} ]]; then
+    LOCAL_CONF[PASSWORDS_SHOWN]=0
+    changed=1
+  fi
+  if ((changed)); then
+    xon_write_local_env "$file"
+  fi
+}
+
+xon_print_passwords() {
+  local where=$1
+  cat <<EOF
+
+============================================================
+Save this password. It will not be shown again.
+Admin password (rcon in the game console): ${LOCAL_CONF[ADMIN_PASSWORD]}
+Xonotic has no join password. Keep the server on this LAN, or use a VPN.
+Saved in: $where
+============================================================
+
+EOF
+}
+
+xon_reject_text() {
+  local label=$1 value=$2
+  [[ -n $value ]] || xon_die "$label is empty."
+  case $value in
+    *\"* | *\\* | *'$'* | *';'* | *'__'* | *$'\n'* | *$'\r'*)
+      xon_die "$label cannot contain quotes, a backslash, a dollar sign, or a semicolon."
+      ;;
+  esac
+}
+
+xon_mode_ok() {
+  case $1 in
+    tdm | ctf | instagib) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+xon_per_team() {
+  local bots=$1
+  if ((bots <= 0)); then
+    printf '0'
+    return 0
+  fi
+  printf '%s' "$(((bots + 1) / 2))"
+}
+
+xon_rotation_aliases() {
+  local rotation=$1
+  local bots=$2
+  local IFS=','
+  local -a modes=()
+  local -a maps=()
+  local item mode map n next gametype instagib minplayers perteam count
+  for item in $rotation; do
+    item=${item#"${item%%[![:space:]]*}"}
+    item=${item%"${item##*[![:space:]]}"}
+    [[ -n $item ]] || continue
+    [[ $item == *:* ]] || xon_die "Rotation entry '$item' must look like tdm:stormkeep."
+    mode=${item%%:*}
+    map=${item#*:}
+    mode=${mode#"${mode%%[![:space:]]*}"}
+    mode=${mode%"${mode##*[![:space:]]}"}
+    map=${map#"${map%%[![:space:]]*}"}
+    map=${map%"${map##*[![:space:]]}"}
+    xon_mode_ok "$mode" || xon_die "Mode '$mode' must be tdm, ctf, or instagib."
+    [[ $map =~ ^[A-Za-z0-9_-]+$ ]] || xon_die "Map '$map' must be letters, numbers, underscores, or hyphens."
+    modes+=("$mode")
+    maps+=("$map")
+  done
+  count=${#maps[@]}
+  ((count > 0)) || xon_die "rotation is empty."
+  minplayers=0
+  perteam=0
+  if ((bots > 0)); then
+    minplayers=$bots
+    perteam=$(xon_per_team "$bots")
+  fi
+  for n in "${!maps[@]}"; do
+    next=$((n + 2))
+    if ((next > count)); then
+      next=1
+    fi
+    gametype=tdm
+    instagib=0
+    if [[ ${modes[$n]} == "ctf" ]]; then
+      gametype=ctf
+    elif [[ ${modes[$n]} == "instagib" ]]; then
+      gametype=dm
+      instagib=1
+    fi
+    if [[ ${modes[$n]} == "instagib" ]]; then
+      printf 'alias home_step%s "gametype %s; g_instagib %s; minplayers %s; minplayers_per_team 0; g_maplist %s; set nextmap %s; alias sv_hook_gameend home_step%s"\n' \
+        "$((n + 1))" "$gametype" "$instagib" "$minplayers" "${maps[$n]}" "${maps[$n]}" "$next"
+    else
+      printf 'alias home_step%s "gametype %s; g_instagib %s; minplayers %s; minplayers_per_team %s; g_maplist %s; set nextmap %s; alias sv_hook_gameend home_step%s"\n' \
+        "$((n + 1))" "$gametype" "$instagib" "$minplayers" "$perteam" "${maps[$n]}" "${maps[$n]}" "$next"
+    fi
+  done
+  if ((count == 1)); then
+    printf 'alias sv_hook_gameend home_step1\n'
+  else
+    printf 'alias sv_hook_gameend home_step2\n'
+  fi
+  printf 'home_step1\n'
+}
+
+xon_validate() {
+  local port clients bots skill name host advertise skill_auto
+  port=$(xon_cfg port 26000)
+  clients=$(xon_cfg max_clients 16)
+  bots=$(xon_cfg bot_count 10)
+  skill=$(xon_cfg bot_skill 8)
+  name=$(xon_cfg server_name "Home Xonotic")
+  host=$(xon_cfg join_host "127.0.0.1")
+  advertise=$(xon_cfg advertise false)
+  skill_auto=$(xon_cfg skill_auto true)
+  [[ $port =~ ^[0-9]+$ && $port -ge 1 && $port -le 65535 ]] || xon_die "port must be a number from 1 to 65535."
+  [[ $clients =~ ^[0-9]+$ && $clients -ge 2 && $clients -le 64 ]] || xon_die "max_clients must be from 2 to 64."
+  [[ $bots =~ ^[0-9]+$ && $bots -le 63 ]] || xon_die "bot_count must be a whole number from 0 to 63."
+  ((bots < clients)) || xon_die "bot_count must be lower than max_clients so a person can join."
+  if ((bots > 0)); then
+    [[ $skill =~ ^[0-9]+$ && $skill -le 100 ]] || xon_die "bot_skill must be a whole number from 0 to 100."
+  fi
+  case ${advertise,,} in
+    1 | 0 | true | false | yes | no | on | off) ;;
+    *) xon_die "advertise must be true or false." ;;
+  esac
+  case ${skill_auto,,} in
+    1 | 0 | true | false | yes | no | on | off) ;;
+    *) xon_die "skill_auto must be true or false." ;;
+  esac
+  xon_reject_text "server_name" "$name"
+  ((${#name} <= 64)) || xon_die "server_name is too long. Xonotic allows 64 characters."
+  [[ $host =~ ^[A-Za-z0-9.-]+$ ]] || xon_die "join_host must be a hostname or an IPv4 address."
+  xon_rotation_aliases "$(xon_cfg rotation "")" "$bots" >/dev/null
+}
+
+xon_template() {
+  local name=$1 config_dir root
+  config_dir=$(xon_config_dir)
+  if [[ -f $config_dir/$name ]]; then
+    printf '%s\n' "$config_dir/$name"
+    return 0
+  fi
+  root=$(xon_project_root)
+  printf '%s\n' "$root/config/$name"
+}
+
+xon_fill_template() {
+  local template=$1
+  local text bots public join_empty skill_auto minplayers perteam
+  text=$(<"$template")
+  bots=$(xon_cfg bot_count 10)
+  if xon_is_true "$(xon_cfg advertise false)"; then
+    public=1
+  else
+    public=0
+  fi
+  if ((bots > 0)); then
+    join_empty=1
+    minplayers=$bots
+    perteam=$(xon_per_team "$bots")
+    if xon_is_true "$(xon_cfg skill_auto true)"; then
+      skill_auto=1
+    else
+      skill_auto=0
+    fi
+  else
+    join_empty=0
+    minplayers=0
+    perteam=0
+    skill_auto=0
+  fi
+  text=${text//__SV_PUBLIC__/$public}
+  text=${text//__PORT__/$(xon_cfg port 26000)}
+  text=${text//__MAX_CLIENTS__/$(xon_cfg max_clients 16)}
+  text=${text//__SERVER_NAME__/$(xon_cfg server_name "Home Xonotic")}
+  text=${text//__ADMIN_PASS__/$(xon_local ADMIN_PASSWORD)}
+  text=${text//__BOT_SKILL__/$(xon_cfg bot_skill 8)}
+  text=${text//__SKILL_AUTO__/$skill_auto}
+  text=${text//__BOT_JOIN_EMPTY__/$join_empty}
+  text=${text//__MINPLAYERS__/$minplayers}
+  text=${text//__MINPLAYERS_PER_TEAM__/$perteam}
+  text=${text//__ROTATION_ALIASES__/$(xon_rotation_aliases "$(xon_cfg rotation "")" "$bots")}
+  if [[ $text == *"__"* ]]; then
+    xon_die "A generated file still has an unfilled placeholder."
+  fi
+  printf '%s\n' "$text"
+}
+
+xon_user_dir() {
+  local root=$1 name=$2
+  mkdir -p -- "$root/$name/data"
+  printf '%s\n' "$root/$name"
+}
+
+xon_render_files() {
+  local gamedir=$1
+  local init_template userdir
+  xon_validate
+  xon_reject_text "admin password" "$(xon_local ADMIN_PASSWORD)"
+  init_template=$(xon_template home-server.cfg.template)
+  [[ -f $init_template ]] || xon_die "Config templates are missing."
+  userdir=$(xon_user_dir "$gamedir" home-server)
+  umask 077
+  xon_fill_template "$init_template" >"$userdir/data/server.cfg"
+  chmod 600 "$userdir/data/server.cfg" || true
+}
+
+xon_server_bin() {
+  local root=$1
+  if [[ -x $root/xonotic-linux64-dedicated ]]; then
+    printf '%s\n' "$root/xonotic-linux64-dedicated"
+  else
+    return 1
+  fi
+}
+
+xon_client_bin() {
+  local root=$1
+  if [[ -x $root/xonotic-linux64-sdl ]]; then
+    printf '%s\n' "$root/xonotic-linux64-sdl"
+  elif [[ -x $root/xonotic-linux-sdl.sh ]]; then
+    printf '%s\n' "$root/xonotic-linux-sdl.sh"
+  else
+    return 1
+  fi
+}
+
+xon_maps_pk3() {
+  local root=$1
+  local found
+  found=$(find "$root/data" -maxdepth 1 -type f -name 'xonotic-*-maps.pk3' | head -n 1)
+  [[ -n $found ]] || return 1
+  printf '%s\n' "$found"
+}
+
+xon_map_in_pk3() {
+  local pk3=$1 map=$2
+  unzip -Z1 "$pk3" | grep -Fx "maps/${map}.bsp" >/dev/null || return 1
+  unzip -Z1 "$pk3" | grep -Fx "maps/${map}.waypoints" >/dev/null
+}
+
+xon_is_install() {
+  local root=$1
+  [[ -n $root && -x $root/xonotic-linux64-dedicated ]] || return 1
+  xon_maps_pk3 "$root" >/dev/null
+}
+
+xon_pid_file() {
+  printf '%s/xonotic-server.pid' "$1"
+}
+
+xon_read_server_config() {
+  xon_load_conf_file "$(xon_config_dir)/server.conf" server
+  local envf
+  envf="$(xon_config_dir)/local.env"
+  [[ -f $envf ]] || xon_die "No local.env yet. Run setup first."
+  xon_load_conf_file "$envf" local
+}
