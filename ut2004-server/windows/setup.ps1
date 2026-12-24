@@ -371,7 +371,9 @@ Write-U4LocalEnv -Path $envFile
 Read-U4ConfFile -Path (Join-Path $configDir 'server.conf') -Target $script:ServerConf
 $ucc = Get-U4WindowsServer $destination
 $sys = Split-Path -Parent $ucc
+Install-U4SmarterBots -SystemDir $sys
 Write-U4RenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient' | Out-Null
+Enable-U4ClientVoice -SystemDir $sys
 Install-U4Firewall -UccPath $ucc
 
 $client = Get-U4WindowsClient $destination

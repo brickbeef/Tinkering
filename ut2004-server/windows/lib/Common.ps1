@@ -281,7 +281,7 @@ function Test-U4ServerConf {
     $goal = 0
     $friendly = -1
     [void][int]::TryParse((Get-U4ServerValue 'port' '7777'), [ref]$port)
-    [void][int]::TryParse((Get-U4ServerValue 'bot_skill' '3'), [ref]$skill)
+    [void][int]::TryParse((Get-U4ServerValue 'bot_skill' '4'), [ref]$skill)
     [void][int]::TryParse((Get-U4ServerValue 'min_players' '14'), [ref]$minPlayers)
     [void][int]::TryParse((Get-U4ServerValue 'max_players' '16'), [ref]$maxPlayers)
     [void][int]::TryParse((Get-U4ServerValue 'time_limit' '20'), [ref]$timeLimit)
@@ -290,6 +290,7 @@ function Test-U4ServerConf {
     $name = Get-U4ServerValue 'server_name' 'Home UT2004'
     $hostName = Get-U4ServerValue 'join_host' '127.0.0.1'
     $advertise = Get-U4ServerValue 'advertise' 'false'
+    $smarter = Get-U4ServerValue 'smarter_bots' 'true'
     if ($port -lt 1 -or $port -gt 65535) { throw 'port must be a number from 1 to 65535.' }
     if ($skill -lt 0 -or $skill -gt 7) { throw 'bot_skill must be a whole number from 0 to 7.' }
     if ($minPlayers -lt 0) { throw 'min_players must be a whole number.' }
@@ -298,6 +299,7 @@ function Test-U4ServerConf {
     if ($goal -lt 0) { throw 'goal_score must be a whole number.' }
     if ($friendly -lt 0 -or $friendly -gt 1) { throw 'friendly_fire must be 0 or 1.' }
     if ($advertise -notmatch '^(1|0|true|false|yes|no|on|off)$') { throw 'advertise must be true or false.' }
+    if ($smarter -notmatch '^(1|0|true|false|yes|no|on|off)$') { throw 'smarter_bots must be true or false.' }
     Test-U4Text 'server_name' $name
     if ($hostName -notmatch '^[A-Za-z0-9.-]+$') { throw 'join_host must be a hostname or an IPv4 address.' }
     if ($maxPlayers -lt $minPlayers) {
@@ -377,7 +379,8 @@ function Write-U4RenderedFiles {
         '__GOAL_SCORE__'       = (Get-U4GoalScore)
         '__FRIENDLY_FIRE__'    = (Get-U4ServerValue 'friendly_fire' '0')
         '__MAX_CLIENT_RATE__'  = (Get-U4ServerValue 'max_client_rate' '20000')
-        '__BOT_SKILL__'        = (Get-U4ServerValue 'bot_skill' '3')
+        '__BOT_SKILL__'        = (Get-U4ServerValue 'bot_skill' '4')
+        '__SMARTER_BOTS_ACTOR__' = (Get-U4SmarterBotsActor -SystemDir $SystemDir)
         '__START_MAP__'        = $first
         '__ADMIN_PASSWORD__'   = $admin
         '__GAME_PASSWORD__'    = $gamePass
@@ -610,13 +613,198 @@ function Get-U4PidFile {
     return (Join-Path $GameDir 'System\HomeServer.pid')
 }
 
+# Wormbo Smarter Bots, Unreal Archive SmarterBots.zip.
+# SHA-256 and size checked on 24 December 2026. The zip contains
+# SmarterBots.u, SmarterBots.ucl, and SmarterBots.txt. There is no .int file.
+# Dedicated servers load ServerActors=SmarterBots.SmarterBots.
+# The mutator class in the .ucl is SmarterBots.MutSmartBots.
+$script:U4SmarterBotsZipName = 'SmarterBots.zip'
+$script:U4SmarterBotsZipSize = [int64]19128
+$script:U4SmarterBotsZipSha256 = 'de33b52726da113dce4344c89ee2b3e9dc7b409acba4a611fd0aae7bee15d06c'
+$script:U4SmarterBotsUrls = @(
+    'https://unrealarchiveusa.blob.core.windows.net/files/Unreal%20Tournament%202004/Mutators/S/7/2/c225f9/SmarterBots.zip'
+    'https://unrealarchivesgp.blob.core.windows.net/files/Unreal%20Tournament%202004/Mutators/S/7/2/c225f9/SmarterBots.zip'
+    'https://unreal-archive-files-eu.s3.de.io.cloud.ovh.net/Unreal%20Tournament%202004/Mutators/S/7/2/c225f9/SmarterBots.zip'
+    'https://unreal-archive-files-na.s3.ca-east-tor.io.cloud.ovh.net/Unreal%20Tournament%202004/Mutators/S/7/2/c225f9/SmarterBots.zip'
+    'https://files.vohzd.com/unreal/unreal-tournament-2004/mutators/SmarterBots.zip'
+)
+
+function Test-U4SmarterBotsInstalled {
+    param([string]$SystemDir)
+    if (-not $SystemDir) { return $false }
+    return (Test-Path -LiteralPath (Join-Path $SystemDir 'SmarterBots.u'))
+}
+
+function Get-U4SmarterBotsActor {
+    param([string]$SystemDir)
+    if (-not (Test-U4True (Get-U4ServerValue 'smarter_bots' 'true'))) { return '' }
+    if (-not (Test-U4SmarterBotsInstalled $SystemDir)) { return '' }
+    return 'ServerActors=SmarterBots.SmarterBots'
+}
+
+function Install-U4SmarterBots {
+    param([Parameter(Mandatory = $true)][string]$SystemDir)
+    if (-not (Test-U4True (Get-U4ServerValue 'smarter_bots' 'true'))) {
+        Write-U4Log 'Smarter Bots is off in server.conf.'
+        return
+    }
+    if (Test-U4SmarterBotsInstalled $SystemDir) {
+        Write-U4Log 'Smarter Bots is already in the System folder.'
+        return
+    }
+    $cache = Get-U4CacheDir
+    $archive = Join-Path $cache $script:U4SmarterBotsZipName
+    try {
+        Get-U4VerifiedFile -Destination $archive -Size $script:U4SmarterBotsZipSize -Sha256 $script:U4SmarterBotsZipSha256 -Urls $script:U4SmarterBotsUrls
+    }
+    catch {
+        Write-U4Log 'Smarter Bots could not be downloaded. The match will use the stock bot controller.'
+        return
+    }
+    $stage = Join-Path $cache 'smarter-bots'
+    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $stage | Out-Null
+    $sevenZip = Get-U4SevenZip
+    if ($sevenZip) {
+        & $sevenZip x -y "-o$stage" $archive | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-U4Log 'Smarter Bots zip could not be unpacked. The match will use the stock bot controller.'
+            return
+        }
+    }
+    else {
+        try {
+            Expand-Archive -LiteralPath $archive -DestinationPath $stage -Force
+        }
+        catch {
+            Write-U4Log 'Smarter Bots zip could not be unpacked. The match will use the stock bot controller.'
+            return
+        }
+    }
+    $package = Get-ChildItem -LiteralPath $stage -Filter 'SmarterBots.u' -Recurse -File | Select-Object -First 1
+    $cacheList = Get-ChildItem -LiteralPath $stage -Filter 'SmarterBots.ucl' -Recurse -File | Select-Object -First 1
+    if (-not $package -or -not $cacheList) {
+        Write-U4Log 'Smarter Bots zip did not contain SmarterBots.u and SmarterBots.ucl. The match will use the stock bot controller.'
+        return
+    }
+    if (-not (Test-Path -LiteralPath $SystemDir)) {
+        New-Item -ItemType Directory -Force -Path $SystemDir | Out-Null
+    }
+    Copy-Item -LiteralPath $package.FullName -Destination (Join-Path $SystemDir 'SmarterBots.u') -Force
+    Copy-Item -LiteralPath $cacheList.FullName -Destination (Join-Path $SystemDir 'SmarterBots.ucl') -Force
+    Write-U4Log 'Installed Smarter Bots into the System folder.'
+}
+
+function Get-U4ClientUserIniCandidates {
+    param([string]$SystemDir)
+    $list = New-Object System.Collections.Generic.List[string]
+    if ($SystemDir) { $list.Add((Join-Path $SystemDir 'User.ini')) }
+    if ($env:USERPROFILE) {
+        $list.Add((Join-Path $env:USERPROFILE 'Documents\My Games\Unreal Tournament 2004\System\User.ini'))
+    }
+    if ($HOME) {
+        $list.Add((Join-Path $HOME '.ut2004\System\User.ini'))
+    }
+    return $list
+}
+
+function Set-U4IniKey {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Section,
+        [Parameter(Mandatory = $true)][string]$Key,
+        [Parameter(Mandatory = $true)][string]$Value
+    )
+    $text = ''
+    if (Test-Path -LiteralPath $Path) {
+        $text = [System.IO.File]::ReadAllText($Path)
+    }
+    $newline = "`r`n"
+    if ($text -and $text.Contains("`n") -and -not $text.Contains("`r`n")) { $newline = "`n" }
+    $sectionHeader = '[' + $Section + ']'
+    $pattern = '(?im)^' + [regex]::Escape($Key) + '=.*$'
+    if ($text -match ('(?im)^\[' + [regex]::Escape($Section) + '\]')) {
+        $sectionPattern = '(?is)(\[' + [regex]::Escape($Section) + '\].*?)(?=\r?\n\[|\z)'
+        $match = [regex]::Match($text, $sectionPattern)
+        if ($match.Success) {
+            $block = $match.Groups[1].Value
+            if ([regex]::IsMatch($block, $pattern)) {
+                $block = [regex]::Replace($block, $pattern, ($Key + '=' + $Value))
+            }
+            else {
+                $block = $block.TrimEnd() + $newline + $Key + '=' + $Value + $newline
+            }
+            $text = $text.Substring(0, $match.Index) + $block + $text.Substring($match.Index + $match.Length)
+        }
+    }
+    else {
+        if ($text -and -not $text.EndsWith("`n")) { $text += $newline }
+        $text += $sectionHeader + $newline + $Key + '=' + $Value + $newline
+    }
+    $dir = Split-Path -Parent $Path
+    if ($dir -and -not (Test-Path -LiteralPath $dir)) {
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    }
+    $utf8 = New-Object System.Text.UTF8Encoding $false
+    [System.IO.File]::WriteAllText($Path, $text, $utf8)
+}
+
+function Enable-U4ClientVoice {
+    param([string]$SystemDir)
+    $keys = @{
+        'bNoVoiceMessages' = 'False'
+        'bNoVoiceTaunts'   = 'False'
+        'bNoAutoTaunts'    = 'False'
+        'bAutoTaunt'       = 'True'
+        'bNoMatureLanguage'= 'False'
+    }
+    foreach ($path in @(Get-U4ClientUserIniCandidates -SystemDir $SystemDir)) {
+        $dir = Split-Path -Parent $path
+        if (-not $dir) { continue }
+        $parent = Split-Path -Parent $dir
+        $looksLikeInstall = $SystemDir -and ($dir -eq $SystemDir)
+        $looksLikeHome = $parent -and (Test-Path -LiteralPath $parent)
+        if (-not $looksLikeInstall -and -not (Test-Path -LiteralPath $path) -and -not $looksLikeHome) { continue }
+        if (-not (Test-Path -LiteralPath $dir)) {
+            if ($looksLikeInstall) {
+                New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            }
+            else {
+                continue
+            }
+        }
+        if (-not (Test-Path -LiteralPath $path)) {
+            $defUser = $null
+            if ($SystemDir) {
+                $candidate = Join-Path $SystemDir 'DefUser.ini'
+                if (Test-Path -LiteralPath $candidate) { $defUser = $candidate }
+            }
+            if ($defUser) {
+                Copy-Item -LiteralPath $defUser -Destination $path -Force
+            }
+            else {
+                Set-Content -LiteralPath $path -Value "[Engine.PlayerController]" -Encoding ascii
+            }
+        }
+        $backup = $path + '.ut2004-server.bak'
+        if (-not (Test-Path -LiteralPath $backup)) {
+            Copy-Item -LiteralPath $path -Destination $backup -Force
+        }
+        foreach ($key in @($keys.Keys)) {
+            Set-U4IniKey -Path $path -Section 'Engine.PlayerController' -Key $key -Value $keys[$key]
+        }
+        Write-U4Log "Unmuted voice taunts in $path"
+    }
+}
+
 function Get-U4ServerUrl {
     param([string]$Map)
     $game = Get-U4GameClass
     $minPlayers = Get-U4ServerValue 'min_players' '14'
-    $skill = Get-U4ServerValue 'bot_skill' '3'
+    $skill = Get-U4ServerValue 'bot_skill' '4'
     $maxPlayers = Get-U4ServerValue 'max_players' '16'
     # QuickStart lets bots start the match when nobody is connected yet.
     # NumBots is the initial fill, up to MinPlayers. Both are UnrealAdmin command-line options.
-    return "${Map}?game=${game}?MinPlayers=${minPlayers}?NumBots=${minPlayers}?GameDifficulty=${skill}?MaxPlayers=${maxPlayers}?QuickStart=True"
+    # The configured roster classes read Characters= from HomeServer.ini.
+    return "${Map}?game=${game}?MinPlayers=${minPlayers}?NumBots=${minPlayers}?GameDifficulty=${skill}?MaxPlayers=${maxPlayers}?QuickStart=True?RedTeam=XGame.TeamRedConfigured?BlueTeam=XGame.TeamBlueConfigured?DMTeam=XGame.DMRosterConfigured"
 }

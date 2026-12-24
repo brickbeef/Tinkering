@@ -321,11 +321,12 @@ xon_validate() {
   port=$(xon_cfg port 26000)
   clients=$(xon_cfg max_clients 16)
   bots=$(xon_cfg bot_count 10)
-  skill=$(xon_cfg bot_skill 8)
+  skill=$(xon_cfg bot_skill 10)
   name=$(xon_cfg server_name "Home Xonotic")
   host=$(xon_cfg join_host "127.0.0.1")
   advertise=$(xon_cfg advertise false)
-  skill_auto=$(xon_cfg skill_auto true)
+  skill_auto=$(xon_cfg skill_auto false)
+  bot_prefix=$(xon_cfg bot_prefix "")
   [[ $port =~ ^[0-9]+$ && $port -ge 1 && $port -le 65535 ]] || xon_die "port must be a number from 1 to 65535."
   [[ $clients =~ ^[0-9]+$ && $clients -ge 2 && $clients -le 64 ]] || xon_die "max_clients must be from 2 to 64."
   [[ $bots =~ ^[0-9]+$ && $bots -le 63 ]] || xon_die "bot_count must be a whole number from 0 to 63."
@@ -341,6 +342,12 @@ xon_validate() {
     1 | 0 | true | false | yes | no | on | off) ;;
     *) xon_die "skill_auto must be true or false." ;;
   esac
+  case $bot_prefix in
+    *\"* | *\\* | *'$'* | *';'* | *'__'* | *$'\n'* | *$'\r'*)
+      xon_die "bot_prefix cannot contain quotes, a backslash, a dollar sign, or a semicolon."
+      ;;
+  esac
+  ((${#bot_prefix} <= 16)) || xon_die "bot_prefix is too long."
   xon_reject_text "server_name" "$name"
   ((${#name} <= 64)) || xon_die "server_name is too long. Xonotic allows 64 characters."
   [[ $host =~ ^[A-Za-z0-9.-]+$ ]] || xon_die "join_host must be a hostname or an IPv4 address."
@@ -372,7 +379,7 @@ xon_fill_template() {
     join_empty=1
     minplayers=$bots
     perteam=$(xon_per_team "$bots")
-    if xon_is_true "$(xon_cfg skill_auto true)"; then
+    if xon_is_true "$(xon_cfg skill_auto false)"; then
       skill_auto=1
     else
       skill_auto=0
@@ -388,8 +395,9 @@ xon_fill_template() {
   text=${text//__MAX_CLIENTS__/$(xon_cfg max_clients 16)}
   text=${text//__SERVER_NAME__/$(xon_cfg server_name "Home Xonotic")}
   text=${text//__ADMIN_PASS__/$(xon_local ADMIN_PASSWORD)}
-  text=${text//__BOT_SKILL__/$(xon_cfg bot_skill 8)}
+  text=${text//__BOT_SKILL__/$(xon_cfg bot_skill 10)}
   text=${text//__SKILL_AUTO__/$skill_auto}
+  text=${text//__BOT_PREFIX__/$(xon_cfg bot_prefix "")}
   text=${text//__BOT_JOIN_EMPTY__/$join_empty}
   text=${text//__MINPLAYERS__/$minplayers}
   text=${text//__MINPLAYERS_PER_TEAM__/$perteam}
@@ -408,15 +416,18 @@ xon_user_dir() {
 
 xon_render_files() {
   local gamedir=$1
-  local init_template userdir
+  local init_template bots_template userdir
   xon_validate
   xon_reject_text "admin password" "$(xon_local ADMIN_PASSWORD)"
   init_template=$(xon_template home-server.cfg.template)
-  [[ -f $init_template ]] || xon_die "Config templates are missing."
+  bots_template=$(xon_template bots-live-lobby.txt)
+  [[ -f $init_template && -f $bots_template ]] || xon_die "Config templates are missing."
   userdir=$(xon_user_dir "$gamedir" home-server)
   umask 077
   xon_fill_template "$init_template" >"$userdir/data/server.cfg"
+  cp -f -- "$bots_template" "$userdir/data/bots-live-lobby.txt"
   chmod 600 "$userdir/data/server.cfg" || true
+  chmod 644 "$userdir/data/bots-live-lobby.txt" || true
 }
 
 xon_server_bin() {

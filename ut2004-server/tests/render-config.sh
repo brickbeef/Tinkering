@@ -41,7 +41,9 @@ EOF
 
 UT2004_CONFIG_DIR=$tmp
 UT2004_PROJECT_ROOT=$ROOT
-export UT2004_CONFIG_DIR UT2004_PROJECT_ROOT
+HOME=$tmp/home
+export UT2004_CONFIG_DIR UT2004_PROJECT_ROOT HOME
+mkdir -p -- "$HOME"
 u4_load_conf_file "$tmp/server.conf" server
 u4_load_conf_file "$tmp/local.env" local
 
@@ -72,14 +74,24 @@ require 'UplinkToGamespy=False' "$ini"
 require 'bEnabled=False' "$ini"
 require 'ListenPort=8080' "$ini"
 require 'MinPlayers=14' "$ini"
-require 'GameDifficulty=3' "$ini"
+require 'GameDifficulty=4' "$ini"
+require '[XGame.TeamRedConfigured]' "$ini"
+require '[XGame.TeamBlueConfigured]' "$ini"
+require '[XGame.DMRosterConfigured]' "$ini"
+require 'Characters="Gorge"' "$ini"
+require 'Characters="Malcolm"' "$ini"
+reject 'ServerActors=SmarterBots.SmarterBots' "$ini"
 require 'DefaultServerGame=Onslaught.ONSOnslaughtGame' "$ini"
 require 'Maps=ONS-Torlan?LinkSetup=Default' "$ini"
 require 'AdminName=Admin' "$ini"
 require 'AdminPassword=AdminPass1234567890' "$ini"
 url=$(u4_server_url "$map")
-[[ $url == *'QuickStart=True'* && $url == *'NumBots=14'* ]] || {
+[[ $url == *'QuickStart=True'* && $url == *'NumBots=14'* && $url == *'GameDifficulty=4'* ]] || {
   echo "server url missing bot options: $url" >&2
+  exit 1
+}
+[[ $url == *'RedTeam=XGame.TeamRedConfigured'* && $url == *'BlueTeam=XGame.TeamBlueConfigured'* && $url == *'DMTeam=XGame.DMRosterConfigured'* ]] || {
+  echo "server url missing configured roster: $url" >&2
   exit 1
 }
 require 'GamePassword=GamePass1234567890' "$ini"
@@ -93,7 +105,27 @@ reject '__' "$ini"
 require 'bAutoTaunt=True' "$user"
 require 'bNoVoiceTaunts=False' "$user"
 require 'bNoVoiceMessages=False' "$user"
-require 'GameDifficulty=3' "$user"
+require 'GameDifficulty=4' "$user"
+
+cat >"$sys/User.ini" <<'EOF'
+[Engine.PlayerController]
+bNoVoiceMessages=True
+bNoVoiceTaunts=True
+bNoAutoTaunts=True
+bAutoTaunt=False
+bNoMatureLanguage=True
+EOF
+u4_enable_client_voice "$sys"
+require 'bNoVoiceTaunts=False' "$sys/User.ini"
+require 'bAutoTaunt=True' "$sys/User.ini"
+[[ -f $sys/User.ini.ut2004-server.bak ]] || {
+  echo "User.ini backup was not created" >&2
+  exit 1
+}
+
+printf 'mock\n' >"$sys/SmarterBots.u"
+u4_render_files "$sys" "SDLDrv.SDLClient" >/dev/null
+require 'ServerActors=SmarterBots.SmarterBots' "$ini"
 
 # Public list, web admin, and CTF are one switch each.
 # shellcheck disable=SC2034

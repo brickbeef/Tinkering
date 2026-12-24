@@ -25,6 +25,8 @@ New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 try {
     $env:UT2004_PROJECT_ROOT = $root
     $env:UT2004_CONFIG_DIR = $tmp
+    $env:HOME = $tmp
+    $env:USERPROFILE = $tmp
     Copy-Item (Join-Path $root 'config\server.conf') (Join-Path $tmp 'server.conf')
     Copy-Item (Join-Path $root 'config\HomeServer.ini.template') (Join-Path $tmp 'HomeServer.ini.template')
     Copy-Item (Join-Path $root 'config\HomeUser.ini.template') (Join-Path $tmp 'HomeUser.ini.template')
@@ -47,7 +49,12 @@ try {
             'bEnabled=False'
             'ListenPort=8080'
             'MinPlayers=14'
-            'GameDifficulty=3'
+            'GameDifficulty=4'
+            'Characters="Gorge"'
+            'Characters="Malcolm"'
+            '[XGame.TeamRedConfigured]'
+            '[XGame.TeamBlueConfigured]'
+            '[XGame.DMRosterConfigured]'
             'DefaultServerGame=Onslaught.ONSOnslaughtGame'
             'Maps=ONS-Torlan?LinkSetup=Default'
             'AdminName=Admin'
@@ -66,10 +73,36 @@ try {
     if ($user.Contains('bAutoTaunt=True') -eq $false) { throw 'auto-taunt missing' }
     if ($user.Contains('bNoVoiceTaunts=False') -eq $false) { throw 'voice taunts stayed off' }
     if ($user.Contains('bNoVoiceMessages=False') -eq $false) { throw 'voice messages stayed off' }
+    if ($user.Contains('GameDifficulty=4') -eq $false) { throw 'user skill was not 4' }
+    if ($ini.Contains('ServerActors=SmarterBots.SmarterBots')) { throw 'smarter bots actor should stay off until the package is installed' }
     $url = Get-U4ServerUrl $map
     if ($url.Contains('QuickStart=True') -eq $false -or $url.Contains('NumBots=14') -eq $false) {
         throw "server url missing bot options: $url"
     }
+    if ($url.Contains('RedTeam=XGame.TeamRedConfigured') -eq $false -or $url.Contains('BlueTeam=XGame.TeamBlueConfigured') -eq $false -or $url.Contains('DMTeam=XGame.DMRosterConfigured') -eq $false) {
+        throw "server url missing configured roster: $url"
+    }
+    if ($url.Contains('GameDifficulty=4') -eq $false) { throw "server url skill was not 4: $url" }
+
+    $voiceIni = Join-Path $sys 'User.ini'
+    Set-Content -LiteralPath $voiceIni -Value @"
+[Engine.PlayerController]
+bNoVoiceMessages=True
+bNoVoiceTaunts=True
+bNoAutoTaunts=True
+bAutoTaunt=False
+bNoMatureLanguage=True
+"@ -Encoding ascii
+    Enable-U4ClientVoice -SystemDir $sys
+    $patched = Get-Content -Raw -LiteralPath $voiceIni
+    if ($patched.Contains('bNoVoiceTaunts=False') -eq $false) { throw 'join did not unmute voice taunts' }
+    if ($patched.Contains('bAutoTaunt=True') -eq $false) { throw 'join did not enable auto taunt' }
+    if (-not (Test-Path -LiteralPath ($voiceIni + '.ut2004-server.bak'))) { throw 'User.ini backup was not created' }
+
+    Set-Content -LiteralPath (Join-Path $sys 'SmarterBots.u') -Value 'mock' -Encoding ascii
+    Write-U4RenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient' | Out-Null
+    $ini = Get-Content -Raw -LiteralPath (Join-Path $sys 'HomeServer.ini')
+    if ($ini.Contains('ServerActors=SmarterBots.SmarterBots') -eq $false) { throw 'smarter bots actor missing after install' }
 
     $script:ServerConf['advertise'] = 'true'
     $script:ServerConf['web_admin'] = 'true'

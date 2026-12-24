@@ -33,7 +33,24 @@ The universal zip contains engine archives for each platform plus the `pkg` game
 
 Unvanquished ships bots in the dedicated server. `g_bot_defaultFill` fills both Humans and Aliens with that number of bots at the start of a game. The generated map rotation also runs `bot fill` for `humans` and `aliens` on each map, which is the same team fill command the in-game console documents.
 
-The default is `bot_count=4`. That is four bots on each team. When a person joins a team, a filler bot on that team leaves so the team size stays at 4. `bot_skill=3` is the game default. Skill runs from 1 to 9.
+The default is `bot_count=4`. That is four bots on each team. When a person joins a team, a filler bot on that team leaves so the team size stays at 4. `bot_skill=6` is this server's default. The game default is 3. Skill runs from 1 to 9.
+
+Skill breakpoints in 0.56.2, from `g_bot_skillset_baseSkills`:
+
+| Skill | What unlocks |
+| --- | --- |
+| 1 | Training pace. Prefer armor and medkit. |
+| 3 | Game default. Alien bots strafe while attacking. |
+| 5 | Jumps and pounces, tyrant charge, fast flee, lucifer cannon tricks, barb aim. |
+| 6 | This server. Same unlocks as 5, with tighter aim. |
+| 7 | Head aim, predictive aim, and safer barbs. Set `bot_skill=7` for a harder match. |
+| 9 | Hardest. |
+
+`g_bot_skillset_budgetHumans` is 54 and `g_bot_skillset_budgetAliens` is 68. The game default for both is 0, which keeps every bot on the base skill list. The budget is skill points, and the base skills are paid for first. A budget of 2 or 3 never leaves leftover points, so it does not add variety. These values leave enough at skill 6 for a bot to pick up an extra skill such as fast aim, seeded by that bot's name.
+
+Human bots buy grenades, firebombs, and flamers. In 0.56.2 those three `g_bot_*` switches default to off.
+
+Each map load runs `home-server/config/map/default.cfg`. That file clears the stock bot names and installs at least 12 pub-style handles per team. The custom `home-server/game/bots/default.bt` keeps the stock combat, building, and healing tree, and adds rare team and all-chat lines. Unvanquished has no bot voice pack, so those lines are text chat.
 
 An empty server is already populated. Join does not have to add bots.
 
@@ -57,7 +74,7 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | Port | `port`. The default is 27960. |
 | Room for people | `max_clients` includes the bots. It must be higher than `bot_count` times two. The default `16` leaves eight slots when `bot_count` is 4. |
 | Bots | `bot_count` is bots per team. `4` is the default. `0` turns bots off. |
-| Bot skill | `bot_skill` from 1 to 9. |
+| Bot skill | `bot_skill` from 1 to 9. The default is 6. Set 7 for head aim and predictive aim. |
 | Where Join connects | `join_host`. `127.0.0.1` is this PC. |
 | Maps | `maps`, comma-separated names without a version suffix. These maps ship in the 0.56.2 zip. |
 | Public listing | `advertise`. `false` stays off the master. `true` registers. |
@@ -147,7 +164,12 @@ Checked on 23 December 2026.
 | LAN packets only | `sv_networkScope 1` | the same sample config |
 | Fill both teams | `g_bot_defaultFill` | 0.56.2 `src/sgame/sg_bot.cpp` |
 | Team fill command | `bot fill <count> humans` and `bot fill <count> aliens` | in-game `bot` help, and the map rotation mapstart block |
-| Bot skill | 1 to 9, default 3 | 0.56.2 `g_bot_defaultSkill` |
+| Bot skill | 1 to 9, game default 3, this server 6 | 0.56.2 `g_bot_defaultSkill` |
+| Skill variety budget | `g_bot_skillset_budgetHumans` / `Aliens`, game default 0 | 0.56.2 `src/sgame/sg_bot_skilltree.cpp` |
+| Human bot grenade, firebomb, flamer | game default off | 0.56.2 `src/sgame/sg_main.cpp` |
+| Per-map config | `config/map/default.cfg` | 0.56.2 `G_MapConfigs`, `g_mapConfigs` default `map` |
+| Behavior tree | `bots/default.bt`, loaded from homepath game dir first | 0.56.2 `ReadBehaviorTree` and `BG_FOpenGameOrPakPath` |
+| Bot chat | `action say("msg", SAY_TEAM)` | 0.56.2 `BotActionSay` |
 | Join with a password | `-set password` then `+connect host:port` | Unvanquished 0.55 RC notes, client `password` cvar |
 | Server join password | `g_password` | 0.56.2 `src/sgame/sg_main.cpp` |
 
@@ -157,4 +179,6 @@ The official universal zip was downloaded from `dl.unvanquished.net`. Its size, 
 
 The Windows engine archive was listed from the same zip and contained `daemon.exe` and `daemonded.exe`. The Windows dedicated server was not started here.
 
-Windows PowerShell 5.1 was not available. PowerShell 7.4 parsed the scripts and ran the config renderer. The firewall rule, the desktop shortcuts, and a graphical client were not exercised.
+The 0.56.2 sources for the skill tree, weapon cvars, map configs, and behavior-tree loader were read from the v0.56.2 tag. The custom `default.bt` keeps the stock tree and adds the chatter branch. PowerShell ran the config renderer, which writes skill 6, the skillset budgets, the weapon switches, `map/default.cfg`, and `bots/default.bt`.
+
+Windows PowerShell 5.1 was not available. The firewall rule, the desktop shortcuts, and a graphical client were not exercised. A live match with the new chatter tree was not started on this machine.

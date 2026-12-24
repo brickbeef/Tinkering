@@ -38,13 +38,18 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | Server name | `server_name` |
 | Game type | `game_type`: `onslaught`, `ctf`, `assault`, or `tdm`. The default is Onslaught. |
 | Bots | `min_players` is the number of humans plus bots. `14` fills a lively match. When you join, a bot leaves. `0` turns bots off. Keep `max_players` higher than `min_players` so someone can join. |
-| Bot skill | `bot_skill` from 0 to 7: Novice, Average, Experienced, Skilled, Adept, Masterful, Inhuman, Godlike. The names are the ones in the 3374 `GUI2K4.int`. `3` is Skilled. |
+| Bot skill | `bot_skill` from 0 to 7: Novice, Average, Experienced, Skilled, Adept, Masterful, Inhuman, Godlike. The names are the ones in the 3374 `GUI2K4.int`. `4` is Adept. Target leading unlocks at Adept. |
+| Smarter Bots | `smarter_bots`. `true` is the default. Setup downloads Wormbo's package and the server loads `SmarterBots.SmarterBots` when `SmarterBots.u` is present. `false` leaves the stock controller. |
 | Maps | Leave `maps` empty to use the built-in rotation for `game_type`. Or set a comma-separated list, without `.ut2`. The first map is the one the server starts on. The default Onslaught rotation starts on `ONS-Torlan`. |
 | Match length | `time_limit` (minutes). `goal_score` `0` uses the usual default for the game type. |
 | Passwords | Open `local.env` (Windows: `config\local.env`, Linux: `/opt/ut2004/server/config/local.env`). Change `ADMIN_PASSWORD` or `GAME_PASSWORD`, save, and start the server again. Do not put passwords in `server.conf`. |
 | Show the passwords again | Windows: `setup.ps1 -ShowPasswords`. Linux: `sudo ./linux/setup.sh --show-passwords`. |
 
-Bot voice callouts, team chatter, and auto-taunts are turned on. The 3374 `DefUser.ini` turns voice taunts and auto-taunts off; this setup turns them back on.
+Bot voice callouts, team chatter, and auto-taunts are turned on. The 3374 `DefUser.ini` turns voice taunts and auto-taunts off. `TeamVoicePack` reads those flags on the receiving client, where they default to muted. Join writes the unmuted keys into the client's `User.ini` and keeps a one-time backup named `User.ini.ut2004-server.bak`. `HomeUser.ini` is not passed as `userini`, because that file is not a full `User.ini` and would drop binds and video settings.
+
+The dedicated server uses a curated roster: `XGame.TeamRedConfigured`, `XGame.TeamBlueConfigured`, and `XGame.DMRosterConfigured`. The start URL sets `RedTeam`, `BlueTeam`, and `DMTeam` to those classes. Red is Gorge, Brock, Kane, Rae, Frostbite, Outlaw, Drekorig, and Axon. Blue is Malcolm, Jakob, Xan, Tamika, Sapphire, ClanLord, Othello, and Enigma. Deathmatch uses both lists.
+
+`smarter_bots=true` installs Wormbo's Smarter Bots from Unreal Archive. The zip is `SmarterBots.zip`, 19128 bytes, SHA-256 `de33b52726da113dce4344c89ee2b3e9dc7b409acba4a611fd0aae7bee15d06c`. It contains `SmarterBots.u`, `SmarterBots.ucl`, and `SmarterBots.txt`. There is no `.int` file. The dedicated-server actor is `SmarterBots.SmarterBots`. The mutator class in the `.ucl` is `SmarterBots.MutSmartBots`. The package readme's `MutSmarterBots` name is not the class in the archive. If the download fails, setup and start continue with the stock bots.
 
 The in-game admin password is the admin password. Join the server, press the chat key, and type `adminlogin Admin` followed by that password.
 
@@ -145,6 +150,9 @@ Checked on 23 December 2026.
 | Onslaught start line | UnrealAdmin server setup | https://wiki.unrealadmin.org/Server_Setup_(UT2004) |
 | `DoUplink` and the master-server lines | 3374 `Default.ini` inside the Linux patch | the 3374-rc3 Linux tarball |
 | UDP 7777, 7778, 7787, and 10777 | PCGamingWiki, matching the 3374 default `Port=7777`, `QueryPort=7778`, and `LANServerPort=10777` | https://www.pcgamingwiki.com/wiki/Unreal_Tournament_2004 |
+| Voice flags on the receiving client | `UnrealGame.TeamVoicePack.ClientInitialize` checks `bNoVoiceMessages`, `bNoVoiceTaunts`, and `bNoAutoTaunts` | UT2004 UnrealScript |
+| Configured bot roster | `[XGame.TeamRedConfigured]`, `TeamBlueConfigured`, `DMRosterConfigured`, URL `RedTeam` / `BlueTeam` / `DMTeam` | UnrealAdmin UT2004 server ini reference, `XGame.TeamRedConfigured` |
+| Smarter Bots | Wormbo, March 2016. Zip SHA-256 `de33b52726da113dce4344c89ee2b3e9dc7b409acba4a611fd0aae7bee15d06c`. Actor `SmarterBots.SmarterBots`. Mutator `SmarterBots.MutSmartBots`. | https://unrealarchive.org/unreal-tournament-2004/mutators/S/smarter-bots_72c225f9.html |
 
 The Windows zip for 3374-rc3 is `OldUnreal-UT2004Patch3374-Windows-d906d39a.zip`. Setup reads the SHA-256 digest from the GitHub release at download time and rejects the file if it does not match. The digest published for that zip on 23 December 2026 is `16bd65fcf736163e1f00fbb9404a492489bea6869d87496dcd15c2fed4d96dd2`. The Linux tarball digest checked the same day is `d79eb45fda3ace2b7a68e6a0b9730b7d6602004b111e0b16f3f7cc28f3111572`.
 
@@ -154,4 +162,6 @@ The ECE disc image was downloaded from `files.oldunreal.net`. Its size, SHA-256,
 
 The Linux patch was unpacked onto the extracted game files. `UCC` started a dedicated Onslaught match on `ONS-Torlan` from the generated `HomeServer.ini`. The log said `DoUplink is False`, `Query Port 7778`, and `START MATCH` after `QuickStart=True`. Bot meshes loaded after the match started. The process listened on UDP 7777, 7778, and 10777.
 
-The scripts were checked with shellcheck. PowerShell 7.4 parsed the scripts and ran the config renderer. Windows PowerShell 5.1 was not available. The Windows dedicated server, firewall rule, desktop shortcuts, and graphical client were not exercised. systemd was not running on this machine, so the Linux service itself did not start.
+SmarterBots.zip was downloaded from the Unreal Archive Azure US mirror. Its size and SHA-256 matched the values above. The zip contained `SmarterBots.u`, `SmarterBots.ucl`, and `SmarterBots.txt`. The `.ucl` names the mutator `SmarterBots.MutSmartBots`. The package text names the server actor `SmarterBots.SmarterBots`.
+
+The scripts were checked with shellcheck. PowerShell parsed the scripts and ran the config renderer, including the roster, skill 4, the User.ini unmute and backup, and the Smarter Bots actor once `SmarterBots.u` is present. Windows PowerShell 5.1 was not available. The Windows dedicated server, firewall rule, desktop shortcuts, and graphical client were not exercised. systemd was not running on this machine, so the Linux service itself did not start. A live match with Smarter Bots was not started here.

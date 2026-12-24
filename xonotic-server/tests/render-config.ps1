@@ -11,6 +11,7 @@ try {
     $env:XON_PROJECT_ROOT = $root
     Copy-Item -LiteralPath (Join-Path $root 'config\server.conf') -Destination (Join-Path $tmp 'server.conf')
     Copy-Item -LiteralPath (Join-Path $root 'config\home-server.cfg.template') -Destination (Join-Path $tmp 'home-server.cfg.template')
+    Copy-Item -LiteralPath (Join-Path $root 'config\bots-live-lobby.txt') -Destination (Join-Path $tmp 'bots-live-lobby.txt')
     $envLines = @(
         'XONOTIC_INSTALL=/tmp/xon-test'
         'ADMIN_PASSWORD=AdminPass1234567890'
@@ -25,6 +26,7 @@ try {
     $game = Join-Path $tmp 'game'
     Write-XonRenderedFiles -GameDir $game | Out-Null
     $init = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\data\server.cfg'))
+    $bots = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\data\bots-live-lobby.txt'))
 
     function Assert-Has([string]$Needle, [string]$Haystack, [string]$Label) {
         if (-not $Haystack.Contains($Needle)) { throw "missing [$Needle] in $Label" }
@@ -35,6 +37,14 @@ try {
     Assert-Has 'sv_public 0' $init 'home-server'
     Assert-Has 'rcon_password "AdminPass1234567890"' $init 'home-server'
     Assert-Has 'bot_join_empty 1' $init 'home-server'
+    Assert-Has 'skill 10' $init 'home-server'
+    Assert-Has 'skill_auto 0' $init 'home-server'
+    Assert-Has 'bot_config_file bots-live-lobby.txt' $init 'home-server'
+    Assert-Has 'bot_prefix ""' $init 'home-server'
+    Assert-Has 'sv_taunt 1' $init 'home-server'
+    Assert-Has 'sv_autotaunt 1' $init 'home-server'
+    Assert-Has 'Brick' $bots 'bots-live-lobby.txt'
+    Assert-Has 'RailRat' $bots 'bots-live-lobby.txt'
     Assert-Has 'minplayers_per_team 5' $init 'home-server'
     Assert-Has 'g_maplist stormkeep' $init 'home-server'
     Assert-Has 'gametype ctf' $init 'home-server'

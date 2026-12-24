@@ -81,26 +81,26 @@ function Invoke-Prbf2Configure {
 
 try {
     Invoke-Prbf2Configure -ArgumentList @(
-        '-InstallPath', $game, '-Preset', '64', '-Skill', '0.75',
+        '-InstallPath', $game, '-Preset', '64',
         '-TeamRatio', '100', '-MaxPlayers', '4', '-TicketRatio', '150', '-SpawnTime', '20'
     )
 
     Assert-Contains $aiPath '(?m)^aiSettings\.overrideMenuSettings 1\r?$' 'overrideMenuSettings was not enabled'
     Assert-Contains $aiPath '(?m)^aiSettings\.setMaxNBots 64\r?$' 'setMaxNBots was not set to 64'
     Assert-Contains $aiPath '(?m)^aiSettings\.maxBotsIncludeHumans 0\r?$' 'maxBotsIncludeHumans was not set to 0'
-    Assert-Contains $aiPath '(?m)^aiSettings\.setBotSkill 0\.75\r?$' 'setBotSkill was not set to 0.75'
+    Assert-Contains $aiPath '(?m)^aiSettings\.setBotSkill 0\.85\r?$' 'setBotSkill was not set to 0.85'
     Assert-NotContains $aiPath '(?m)^rem aiSettings\.setMaxNBots' 'commented setMaxNBots was left in place'
 
     Assert-Contains $modSettings '(?m)^sv\.maxPlayers 4\r?$' 'mod maxPlayers was not set'
     Assert-Contains $modSettings '(?m)^sv\.coopBotCount 32\r?$' 'mod coopBotCount was not set'
     Assert-Contains $modSettings '(?m)^sv\.coopBotRatio 100\r?$' 'mod coopBotRatio was not set'
-    Assert-Contains $modSettings '(?m)^sv\.coopBotDifficulty 75\r?$' 'mod coopBotDifficulty was not set'
+    Assert-Contains $modSettings '(?m)^sv\.coopBotDifficulty 85\r?$' 'mod coopBotDifficulty was not set'
     Assert-Contains $modSettings '(?m)^sv\.ticketRatio 150\r?$' 'mod ticketRatio was not set'
     Assert-Contains $modSettings '(?m)^sv\.spawnTime 20\r?$' 'mod spawnTime was not set'
 
     Assert-Contains $profileSettings '(?m)^GameServerSettings\.setMaxPlayers 4\r?$' 'profile maxPlayers was not set'
     Assert-Contains $profileSettings '(?m)^GameServerSettings\.setCoopBotCount 32\r?$' 'profile coopBotCount was not set'
-    Assert-Contains $profileSettings '(?m)^GameServerSettings\.setCoopBotDifficulty 75\r?$' 'profile difficulty was not set'
+    Assert-Contains $profileSettings '(?m)^GameServerSettings\.setCoopBotDifficulty 85\r?$' 'profile difficulty was not set'
 
     $backupAi = Get-Prbf2BackupPath -GameDir $game -SourcePath $aiPath
     if (-not (Test-Path -LiteralPath $backupAi)) { throw 'AIDefault.ai backup was not created' }
