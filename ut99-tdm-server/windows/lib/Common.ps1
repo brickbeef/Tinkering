@@ -205,8 +205,8 @@ function Get-UTFirstMap {
 function Test-UTServerConf {
     $port = [int](Get-UTServerValue 'port' '7777')
     $skill = Get-UTServerValue 'bot_skill' '4'
-    $minPlayers = [int](Get-UTServerValue 'min_players' '10')
-    $maxPlayers = [int](Get-UTServerValue 'max_players' '12')
+    $minPlayers = [int](Get-UTServerValue 'min_players' '16')
+    $maxPlayers = [int](Get-UTServerValue 'max_players' '18')
     $name = Get-UTServerValue 'server_name' 'Home TDM'
     if ($port -lt 1 -or $port -gt 65535) { throw 'port must be a number from 1 to 65535.' }
     if ($skill -notmatch '^[0-7]$') { throw 'bot_skill must be a whole number from 0 to 7.' }
@@ -244,8 +244,8 @@ function Write-UTRenderedFiles {
         $webActor = 'ServerActors=UWeb.WebServer'
         $webEnabled = 'True'
     }
-    $minPlayers = Get-UTServerValue 'min_players' '10'
-    $maxPlayers = [int](Get-UTServerValue 'max_players' '12')
+    $minPlayers = Get-UTServerValue 'min_players' '16'
+    $maxPlayers = [int](Get-UTServerValue 'max_players' '18')
     $maxTeam = $maxPlayers
     if ([int]$minPlayers -gt $maxTeam) { $maxTeam = [int]$minPlayers }
     $maps = Get-UTServerValue 'maps' ''
@@ -280,7 +280,7 @@ function Write-UTRenderedFiles {
         '__DO_UPLINK__'              = (ConvertTo-UTBool (Get-UTServerValue 'advertise' 'false'))
         '__WEB_ENABLED__'            = $webEnabled
         '__WEB_PORT__'               = (Get-UTServerValue 'web_admin_port' '8080')
-        '__MAX_PLAYERS__'            = (Get-UTServerValue 'max_players' '12')
+        '__MAX_PLAYERS__'            = (Get-UTServerValue 'max_players' '18')
         '__MIN_PLAYERS__'            = $minPlayers
         '__MAX_TEAM_SIZE__'          = "$maxTeam"
         '__FRAG_LIMIT__'             = (Get-UTServerValue 'frag_limit' '0')

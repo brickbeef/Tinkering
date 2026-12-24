@@ -50,8 +50,8 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | What you want | What to change |
 | --- | --- |
 | Server name | `server_name` |
-| Bots | `bot_count` is how many bots are in the match. `16` is eight against eight. They stay when you join. `0` turns bots off. The advanced pack allows up to 63. |
-| Room for people | `max_players` includes the bots. It must be higher than `bot_count`. The default `20` leaves four slots for people. |
+| Bots | `bot_count` is how many bots are in the match. `20` is ten against ten. They stay when you join. `0` turns bots off. The advanced pack allows up to 63. |
+| Room for people | `max_players` includes the bots. It must be higher than `bot_count`. The default `24` leaves four slots for people. |
 | Bot skill | `bot_skill` from 0 to 7. `0` is the easiest the game allows. `7` is `0.99`. `5` is the default. The generated prefs spread min and max around that so the lobby is not clones. |
 | Bot pack | `bot_pack=advbasebots` downloads Roboto's Advanced Bot Maps for Base. `stock` keeps the original Base bots. |
 | Chatter | `bot_chatter=true` lets bots use VGS callouts and taunts. |
@@ -63,6 +63,8 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | Show the passwords again | Windows: `setup.ps1 -ShowPasswords`. Linux: `sudo ./linux/setup.sh --show-passwords`. |
 
 Admin is in the game, not on a network port. Join the server, open the console (the tilde key), and type `SAD("your-admin-password");` including the quotes and the semicolon. This setup does not enable telnet, and it does not open a TCP port.
+
+The generated prefs set `$Host::BotsEnabled` from `bot_count`, `$Host::BotCount`, and `$Host::TournamentMode = 0`. The dedicated server starts the mission itself, so bots play CTF even if the human stays in Observer. The custom bot profile list has 24 names, enough for the default 20.
 
 The default maps are `Katabatic_AIV`, `Sanctuary_RV`, `RiverDance_AI`, `Minotaur_AI`, `Raindance_AIV`, `Beggars_Run_RI`, and `Tombstone_RI`. Those names belong to the advanced bot pack. Setup downloads that pack from the TribesNEXT attachment, checks SHA-256 `c5d6f2fea23a205c79ab62972196f17f46ece5902c3de321f255c51d473d3f49` (40682210 bytes), and unpacks it into `advbasebots`. Set `bot_pack=stock` and use the original names (`Katabatic`, `Sanctuary`, `RiverDance`, and the rest) if you want the stock Base bots instead.
 

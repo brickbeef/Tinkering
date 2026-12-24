@@ -391,8 +391,8 @@ function Test-UnvServerConf {
     $bots = 0
     $skill = 0
     [void][int]::TryParse((Get-UnvServerValue 'port' '27960'), [ref]$port)
-    [void][int]::TryParse((Get-UnvServerValue 'max_clients' '16'), [ref]$clients)
-    [void][int]::TryParse((Get-UnvServerValue 'bot_count' '4'), [ref]$bots)
+    [void][int]::TryParse((Get-UnvServerValue 'max_clients' '18'), [ref]$clients)
+    [void][int]::TryParse((Get-UnvServerValue 'bot_count' '8'), [ref]$bots)
     [void][int]::TryParse((Get-UnvServerValue 'bot_skill' '6'), [ref]$skill)
     $name = Get-UnvServerValue 'server_name' 'Home Unvanquished'
     $hostName = Get-UnvServerValue 'join_host' '127.0.0.1'
@@ -458,7 +458,7 @@ function Write-UnvRenderedFiles {
     $game = Get-UnvLocalValue 'GAME_PASSWORD'
     Test-UnvText 'admin password' $admin
     Test-UnvText 'game password' $game
-    $bots = [int](Get-UnvServerValue 'bot_count' '4')
+    $bots = [int](Get-UnvServerValue 'bot_count' '8')
     $skill = [int](Get-UnvServerValue 'bot_skill' '6')
     $maps = @(Get-UnvMapList (Get-UnvServerValue 'maps' ''))
     $private = '1'
@@ -473,7 +473,7 @@ function Write-UnvRenderedFiles {
     $gameplay = Get-UnvGameplayMode
     $shared = @{
         '__PORT__'            = (Get-UnvServerValue 'port' '27960')
-        '__MAX_CLIENTS__'     = (Get-UnvServerValue 'max_clients' '16')
+        '__MAX_CLIENTS__'     = (Get-UnvServerValue 'max_clients' '18')
         '__SERVER_NAME__'     = (Get-UnvServerValue 'server_name' 'Home Unvanquished')
         '__GAME_PASS__'       = $game
         '__ADMIN_PASS__'      = $admin

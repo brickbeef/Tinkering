@@ -313,8 +313,8 @@ EOF
 sauer_validate() {
   local port clients bots skill skill_min skill_max limit balance name host advertise
   port=$(sauer_cfg port 28785)
-  clients=$(sauer_cfg max_clients 8)
-  bots=$(sauer_cfg bot_count 8)
+  clients=$(sauer_cfg max_clients 18)
+  bots=$(sauer_cfg bot_count 16)
   skill=$(sauer_cfg bot_skill 85)
   skill_min=$(sauer_cfg bot_skill_min 75)
   skill_max=$(sauer_cfg bot_skill_max 95)
@@ -359,8 +359,8 @@ sauer_fill_template() {
   local text port clients bots limit balance update admin game host lines start
   text=$(<"$template")
   port=$(sauer_cfg port 28785)
-  clients=$(sauer_cfg max_clients 8)
-  bots=$(sauer_cfg bot_count 8)
+  clients=$(sauer_cfg max_clients 18)
+  bots=$(sauer_cfg bot_count 16)
   limit=$(sauer_cfg server_bot_limit 16)
   balance=$(sauer_cfg bot_balance 1)
   if ((limit < bots)); then

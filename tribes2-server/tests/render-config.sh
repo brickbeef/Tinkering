@@ -84,9 +84,10 @@ reject() {
 
 require '$Host::GameName = "Home CTF";' "$prefs"
 require '$Host::Port = 28000;' "$prefs"
-require '$Host::MaxPlayers = 20;' "$prefs"
-require '$Host::BotCount = 16;' "$prefs"
+require '$Host::MaxPlayers = 24;' "$prefs"
+require '$Host::BotCount = 20;' "$prefs"
 require '$Host::BotsEnabled = 1;' "$prefs"
+require '$Host::TournamentMode = 0;' "$prefs"
 require '$Host::MinBotDifficulty = 0.42;' "$prefs"
 require '$Host::MaxBotDifficulty = 0.85;' "$prefs"
 require '$Host::Map = "Katabatic_AIV";' "$prefs"
@@ -117,7 +118,7 @@ reject '__' "$prefs"
 reject '__' "$auto"
 
 args=$(t2_launch_args)
-[[ $args == "-dedicated -mod advbasebots -mission Katabatic_AIV CTF -bot 16" ]] || {
+[[ $args == "-dedicated -mod advbasebots -mission Katabatic_AIV CTF -bot 20" ]] || {
   echo "unexpected launch: $args" >&2
   exit 1
 }
@@ -134,7 +135,7 @@ require '$Host::TN::beat = 5;' "$prefs"
 require '$playingOnline = true;' "$prefs"
 require '$HomeServer::Advertise = true;' "$auto"
 args=$(t2_launch_args)
-[[ $args == "-online -dedicated -mod advbasebots -mission Katabatic_AIV CTF -bot 16" ]] || {
+[[ $args == "-online -dedicated -mod advbasebots -mission Katabatic_AIV CTF -bot 20" ]] || {
   echo "unexpected public launch: $args" >&2
   exit 1
 }
@@ -144,7 +145,7 @@ reject '__' "$auto"
 # shellcheck disable=SC2034
 SERVER_CONF[advertise]=false
 # shellcheck disable=SC2034
-SERVER_CONF[max_players]=16
+SERVER_CONF[max_players]=20
 if ( t2_validate_server_conf >/dev/null 2>"$tmp/err" ); then
   echo "max_players equal to bot_count was accepted" >&2
   exit 1
@@ -152,7 +153,7 @@ fi
 grep -q "spare slot" "$tmp/err"
 
 # shellcheck disable=SC2034
-SERVER_CONF[max_players]=20
+SERVER_CONF[max_players]=24
 # shellcheck disable=SC2034
 SERVER_CONF[bot_skill]=9
 if ( t2_validate_server_conf >/dev/null 2>"$tmp/err" ); then

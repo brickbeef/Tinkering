@@ -12,7 +12,11 @@ set g_password "__GAME_PASS__"
 set rcon.server.password "__ADMIN_PASS__"
 set sv_allowdownload 0
 set g_teamForceBalance 1
+// Warmup stays off so an empty server, or a spectator-only client, still runs the match.
 set g_doWarmup 0
+set g_warmup 0
+// 0 leaves team slots uncapped beyond sv_maxclients, so spectators do not block bots.
+set g_maxGameClients 0
 set g_emptyTeamsSkipMapTime 15
 set g_bot_defaultSkill __BOT_SKILL__
 set g_bot_defaultFill __BOT_COUNT__

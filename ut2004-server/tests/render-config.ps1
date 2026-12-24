@@ -48,10 +48,15 @@ try {
             'UplinkToGamespy=False'
             'bEnabled=False'
             'ListenPort=8080'
-            'MinPlayers=14'
+            'MinPlayers=16'
+            'MaxPlayers=18'
+            'MaxSpectators=2'
+            'bPlayersMustBeReady=False'
             'GameDifficulty=4'
             'Characters="Gorge"'
             'Characters="Malcolm"'
+            'Characters="Frostbite"'
+            'Characters="Outlaw"'
             '[XGame.TeamRedConfigured]'
             '[XGame.TeamBlueConfigured]'
             '[XGame.DMRosterConfigured]'
@@ -76,7 +81,7 @@ try {
     if ($user.Contains('GameDifficulty=4') -eq $false) { throw 'user skill was not 4' }
     if ($ini.Contains('ServerActors=SmarterBots.SmarterBots')) { throw 'smarter bots actor should stay off until the package is installed' }
     $url = Get-U4ServerUrl $map
-    if ($url.Contains('QuickStart=True') -eq $false -or $url.Contains('NumBots=14') -eq $false) {
+    if ($url.Contains('QuickStart=True') -eq $false -or $url.Contains('NumBots=16') -eq $false) {
         throw "server url missing bot options: $url"
     }
     if ($url.Contains('RedTeam=XGame.TeamRedConfigured') -eq $false -or $url.Contains('BlueTeam=XGame.TeamBlueConfigured') -eq $false -or $url.Contains('DMTeam=XGame.DMRosterConfigured') -eq $false) {

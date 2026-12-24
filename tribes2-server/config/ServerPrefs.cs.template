@@ -18,6 +18,7 @@ $Host::TimeLimit = __TIME_LIMIT__;
 $Host::TeamDamageOn = __TEAM_DAMAGE__;
 $Host::BotCount = __BOT_COUNT__;
 $Host::BotsEnabled = __BOTS_ENABLED__;
+$Host::TournamentMode = 0;
 $Host::MinBotDifficulty = __BOT_DIFFICULTY_MIN__;
 $Host::MaxBotDifficulty = __BOT_DIFFICULTY_MAX__;
 $Host::RandomMissions = 0;

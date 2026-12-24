@@ -30,7 +30,7 @@ if ($missing.Count -gt 0) {
     throw "These maps are missing from the map pack, or have no waypoints: $($missing -join ', ')."
 }
 $userDir = Get-XonUserDir -GameDir $install -Name 'home-server'
-$maxPlayers = Get-XonServerValue 'max_clients' '16'
+$maxPlayers = Get-XonServerValue 'max_clients' '18'
 Write-XonLog "Starting $exe"
 Write-XonLog 'Bots fill the match after the first map loads.'
 $process = Start-Process -FilePath $exe -WorkingDirectory $install -ArgumentList @('-basedir', $install, '-userdir', $userDir, '+set', 'maxplayers', $maxPlayers, '+serverconfig', 'server.cfg') -PassThru -NoNewWindow

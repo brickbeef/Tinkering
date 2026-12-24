@@ -319,8 +319,8 @@ xon_rotation_aliases() {
 xon_validate() {
   local port clients bots skill name host advertise skill_auto
   port=$(xon_cfg port 26000)
-  clients=$(xon_cfg max_clients 16)
-  bots=$(xon_cfg bot_count 10)
+  clients=$(xon_cfg max_clients 18)
+  bots=$(xon_cfg bot_count 16)
   skill=$(xon_cfg bot_skill 10)
   name=$(xon_cfg server_name "Home Xonotic")
   host=$(xon_cfg join_host "127.0.0.1")
@@ -369,7 +369,7 @@ xon_fill_template() {
   local template=$1
   local text bots public join_empty skill_auto minplayers perteam
   text=$(<"$template")
-  bots=$(xon_cfg bot_count 10)
+  bots=$(xon_cfg bot_count 16)
   if xon_is_true "$(xon_cfg advertise false)"; then
     public=1
   else
@@ -392,7 +392,7 @@ xon_fill_template() {
   fi
   text=${text//__SV_PUBLIC__/$public}
   text=${text//__PORT__/$(xon_cfg port 26000)}
-  text=${text//__MAX_CLIENTS__/$(xon_cfg max_clients 16)}
+  text=${text//__MAX_CLIENTS__/$(xon_cfg max_clients 18)}
   text=${text//__SERVER_NAME__/$(xon_cfg server_name "Home Xonotic")}
   text=${text//__ADMIN_PASS__/$(xon_local ADMIN_PASSWORD)}
   text=${text//__BOT_SKILL__/$(xon_cfg bot_skill 10)}

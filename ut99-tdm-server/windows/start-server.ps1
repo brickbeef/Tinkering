@@ -26,7 +26,7 @@ if (Test-Path -LiteralPath $pidFile) {
         return
     }
 }
-$maxPlayers = Get-UTServerValue 'max_players' '12'
+$maxPlayers = Get-UTServerValue 'max_players' '18'
 $url = "${map}?game=Botpack.TeamGamePlus?MaxPlayers=$maxPlayers"
 Write-UTLog "Starting $url"
 Write-UTLog "Log: $sys\TDMServer.log"

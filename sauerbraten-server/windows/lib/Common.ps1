@@ -248,8 +248,8 @@ function Test-SauerServerConf {
     $bots = 0
     $skill = 0
     [void][int]::TryParse((Get-SauerServerValue 'port' '28785'), [ref]$port)
-    [void][int]::TryParse((Get-SauerServerValue 'max_clients' '8'), [ref]$clients)
-    [void][int]::TryParse((Get-SauerServerValue 'bot_count' '8'), [ref]$bots)
+    [void][int]::TryParse((Get-SauerServerValue 'max_clients' '18'), [ref]$clients)
+    [void][int]::TryParse((Get-SauerServerValue 'bot_count' '16'), [ref]$bots)
     [void][int]::TryParse((Get-SauerServerValue 'bot_skill' '85'), [ref]$skill)
     $skillMin = 75
     $skillMax = 95
@@ -307,7 +307,7 @@ function Write-SauerRenderedFiles {
     $game = Get-SauerLocalValue 'GAME_PASSWORD'
     Test-SauerCubeText 'admin password' $admin
     Test-SauerCubeText 'game password' $game
-    $bots = [int](Get-SauerServerValue 'bot_count' '8')
+    $bots = [int](Get-SauerServerValue 'bot_count' '16')
     $limit = [int](Get-SauerServerValue 'server_bot_limit' '16')
     if ($limit -lt $bots) { $limit = $bots }
     $balance = [int](Get-SauerServerValue 'bot_balance' '1')
@@ -316,7 +316,7 @@ function Write-SauerRenderedFiles {
     if (Test-SauerTrue (Get-SauerServerValue 'advertise' 'false')) { $update = '1' }
     $shared = @{
         '__PORT__'         = (Get-SauerServerValue 'port' '28785')
-        '__MAX_CLIENTS__'  = (Get-SauerServerValue 'max_clients' '8')
+        '__MAX_CLIENTS__'  = (Get-SauerServerValue 'max_clients' '18')
         '__BOT_LIMIT__'    = "$limit"
         '__BOT_BALANCE__'  = "$balance"
         '__SERVER_DESC__'  = (Get-SauerServerValue 'server_name' 'Home Sauerbraten')

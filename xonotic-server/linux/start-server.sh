@@ -47,7 +47,7 @@ if [[ -n $missing ]]; then
 fi
 
 userdir=$(xon_user_dir "$install" home-server)
-maxplayers=$(xon_cfg max_clients 16)
+maxplayers=$(xon_cfg max_clients 18)
 xon_log "Starting $bin"
 xon_log "Game folder: $install"
 xon_log "Bots fill the match after the first map loads."

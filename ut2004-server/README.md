@@ -37,7 +37,7 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | --- | --- |
 | Server name | `server_name` |
 | Game type | `game_type`: `onslaught`, `ctf`, `assault`, or `tdm`. The default is Onslaught. |
-| Bots | `min_players` is the number of humans plus bots. `14` fills a lively match. When you join, a bot leaves. `0` turns bots off. Keep `max_players` higher than `min_players` so someone can join. |
+| Bots | `min_players` is the number of humans plus bots. `16` fills a full 8v8. When you join a team, a bot leaves. `0` turns bots off. Keep `max_players` higher than `min_players` so someone can join or spectate. The default `max_players` is 18. |
 | Bot skill | `bot_skill` from 0 to 7: Novice, Average, Experienced, Skilled, Adept, Masterful, Inhuman, Godlike. The names are the ones in the 3374 `GUI2K4.int`. `4` is Adept. Target leading unlocks at Adept. |
 | Smarter Bots | `smarter_bots`. `true` is the default. Setup downloads Wormbo's package and the server loads `SmarterBots.SmarterBots` when `SmarterBots.u` is present. `false` leaves the stock controller. |
 | Maps | Leave `maps` empty to use the built-in rotation for `game_type`. Or set a comma-separated list, without `.ut2`. The first map is the one the server starts on. The default Onslaught rotation starts on `ONS-Torlan`. |
@@ -47,7 +47,7 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 
 Bot voice callouts, team chatter, and auto-taunts are turned on. The 3374 `DefUser.ini` turns voice taunts and auto-taunts off. `TeamVoicePack` reads those flags on the receiving client, where they default to muted. Join writes the unmuted keys into the client's `User.ini` and keeps a one-time backup named `User.ini.ut2004-server.bak`. `HomeUser.ini` is not passed as `userini`, because that file is not a full `User.ini` and would drop binds and video settings.
 
-The dedicated server uses a curated roster: `XGame.TeamRedConfigured`, `XGame.TeamBlueConfigured`, and `XGame.DMRosterConfigured`. The start URL sets `RedTeam`, `BlueTeam`, and `DMTeam` to those classes. Red is Gorge, Brock, Kane, Rae, Frostbite, Outlaw, Drekorig, and Axon. Blue is Malcolm, Jakob, Xan, Tamika, Sapphire, ClanLord, Othello, and Enigma. Deathmatch uses both lists.
+The dedicated server uses a curated roster: `XGame.TeamRedConfigured`, `XGame.TeamBlueConfigured`, and `XGame.DMRosterConfigured`. The start URL sets `RedTeam`, `BlueTeam`, and `DMTeam` to those classes. Red is Gorge, Brock, Kane, Rae, Frostbite, Outlaw, Drekorig, and Axon. Blue is Malcolm, Jakob, Xan, Tamika, Sapphire, ClanLord, Othello, and Enigma. Deathmatch uses both lists, 16 distinct characters.
 
 `smarter_bots=true` installs Wormbo's Smarter Bots from Unreal Archive. The zip is `SmarterBots.zip`, 19128 bytes, SHA-256 `de33b52726da113dce4344c89ee2b3e9dc7b409acba4a611fd0aae7bee15d06c`. It contains `SmarterBots.u`, `SmarterBots.ucl`, and `SmarterBots.txt`. There is no `.int` file. The dedicated-server actor is `SmarterBots.SmarterBots`. The mutator class in the `.ucl` is `SmarterBots.MutSmartBots`. The package readme's `MutSmarterBots` name is not the class in the archive. If the download fails, setup and start continue with the stock bots.
 
@@ -128,7 +128,7 @@ Port forwarding is the other option. On the home router, forward UDP **7777, 777
 
 - **The server window closes at once.** Open `HomeServer.log` in the `System` folder. A missing map name is the usual cause. The name in `server.conf` must match the file. Linux is case-sensitive: the ECE disc uses `CTF-Grassyknoll`, not `CTF-GrassyKnoll`.
 - **Nobody can join.** The server window has to stay open. The friend needs the game password. On Windows, the firewall rule is for `UCC.exe` only, so the server must be the one setup installed. A VPN or a forwarded UDP port is required from outside the house.
-- **Bots are missing.** `min_players` counts you as well. Set it to 14 and you play with 13 bots until someone else joins. The server also passes `QuickStart=True` so bots start the match before anyone connects.
+- **Bots are missing.** `min_players` counts you as well. Set it to 16 and you play with 15 bots until someone else joins. A spectator does not replace a bot. The server also passes `QuickStart=True` so bots start the match before anyone connects. The generated ini sets `bPlayersMustBeReady=False` and `MaxSpectators=2`.
 - **Windows setup says 7-Zip is missing.** Install 7-Zip and run setup again.
 - **Setup says the checksum failed.** Do not replace the URL. The hashes above are the official files.
 - **Linux will not start.** The 3374 patch needs a 64-bit CPU. The service user must be able to read `/opt/ut2004/game` and write the game folder. `journalctl -u ut2004 -e` shows the reason.
