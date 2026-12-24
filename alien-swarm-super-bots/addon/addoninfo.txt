@@ -1,0 +1,7 @@
+"AddonInfo"
+{
+	"addontitle"		"Alien Swarm Super Bots"
+	"addonauthor"		"brickbeef"
+	"addondescription"	"Challenge addon that fills a four-marine bot squad, takes voice-style chat orders, and drives the squad through mission objectives."
+	"addonContent_Script"	"1"
+}

@@ -9,3 +9,7 @@ Small experiments and home projects.
 - [et-legacy-server](et-legacy-server/README.md) — Wolfenstein: Enemy Territory server using ET: Legacy and Omni-bot, for a Windows PC now and a Linux home server later.
 - [unvanquished-server](unvanquished-server/README.md) — Unvanquished server with bots on Humans and Aliens, for a Windows PC now and a Linux home server later.
 - [prbf2-coop](prbf2-coop/README.md) — Project Reality: Battlefield 2 Local Co-op, with offline bot presets for a Windows PC.
+- [the-dark-mod](the-dark-mod/README.md) — Single-player The Dark Mod, the free standalone stealth game.
+- [ut2004-server](ut2004-server/README.md) — Unreal Tournament 2004 Onslaught server with bots, for a Windows PC now and a Linux home server later.
+- [xonotic-server](xonotic-server/README.md) — Xonotic server with bots, for a Windows PC now and a Linux home server later.
+- [alien-swarm-super-bots](alien-swarm-super-bots/README.md) — Alien Swarm: Reactive Drop challenge addon that fills a bot squad and can run mission objectives.
