@@ -31,6 +31,8 @@ Then:
 
 Uninstall with `uninstall-super-bots.ps1` or `./uninstall-super-bots.sh`.
 
+To publish on the Steam Workshop, build the VPK first. See **Publishing to Steam Workshop** below.
+
 ## How the addon is packaged
 
 The official packaging guide says add-ons are usually shipped as `.vpk` files, and that an unpacked add-on can live at `reactivedrop/addons/MyAddon/...`. Loose files lose to packed game files unless the game is started with `-override_vpk`. This addon only adds new file names (`addoninfo.txt`, `resource/challenges/alien_swarm_super_bots.txt`, `scripts/vscripts/challenge_alien_swarm_super_bots.nut`), so a loose folder is enough. Setup copies that folder and enables it in `reactivedrop/addonlist.txt`. `-PackVpk` on the Windows installer builds a `.vpk` when `bin\vpk.exe` is present.
@@ -90,8 +92,74 @@ Engine limits that showed up in the public source:
 - `asw_objective_survive` and mapper-triggered objectives can need a map-specific input the script cannot see.
 - Friendly fire, mortars, and acid are reduced by the existing bot avoidance convars plus a short move-away order. They are not made harmless.
 
+## Publishing to Steam Workshop
+
+Checked against `ReactiveDrop/reactivedrop_public_src` and the official packaging guide.
+
+The in-game uploader wants a `.vpk` and a JPEG preview. The preview must be a JPEG no larger than 1 MB. The packaging guide asks for 16:9. This repo already includes `workshop/preview.jpg` at 1280x720.
+
+`addoninfo.txt` inside the VPK still needs `addontitle`, `addonauthor`, and `addondescription`. The game will not load an addon without `addoninfo.txt`. No extra Workshop-only keys are required. The Workshop title and description are typed in the uploader, not taken from `addoninfo.txt`.
+
+The uploader rejects `cfg` files unless the file is `cfg/autoexec_<workshopid>.cfg`. `build-workshop-vpk.ps1` leaves `addon/cfg` out of the VPK for that reason. Local installs can still use `cfg/super_bots.cfg`.
+
+The game adds the **Challenge** tag automatically when the VPK contains `resource/challenges/*.txt`.
+
+### Build the VPK
+
+On Windows, from this folder:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build-workshop-vpk.ps1
+```
+
+Or double-click `build-workshop-vpk.cmd`. The script finds Steam AppID 563560, then looks for `vpk.exe` in the game `bin` folder (the Hammer / HLMV folder named in the packaging guide). If that tool is missing, install the Alien Swarm: Reactive Drop SDK from Steam, or pass `-VpkExe`. `-InstallPath` is the same game-folder override as the installer. `-StageOnly` writes the staged folder and preview without packing.
+
+Output, gitignored:
+
+- `dist\alien-swarm-super-bots.vpk`
+- `dist\preview.jpg`
+
+### Upload a new item
+
+1. Accept the Steam Workshop legal agreement if Steam asks.
+2. In Alien Swarm: Reactive Drop, enable the developer console. The checkbox is at the bottom of the keyboard settings.
+3. Open **Workshop**, then **Manage**.
+4. The first time, the game asks for a console command. Open the console and type `rd_workshop_allow_item_creation 1`.
+5. Click **Create New Add-On**.
+6. Select the new item, then click **Edit**.
+7. Choose `dist\alien-swarm-super-bots.vpk` and `dist\preview.jpg`.
+8. Use this title: `Alien Swarm Super Bots`
+9. Suggested extra tags: `Bots`, `Coop`. Leave **Challenge** to the game.
+10. Description snippet:
+
+```
+Fills a four-marine bot squad and can run mission objectives.
+Select the Alien Swarm Super Bots challenge, pick at least one marine, and start the mission.
+Chat: !auto, !follow, !help
+```
+
+11. Click **Publish**. The item starts hidden. Change visibility on the Workshop page after the upload finishes.
+
+Console alternative, from the main menu, not while connected:
+
+```
+ugc_create "C:\full\path\dist\alien-swarm-super-bots.vpk" "C:\full\path\dist\preview.jpg" "Alien Swarm Super Bots" "Fills a four-marine bot squad and can run mission objectives." "Bots" "Coop"
+```
+
+### Push an update
+
+Rebuild the VPK, then edit the same Workshop item and publish again. Put a short change note in the Change Log box.
+
+Console alternative:
+
+```
+ugc_update WORKSHOP_ID "C:\full\path\dist\alien-swarm-super-bots.vpk" "C:\full\path\dist\preview.jpg" "Describe the change"
+```
+
+`WORKSHOP_ID` is the number in the Workshop page address after `?id=`. Pass `""` instead of the preview path to keep the current image.
+
 ## What was checked here
 
-The public Reactive Drop source was read for the bindings, classnames, challenge layout, `rd_add_bots`, speech concepts, and addon search paths named above. The Squirrel file was compiled with Squirrel 3.2. The PowerShell scripts were parsed. A fake Steam library was used to test install and uninstall path logic.
+The public Reactive Drop source was read for the bindings, classnames, challenge layout, `rd_add_bots`, speech concepts, addon search paths, Workshop uploader commands, VPK rules, and preview limits named above. The Squirrel file was compiled with Squirrel 3.2. The PowerShell scripts were parsed. A fake Steam library was used to test install and uninstall path logic. The Workshop preview was checked as a 1280x720 JPEG under 1 MB.
 
 Alien Swarm: Reactive Drop was not installed on this machine, so a live mission was not played. Movement, hacking, welding, and extract still need a Windows or Proton run on a real map.
