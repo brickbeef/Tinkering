@@ -31,8 +31,7 @@ package HomeServer
       if (!$HomeServer::Advertise)
       {
          $playingOnline = false;
-         if (isFunction("stopHeartbeat"))
-            stopHeartbeat();
+         stopHeartbeat();
          if (isEventPending($TNBeat))
             cancel($TNBeat);
       }
@@ -93,8 +92,7 @@ function HomeServerArm()
    activatePackage(HomeServer);
    if (!$HomeServer::Advertise && isObject(ServerGroup))
    {
-      if (isFunction("stopHeartbeat"))
-         stopHeartbeat();
+      stopHeartbeat();
       if (isEventPending($TNBeat))
          cancel($TNBeat);
    }
@@ -142,18 +140,22 @@ function HomeServerChatter()
    if (!$HomeServer::BotChatter)
       return;
    %bot = HomeServerFindBot();
-   if (isObject(%bot) && isFunction("serverCmdCannedChat"))
+   if (isObject(%bot))
    {
       %pick = getRandom(7);
-      %tag = "ChatHi";
-      if (%pick == 1) %tag = "ChatCmdAttack";
-      else if (%pick == 2) %tag = "ChatCmdDefendFlag";
-      else if (%pick == 3) %tag = "ChatCmdTakeFlag";
-      else if (%pick == 4) %tag = "ChatSelfDefendGenerator";
-      else if (%pick == 5) %tag = "ChatSelfAttackGenerator";
-      else if (%pick == 6) %tag = "ChatCmdAcknowledged";
-      else if (%pick == 7) %tag = "ChatGlobalTaunt";
+      %msg = "ChatHi";
+      if (%pick == 1) %msg = "ChatCmdAttack";
+      else if (%pick == 2) %msg = "ChatCmdDefendFlag";
+      else if (%pick == 3) %msg = "ChatCmdTakeFlag";
+      else if (%pick == 4) %msg = "ChatSelfDefendGenerator";
+      else if (%pick == 5) %msg = "ChatSelfAttackGenerator";
+      else if (%pick == 6) %msg = "ChatCmdAcknowledged";
+      else if (%pick == 7) %msg = "ChatBrag";
+      // serverCmdCannedChat expects a tagged string, the same way aiChat.cs
+      // calls it: addTaggedString(%msg), then serverCmdCannedChat(..., true).
+      %tag = addTaggedString(%msg);
       serverCmdCannedChat(%bot, %tag, true);
+      removeTaggedString(%tag);
    }
    schedule(14000 + getRandom(8000), 0, "HomeServerChatter");
 }
@@ -163,8 +165,7 @@ if ($LaunchMode $= "DedicatedServer")
    $pref::Net::PacketRateToClient = 32;
    $pref::Net::PacketRateToServer = 32;
    $pref::Net::PacketSize = 450;
-   if (isFunction("SetPerfCounterEnable"))
-      SetPerfCounterEnable(0);
+   SetPerfCounterEnable(0);
 }
 
 HomeServerArm();
