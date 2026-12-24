@@ -12,6 +12,8 @@ try {
     Copy-Item -LiteralPath (Join-Path $root 'config\server.conf') -Destination (Join-Path $tmp 'server.conf')
     Copy-Item -LiteralPath (Join-Path $root 'config\server.cfg.template') -Destination (Join-Path $tmp 'server.cfg.template')
     Copy-Item -LiteralPath (Join-Path $root 'config\maprotation.cfg.template') -Destination (Join-Path $tmp 'maprotation.cfg.template')
+    Copy-Item -LiteralPath (Join-Path $root 'config\map-default.cfg') -Destination (Join-Path $tmp 'map-default.cfg')
+    Copy-Item -LiteralPath (Join-Path $root 'config\default.bt') -Destination (Join-Path $tmp 'default.bt')
     $envLines = @(
         'UNV_INSTALL=/tmp/unv-test'
         'ADMIN_PASSWORD=AdminPass1234567890'
@@ -28,6 +30,8 @@ try {
     Write-UnvRenderedFiles -GameDir $game | Out-Null
     $init = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\config\server.cfg'))
     $rotation = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\game\maprotation.cfg'))
+    $mapcfg = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\config\map\default.cfg'))
+    $bt = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\game\bots\default.bt'))
 
     function Assert-Has([string]$Needle, [string]$Haystack, [string]$Label) {
         if (-not $Haystack.Contains($Needle)) { throw "missing [$Needle] in $Label" }
@@ -40,12 +44,24 @@ try {
     Assert-Has 'set g_password "GamePass1234567890"' $init 'server.cfg'
     Assert-Has 'set rcon.server.password "AdminPass1234567890"' $init 'server.cfg'
     Assert-Has 'set g_bot_defaultFill 4' $init 'server.cfg'
+    Assert-Has 'set g_bot_defaultSkill 6' $init 'server.cfg'
+    Assert-Has 'set g_bot_skillset_budgetHumans 54' $init 'server.cfg'
+    Assert-Has 'set g_bot_skillset_budgetAliens 68' $init 'server.cfg'
+    Assert-Has 'set g_bot_grenade 1' $init 'server.cfg'
+    Assert-Has 'set g_bot_firebomb 1' $init 'server.cfg'
+    Assert-Has 'set g_bot_flamer 1' $init 'server.cfg'
     Assert-Has 'map plat23' $init 'server.cfg'
+    Assert-Has 'bot names humans' $mapcfg 'map/default.cfg'
+    Assert-Has 'bot names aliens' $mapcfg 'map/default.cfg'
+    Assert-Has 'bot names clear' $mapcfg 'map/default.cfg'
+    Assert-Has 'action say(' $bt 'default.bt'
+    Assert-Has 'SAY_TEAM' $bt 'default.bt'
+    Assert-Has 'subroutine_fight_or_flight_humans' $bt 'default.bt'
     Assert-Lacks 'set server.private 0' $init 'server.cfg'
     Assert-Lacks '__' $init 'server.cfg'
     Assert-Lacks '__' $rotation 'maprotation'
-    Assert-Has 'bot fill 4 humans 3' $rotation 'maprotation'
-    Assert-Has 'bot fill 4 aliens 3' $rotation 'maprotation'
+    Assert-Has 'bot fill 4 humans 6' $rotation 'maprotation'
+    Assert-Has 'bot fill 4 aliens 6' $rotation 'maprotation'
 
     $confPath = Join-Path $tmp 'server.conf'
     $confText = [System.IO.File]::ReadAllText($confPath).Replace('advertise=false', 'advertise=true')

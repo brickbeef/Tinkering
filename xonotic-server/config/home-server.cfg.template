@@ -12,6 +12,10 @@ skill __BOT_SKILL__
 skill_auto __SKILL_AUTO__
 bot_number 0
 bot_join_empty __BOT_JOIN_EMPTY__
+bot_config_file bots-live-lobby.txt
+bot_prefix "__BOT_PREFIX__"
+sv_taunt 1
+sv_autotaunt 1
 minplayers __MINPLAYERS__
 minplayers_per_team __MINPLAYERS_PER_TEAM__
 g_balance_teams 1

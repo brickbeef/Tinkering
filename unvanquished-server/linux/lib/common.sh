@@ -293,7 +293,7 @@ unv_validate() {
   port=$(unv_cfg port 27960)
   clients=$(unv_cfg max_clients 16)
   bots=$(unv_cfg bot_count 4)
-  skill=$(unv_cfg bot_skill 3)
+  skill=$(unv_cfg bot_skill 6)
   name=$(unv_cfg server_name "Home Unvanquished")
   host=$(unv_cfg join_host "127.0.0.1")
   advertise=$(unv_cfg advertise false)
@@ -335,7 +335,7 @@ unv_fill_template() {
   local text bots skill private scope
   text=$(<"$template")
   bots=$(unv_cfg bot_count 4)
-  skill=$(unv_cfg bot_skill 3)
+  skill=$(unv_cfg bot_skill 6)
   if unv_is_true "$(unv_cfg advertise false)"; then
     private=0
     scope=2
@@ -372,19 +372,24 @@ unv_home_path() {
 
 unv_render_files() {
   local gamedir=$1
-  local init_template rotation_template home
+  local init_template rotation_template map_template bt_template home
   unv_validate
   unv_reject_text "admin password" "$(unv_local ADMIN_PASSWORD)"
   unv_reject_text "game password" "$(unv_local GAME_PASSWORD)"
   init_template=$(unv_template server.cfg.template)
   rotation_template=$(unv_template maprotation.cfg.template)
-  [[ -f $init_template && -f $rotation_template ]] || unv_die "Config templates are missing."
+  map_template=$(unv_template map-default.cfg)
+  bt_template=$(unv_template default.bt)
+  [[ -f $init_template && -f $rotation_template && -f $map_template && -f $bt_template ]] || unv_die "Config templates are missing."
   home=$(unv_home_path "$gamedir" home-server)
-  mkdir -p -- "$home/config" "$home/game"
+  mkdir -p -- "$home/config/map" "$home/game/bots"
   umask 077
   unv_fill_template "$init_template" >"$home/config/server.cfg"
   unv_fill_template "$rotation_template" >"$home/game/maprotation.cfg"
+  cp -f -- "$map_template" "$home/config/map/default.cfg"
+  cp -f -- "$bt_template" "$home/game/bots/default.bt"
   chmod 600 "$home/config/server.cfg" "$home/game/maprotation.cfg" || true
+  chmod 644 "$home/config/map/default.cfg" "$home/game/bots/default.bt" || true
 }
 
 unv_server_bin() {

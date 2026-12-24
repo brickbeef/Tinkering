@@ -14,9 +14,12 @@ if (-not $client) {
 }
 $sys = Split-Path -Parent $client
 Write-U4RenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient' | Out-Null
+Enable-U4ClientVoice -SystemDir $sys
 $hostName = Get-U4ServerValue 'join_host' '127.0.0.1'
 $port = Get-U4ServerValue 'port' '7777'
 $password = Get-U4LocalValue 'GAME_PASSWORD'
 $url = "${hostName}:${port}?password=$password"
 Write-U4Log "Starting UT2004. It will connect to ${hostName}:${port}."
+# HomeUser.ini is not a full User.ini. Passing it as userini would drop binds
+# and video settings. Join unmutes the voice keys in the client's User.ini instead.
 Start-Process -FilePath $client -WorkingDirectory $sys -ArgumentList $url

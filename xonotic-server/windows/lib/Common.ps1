@@ -233,11 +233,12 @@ function Test-XonServerConf {
     [void][int]::TryParse((Get-XonServerValue 'port' '26000'), [ref]$port)
     [void][int]::TryParse((Get-XonServerValue 'max_clients' '16'), [ref]$clients)
     [void][int]::TryParse((Get-XonServerValue 'bot_count' '10'), [ref]$bots)
-    [void][int]::TryParse((Get-XonServerValue 'bot_skill' '8'), [ref]$skill)
+    [void][int]::TryParse((Get-XonServerValue 'bot_skill' '10'), [ref]$skill)
     $name = Get-XonServerValue 'server_name' 'Home Xonotic'
     $hostName = Get-XonServerValue 'join_host' '127.0.0.1'
     $advertise = Get-XonServerValue 'advertise' 'false'
-    $skillAuto = Get-XonServerValue 'skill_auto' 'true'
+    $skillAuto = Get-XonServerValue 'skill_auto' 'false'
+    $botPrefix = Get-XonServerValue 'bot_prefix' ''
     if ($port -lt 1 -or $port -gt 65535) { throw 'port must be a number from 1 to 65535.' }
     if ($clients -lt 2 -or $clients -gt 64) { throw 'max_clients must be from 2 to 64.' }
     if ($bots -lt 0 -or $bots -gt 63) { throw 'bot_count must be a whole number from 0 to 63.' }
@@ -245,6 +246,10 @@ function Test-XonServerConf {
     if ($bots -gt 0 -and ($skill -lt 0 -or $skill -gt 100)) { throw 'bot_skill must be a whole number from 0 to 100.' }
     if ($advertise -notmatch '^(1|0|true|false|yes|no|on|off)$') { throw 'advertise must be true or false.' }
     if ($skillAuto -notmatch '^(1|0|true|false|yes|no|on|off)$') { throw 'skill_auto must be true or false.' }
+    if ($botPrefix.Contains('"') -or $botPrefix.Contains('\') -or $botPrefix.Contains('$') -or $botPrefix.Contains(';') -or $botPrefix.Contains('__') -or $botPrefix.Contains("`n") -or $botPrefix.Contains("`r")) {
+        throw 'bot_prefix cannot contain quotes, a backslash, a dollar sign, or a semicolon.'
+    }
+    if ($botPrefix.Length -gt 16) { throw 'bot_prefix is too long.' }
     Test-XonText 'server_name' $name
     if ($name.Length -gt 64) { throw 'server_name is too long. Xonotic allows 64 characters.' }
     if ($hostName -notmatch '^[A-Za-z0-9.-]+$') { throw 'join_host must be a hostname or an IPv4 address.' }
@@ -301,7 +306,7 @@ function Write-XonRenderedFiles {
     $perTeam = '0'
     if ($bots -gt 0) {
         $joinEmpty = '1'
-        if (Test-XonTrue (Get-XonServerValue 'skill_auto' 'true')) { $skillAuto = '1' }
+        if (Test-XonTrue (Get-XonServerValue 'skill_auto' 'false')) { $skillAuto = '1' }
         $minPlayers = "$bots"
         $perTeam = "$([int][math]::Ceiling($bots / 2.0))"
     }
@@ -311,8 +316,9 @@ function Write-XonRenderedFiles {
         '__MAX_CLIENTS__'          = (Get-XonServerValue 'max_clients' '16')
         '__SERVER_NAME__'          = (Get-XonServerValue 'server_name' 'Home Xonotic')
         '__ADMIN_PASS__'           = $admin
-        '__BOT_SKILL__'            = (Get-XonServerValue 'bot_skill' '8')
+        '__BOT_SKILL__'            = (Get-XonServerValue 'bot_skill' '10')
         '__SKILL_AUTO__'           = $skillAuto
+        '__BOT_PREFIX__'           = (Get-XonServerValue 'bot_prefix' '')
         '__BOT_JOIN_EMPTY__'       = $joinEmpty
         '__MINPLAYERS__'           = $minPlayers
         '__MINPLAYERS_PER_TEAM__'  = $perTeam
@@ -322,6 +328,7 @@ function Write-XonRenderedFiles {
     $utf8 = New-Object System.Text.UTF8Encoding $false
     $init = Get-XonFilledTemplate -TemplatePath (Get-XonTemplatePath 'home-server.cfg.template') -Values $shared
     [System.IO.File]::WriteAllText((Join-Path $userDir 'data\server.cfg'), $init, $utf8)
+    Copy-Item -LiteralPath (Get-XonTemplatePath 'bots-live-lobby.txt') -Destination (Join-Path $userDir 'data\bots-live-lobby.txt') -Force
 }
 
 function Get-XonCacheDir {

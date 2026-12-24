@@ -16,6 +16,17 @@ set g_doWarmup 0
 set g_emptyTeamsSkipMapTime 15
 set g_bot_defaultSkill __BOT_SKILL__
 set g_bot_defaultFill __BOT_COUNT__
+set g_bot_defaultBehavior default
+// Skill points for name-seeded extra skills. 0 keeps every bot on the base list.
+// Base skill costs are subtracted first, so 2 or 3 never leaves leftover points.
+// 54 humans / 68 aliens leaves enough at skill 6 for a bot to pick up fast-aim
+// or, for aliens, safer barbs or head aim, seeded by the bot's name.
+set g_bot_skillset_budgetHumans 54
+set g_bot_skillset_budgetAliens 68
+// 0.56.2 defaults these three to off. Turn them on so human bots buy the full kit.
+set g_bot_grenade 1
+set g_bot_firebomb 1
+set g_bot_flamer 1
 set g_initialMapRotation rotation1
 
 map __START_MAP__

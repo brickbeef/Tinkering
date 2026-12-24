@@ -80,7 +80,7 @@ EOF
 install_deps() {
   local missing=()
   local cmd
-  for cmd in curl tar sha256sum md5sum jq awk unshield bzip2; do
+  for cmd in curl tar sha256sum md5sum jq awk unshield bzip2 unzip; do
     command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
   done
   if ! u4_sevenzip >/dev/null 2>&1; then
@@ -338,8 +338,12 @@ main() {
   local ucc sysdir
   ucc=$(u4_find_ucc "$dest") || u4_die "Could not find UCC in $dest."
   sysdir=$(dirname -- "$ucc")
+  u4_install_smarter_bots "$sysdir"
   u4_render_files "$sysdir" "SDLDrv.SDLClient" >/dev/null
   chown ut2004:"$group" "$sysdir/HomeServer.ini" "$sysdir/HomeUser.ini" || true
+  if [[ -f $sysdir/SmarterBots.u ]]; then
+    chown ut2004:"$group" "$sysdir/SmarterBots.u" "$sysdir/SmarterBots.ucl" || true
+  fi
 
   write_unit ut2004 "$group" "$dest" "$config_dir" "$runtime/linux/start-server.sh"
 

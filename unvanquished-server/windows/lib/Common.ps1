@@ -199,7 +199,7 @@ function Test-UnvServerConf {
     [void][int]::TryParse((Get-UnvServerValue 'port' '27960'), [ref]$port)
     [void][int]::TryParse((Get-UnvServerValue 'max_clients' '16'), [ref]$clients)
     [void][int]::TryParse((Get-UnvServerValue 'bot_count' '4'), [ref]$bots)
-    [void][int]::TryParse((Get-UnvServerValue 'bot_skill' '3'), [ref]$skill)
+    [void][int]::TryParse((Get-UnvServerValue 'bot_skill' '6'), [ref]$skill)
     $name = Get-UnvServerValue 'server_name' 'Home Unvanquished'
     $hostName = Get-UnvServerValue 'join_host' '127.0.0.1'
     $advertise = Get-UnvServerValue 'advertise' 'false'
@@ -260,7 +260,7 @@ function Write-UnvRenderedFiles {
     Test-UnvText 'admin password' $admin
     Test-UnvText 'game password' $game
     $bots = [int](Get-UnvServerValue 'bot_count' '4')
-    $skill = [int](Get-UnvServerValue 'bot_skill' '3')
+    $skill = [int](Get-UnvServerValue 'bot_skill' '6')
     $maps = @(Get-UnvMapList (Get-UnvServerValue 'maps' ''))
     $private = '1'
     $scope = '1'
@@ -287,17 +287,27 @@ function Write-UnvRenderedFiles {
     $homePath = Get-UnvHomePath -GameDir $GameDir -Name 'home-server'
     $configDir = Join-Path $homePath 'config'
     $gameCfg = Join-Path $homePath 'game'
+    $mapCfg = Join-Path $configDir 'map'
+    $botsDir = Join-Path $gameCfg 'bots'
     if (-not (Test-Path -LiteralPath $configDir)) {
         New-Item -ItemType Directory -Force -Path $configDir | Out-Null
     }
     if (-not (Test-Path -LiteralPath $gameCfg)) {
         New-Item -ItemType Directory -Force -Path $gameCfg | Out-Null
     }
+    if (-not (Test-Path -LiteralPath $mapCfg)) {
+        New-Item -ItemType Directory -Force -Path $mapCfg | Out-Null
+    }
+    if (-not (Test-Path -LiteralPath $botsDir)) {
+        New-Item -ItemType Directory -Force -Path $botsDir | Out-Null
+    }
     $utf8 = New-Object System.Text.UTF8Encoding $false
     $init = Get-UnvFilledTemplate -TemplatePath (Get-UnvTemplatePath 'server.cfg.template') -Values $shared
     $rotation = Get-UnvFilledTemplate -TemplatePath (Get-UnvTemplatePath 'maprotation.cfg.template') -Values $shared
     [System.IO.File]::WriteAllText((Join-Path $configDir 'server.cfg'), $init, $utf8)
     [System.IO.File]::WriteAllText((Join-Path $gameCfg 'maprotation.cfg'), $rotation, $utf8)
+    Copy-Item -LiteralPath (Get-UnvTemplatePath 'map-default.cfg') -Destination (Join-Path $mapCfg 'default.cfg') -Force
+    Copy-Item -LiteralPath (Get-UnvTemplatePath 'default.bt') -Destination (Join-Path $botsDir 'default.bt') -Force
 }
 
 function Get-UnvCacheDir {

@@ -68,6 +68,7 @@ UseSound=False
 ; 3374 replaced MasterServerUplink with MasterServerLauncher.
 ; Master servers do nothing while DoUplink is False.
 ServerActors=IpDrv.MasterServerLauncher
+__SMARTER_BOTS_ACTOR__
 __WEB_SERVER_ACTOR__
 ServerPackages=Core
 ServerPackages=Engine
@@ -243,3 +244,42 @@ __AS_MAPS__
 
 [XInterface.MapListTeamDeathMatch]
 __TDM_MAPS__
+
+; Configured bot rosters. The server URL selects these with
+; RedTeam=XGame.TeamRedConfigured, BlueTeam=XGame.TeamBlueConfigured,
+; and DMTeam=XGame.DMRosterConfigured. Character names match the stock .upl files.
+[XGame.TeamRedConfigured]
+Characters="Gorge"
+Characters="Brock"
+Characters="Kane"
+Characters="Rae"
+Characters="Frostbite"
+Characters="Outlaw"
+Characters="Drekorig"
+Characters="Axon"
+
+[XGame.TeamBlueConfigured]
+Characters="Malcolm"
+Characters="Jakob"
+Characters="Xan"
+Characters="Tamika"
+Characters="Sapphire"
+Characters="ClanLord"
+Characters="Othello"
+Characters="Enigma"
+
+[XGame.DMRosterConfigured]
+Characters="Gorge"
+Characters="Malcolm"
+Characters="Jakob"
+Characters="Xan"
+Characters="Brock"
+Characters="Tamika"
+Characters="Sapphire"
+Characters="Kane"
+Characters="Rae"
+Characters="ClanLord"
+Characters="Drekorig"
+Characters="Axon"
+Characters="Othello"
+Characters="Enigma"

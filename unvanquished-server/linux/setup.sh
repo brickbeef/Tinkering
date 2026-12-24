@@ -149,7 +149,8 @@ install_runtime() {
   chmod 644 "$runtime/linux/lib/common.sh"
   local root
   root=$(unv_project_root)
-  cp -f -- "$root/config/server.cfg.template" "$root/config/maprotation.cfg.template" "$runtime/config/"
+  cp -f -- "$root/config/server.cfg.template" "$root/config/maprotation.cfg.template" \
+    "$root/config/map-default.cfg" "$root/config/default.bt" "$runtime/config/"
   if [[ ! -f $runtime/config/server.conf ]]; then
     cp -f -- "$root/config/server.conf" "$runtime/config/server.conf"
   fi

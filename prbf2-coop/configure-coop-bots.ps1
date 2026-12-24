@@ -6,7 +6,7 @@ param(
     [ValidateSet(32, 64, 90)]
     [int]$Preset = 64,
     [ValidateRange(0.1, 1.0)]
-    [double]$Skill = 0.75,
+    [double]$Skill = 0.85,
     [ValidateRange(0, 100)]
     [int]$TeamRatio = 100,
     [ValidateRange(1, 16)]

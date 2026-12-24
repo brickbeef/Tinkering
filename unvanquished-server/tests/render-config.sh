@@ -13,6 +13,8 @@ trap 'rm -rf -- "$tmp"' EXIT
 cp "$ROOT/config/server.conf" "$tmp/server.conf"
 cp "$ROOT/config/server.cfg.template" "$tmp/server.cfg.template"
 cp "$ROOT/config/maprotation.cfg.template" "$tmp/maprotation.cfg.template"
+cp "$ROOT/config/map-default.cfg" "$tmp/map-default.cfg"
+cp "$ROOT/config/default.bt" "$tmp/default.bt"
 cat >"$tmp/local.env" <<'EOF'
 UNV_INSTALL=/tmp/unv-test
 ADMIN_PASSWORD=AdminPass1234567890
@@ -30,6 +32,8 @@ game=$tmp/game
 unv_render_files "$game"
 init=$game/home-server/config/server.cfg
 rotation=$game/home-server/game/maprotation.cfg
+mapcfg=$game/home-server/config/map/default.cfg
+bt=$game/home-server/game/bots/default.bt
 
 require() {
   grep -q -F -- "$1" "$2" || {
@@ -51,15 +55,26 @@ require 'set g_password "GamePass1234567890"' "$init"
 require 'set rcon.server.password "AdminPass1234567890"' "$init"
 require 'set sv_hostname "Home Unvanquished"' "$init"
 require 'set g_bot_defaultFill 4' "$init"
-require 'set g_bot_defaultSkill 3' "$init"
+require 'set g_bot_defaultSkill 6' "$init"
+require 'set g_bot_skillset_budgetHumans 54' "$init"
+require 'set g_bot_skillset_budgetAliens 68' "$init"
+require 'set g_bot_grenade 1' "$init"
+require 'set g_bot_firebomb 1' "$init"
+require 'set g_bot_flamer 1' "$init"
 require 'map plat23' "$init"
+require 'bot names clear' "$mapcfg"
+require 'bot names humans' "$mapcfg"
+require 'bot names aliens' "$mapcfg"
+require 'action say(' "$bt"
+require 'SAY_TEAM' "$bt"
+require 'subroutine_fight_or_flight_humans' "$bt"
 reject 'set server.private 0' "$init"
 reject 'set sv_networkScope 2' "$init"
 reject '__' "$init"
 reject '__' "$rotation"
 
-require 'bot fill 4 humans 3' "$rotation"
-require 'bot fill 4 aliens 3' "$rotation"
+require 'bot fill 4 humans 6' "$rotation"
+require 'bot fill 4 aliens 6' "$rotation"
 require 'plat23' "$rotation"
 require 'vega' "$rotation"
 

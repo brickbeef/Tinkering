@@ -440,7 +440,7 @@ u4_map_entries() {
 u4_validate() {
   local port skill minp maxp time goal friendly name host advertise maps
   port=$(u4_cfg port 7777)
-  skill=$(u4_cfg bot_skill 3)
+  skill=$(u4_cfg bot_skill 4)
   minp=$(u4_cfg min_players 14)
   maxp=$(u4_cfg max_players 16)
   time=$(u4_cfg time_limit 20)
@@ -449,6 +449,7 @@ u4_validate() {
   name=$(u4_cfg server_name "Home UT2004")
   host=$(u4_cfg join_host "127.0.0.1")
   advertise=$(u4_cfg advertise false)
+  smarter=$(u4_cfg smarter_bots true)
   [[ $port =~ ^[0-9]+$ && $port -ge 1 && $port -le 65535 ]] || u4_die "port must be a number from 1 to 65535."
   [[ $skill =~ ^[0-7]$ ]] || u4_die "bot_skill must be a whole number from 0 to 7."
   [[ $minp =~ ^[0-9]+$ ]] || u4_die "min_players must be a whole number."
@@ -459,6 +460,10 @@ u4_validate() {
   case ${advertise,,} in
     1 | 0 | true | false | yes | no | on | off) ;;
     *) u4_die "advertise must be true or false." ;;
+  esac
+  case ${smarter,,} in
+    1 | 0 | true | false | yes | no | on | off) ;;
+    *) u4_die "smarter_bots must be true or false." ;;
   esac
   u4_reject_text "server_name" "$name"
   [[ $host =~ ^[A-Za-z0-9.-]+$ ]] || u4_die "join_host must be a hostname or an IPv4 address."
@@ -484,10 +489,18 @@ u4_template() {
   printf '%s\n' "$root/config/$name"
 }
 
+u4_smarter_bots_actor() {
+  local sysdir=$1
+  if u4_is_true "$(u4_cfg smarter_bots true)" && [[ -f $sysdir/SmarterBots.u ]]; then
+    printf '%s' "ServerActors=SmarterBots.SmarterBots"
+  fi
+}
+
 u4_fill_template() {
   local template=$1
   local viewport=$2
-  local text game_type maps first web_actor web_enabled
+  local sysdir=${3:-}
+  local text game_type maps first web_actor web_enabled smarter_actor
   local ons_maps ctf_maps as_maps tdm_maps
   text=$(<"$template")
   game_type=$(u4_game_type)
@@ -525,7 +538,12 @@ u4_fill_template() {
   text=${text//__GOAL_SCORE__/$(u4_goal_score)}
   text=${text//__FRIENDLY_FIRE__/$(u4_cfg friendly_fire 0)}
   text=${text//__MAX_CLIENT_RATE__/$(u4_cfg max_client_rate 20000)}
-  text=${text//__BOT_SKILL__/$(u4_cfg bot_skill 3)}
+  smarter_actor=""
+  if [[ -n $sysdir ]]; then
+    smarter_actor=$(u4_smarter_bots_actor "$sysdir")
+  fi
+  text=${text//__BOT_SKILL__/$(u4_cfg bot_skill 4)}
+  text=${text//__SMARTER_BOTS_ACTOR__/$smarter_actor}
   text=${text//__START_MAP__/$first}
   text=${text//__ADMIN_PASSWORD__/$(u4_local ADMIN_PASSWORD)}
   text=${text//__GAME_PASSWORD__/$(u4_local GAME_PASSWORD)}
@@ -551,8 +569,8 @@ u4_render_files() {
   [[ -f $template && -f $user_template ]] || u4_die "Ini templates are missing."
   mkdir -p -- "$sysdir"
   umask 077
-  u4_fill_template "$template" "$viewport" >"$sysdir/HomeServer.ini"
-  u4_fill_template "$user_template" "$viewport" >"$sysdir/HomeUser.ini"
+  u4_fill_template "$template" "$viewport" "$sysdir" >"$sysdir/HomeServer.ini"
+  u4_fill_template "$user_template" "$viewport" "$sysdir" >"$sysdir/HomeUser.ini"
   chmod 600 "$sysdir/HomeServer.ini" "$sysdir/HomeUser.ini" || true
   u4_first_map "$(u4_active_maps)"
   printf '\n'
@@ -697,8 +715,146 @@ u4_server_url() {
   local map=$1
   # QuickStart lets bots start the match when nobody is connected yet.
   # NumBots is the initial fill, up to MinPlayers. Both are UnrealAdmin command-line options.
-  printf '%s?game=%s?MinPlayers=%s?NumBots=%s?GameDifficulty=%s?MaxPlayers=%s?QuickStart=True' \
-    "$map" "$(u4_game_class)" "$(u4_cfg min_players 14)" "$(u4_cfg min_players 14)" "$(u4_cfg bot_skill 3)" "$(u4_cfg max_players 16)"
+  printf '%s?game=%s?MinPlayers=%s?NumBots=%s?GameDifficulty=%s?MaxPlayers=%s?QuickStart=True?RedTeam=XGame.TeamRedConfigured?BlueTeam=XGame.TeamBlueConfigured?DMTeam=XGame.DMRosterConfigured' \
+    "$map" "$(u4_game_class)" "$(u4_cfg min_players 14)" "$(u4_cfg min_players 14)" "$(u4_cfg bot_skill 4)" "$(u4_cfg max_players 16)"
+}
+
+# Wormbo Smarter Bots. Zip SHA-256 checked on 24 December 2026.
+U4_SMARTER_BOTS_ZIP_NAME="SmarterBots.zip"
+U4_SMARTER_BOTS_ZIP_SIZE=19128
+U4_SMARTER_BOTS_ZIP_SHA256=de33b52726da113dce4344c89ee2b3e9dc7b409acba4a611fd0aae7bee15d06c
+U4_SMARTER_BOTS_URLS=(
+  "https://unrealarchiveusa.blob.core.windows.net/files/Unreal%20Tournament%202004/Mutators/S/7/2/c225f9/SmarterBots.zip"
+  "https://unrealarchivesgp.blob.core.windows.net/files/Unreal%20Tournament%202004/Mutators/S/7/2/c225f9/SmarterBots.zip"
+  "https://unreal-archive-files-eu.s3.de.io.cloud.ovh.net/Unreal%20Tournament%202004/Mutators/S/7/2/c225f9/SmarterBots.zip"
+  "https://unreal-archive-files-na.s3.ca-east-tor.io.cloud.ovh.net/Unreal%20Tournament%202004/Mutators/S/7/2/c225f9/SmarterBots.zip"
+  "https://files.vohzd.com/unreal/unreal-tournament-2004/mutators/SmarterBots.zip"
+)
+
+u4_install_smarter_bots() {
+  local sysdir=$1
+  local cache archive stage
+  if ! u4_is_true "$(u4_cfg smarter_bots true)"; then
+    u4_log "Smarter Bots is off in server.conf."
+    return 0
+  fi
+  if [[ -f $sysdir/SmarterBots.u ]]; then
+    u4_log "Smarter Bots is already in the System folder."
+    return 0
+  fi
+  cache=${UT2004_CACHE_DIR:-}
+  if [[ -z $cache || ! -d $cache || ! -w $cache ]]; then
+    if [[ -d /var/cache/ut2004-server && -w /var/cache/ut2004-server ]]; then
+      cache=/var/cache/ut2004-server
+    else
+      cache=$sysdir/.cache
+    fi
+  fi
+  mkdir -p -- "$cache"
+  archive=$cache/$U4_SMARTER_BOTS_ZIP_NAME
+  if ! u4_download_verified "$archive" "$U4_SMARTER_BOTS_ZIP_SIZE" "$U4_SMARTER_BOTS_ZIP_SHA256" "" "${U4_SMARTER_BOTS_URLS[@]}"; then
+    u4_log "Smarter Bots could not be downloaded. The match will use the stock bot controller."
+    return 0
+  fi
+  stage=$(mktemp -d)
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -oq "$archive" -d "$stage" || {
+      rm -rf -- "$stage"
+      u4_log "Smarter Bots zip could not be unpacked. The match will use the stock bot controller."
+      return 0
+    }
+  elif u4_sevenzip >/dev/null 2>&1; then
+    "$(u4_sevenzip)" x -y -o"$stage" "$archive" >/dev/null || {
+      rm -rf -- "$stage"
+      u4_log "Smarter Bots zip could not be unpacked. The match will use the stock bot controller."
+      return 0
+    }
+  else
+    rm -rf -- "$stage"
+    u4_log "Need unzip or 7z to unpack Smarter Bots. The match will use the stock bot controller."
+    return 0
+  fi
+  if [[ ! -f $stage/SmarterBots.u || ! -f $stage/SmarterBots.ucl ]]; then
+    rm -rf -- "$stage"
+    u4_log "Smarter Bots zip did not contain SmarterBots.u and SmarterBots.ucl. The match will use the stock bot controller."
+    return 0
+  fi
+  mkdir -p -- "$sysdir"
+  cp -f -- "$stage/SmarterBots.u" "$stage/SmarterBots.ucl" "$sysdir/"
+  rm -rf -- "$stage"
+  u4_log "Installed Smarter Bots into the System folder."
+}
+
+u4_set_ini_key() {
+  local file=$1 section=$2 key=$3 value=$4
+  local tmp
+  mkdir -p -- "$(dirname -- "$file")"
+  if [[ ! -f $file ]]; then
+    printf '[%s]\n%s=%s\n' "$section" "$key" "$value" >"$file"
+    return 0
+  fi
+  tmp=$(mktemp)
+  awk -v section="$section" -v key="$key" -v value="$value" '
+    BEGIN { in_section=0; done=0; seen=0 }
+    $0 ~ "^\\[" {
+      if (in_section && !done) {
+        print key "=" value
+        done=1
+      }
+      in_section = ($0 == "[" section "]")
+      if (in_section) seen=1
+      print
+      next
+    }
+    in_section && $0 ~ "^" key "=" {
+      if (!done) {
+        print key "=" value
+        done=1
+      }
+      next
+    }
+    { print }
+    END {
+      if (in_section && !done) print key "=" value
+      if (!seen) {
+        print "[" section "]"
+        print key "=" value
+      }
+    }
+  ' "$file" >"$tmp"
+  mv -f -- "$tmp" "$file"
+}
+
+u4_enable_client_voice() {
+  local sysdir=$1
+  local path backup defuser
+  local -a candidates=()
+  [[ -n $sysdir ]] && candidates+=("$sysdir/User.ini")
+  [[ -n ${HOME:-} ]] && candidates+=("$HOME/.ut2004/System/User.ini")
+  for path in "${candidates[@]}"; do
+    if [[ ! -f $path ]]; then
+      defuser=""
+      if [[ -n $sysdir && -f $sysdir/DefUser.ini ]]; then
+        defuser=$sysdir/DefUser.ini
+      fi
+      mkdir -p -- "$(dirname -- "$path")"
+      if [[ -n $defuser ]]; then
+        cp -f -- "$defuser" "$path"
+      else
+        printf '[Engine.PlayerController]\n' >"$path"
+      fi
+    fi
+    backup=$path.ut2004-server.bak
+    if [[ ! -f $backup ]]; then
+      cp -f -- "$path" "$backup"
+    fi
+    u4_set_ini_key "$path" "Engine.PlayerController" "bNoVoiceMessages" "False"
+    u4_set_ini_key "$path" "Engine.PlayerController" "bNoVoiceTaunts" "False"
+    u4_set_ini_key "$path" "Engine.PlayerController" "bNoAutoTaunts" "False"
+    u4_set_ini_key "$path" "Engine.PlayerController" "bAutoTaunt" "True"
+    u4_set_ini_key "$path" "Engine.PlayerController" "bNoMatureLanguage" "False"
+    u4_log "Unmuted voice taunts in $path"
+  done
 }
 
 u4_pid_file() {

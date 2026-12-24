@@ -30,7 +30,7 @@ Then:
 1. Double-click **Project Reality BF2** on the desktop. That starts `PRLauncher.exe`. Starting `BF2.exe` or `PRBF2.exe` does not work.
 2. On the first launcher screen, choose offline play if you only want Local Co-op. An online PR account is not required for offline play.
 3. Hover **PLAY**, choose **Select Profile**, then **Manage Profiles**, and create an **offline profile**.
-4. Double-click `configure-coop-bots.cmd`. The default preset is 64 bots, skill 0.75.
+4. Double-click `configure-coop-bots.cmd`. The default preset is 64 bots, skill 0.85.
 5. Start the launcher again, click **Play**, then pick **Co-operative** and **Create Local**. Add a map and deploy.
 
 Starter Co-op maps that are easier to learn on: Kashan Desert INF, Lashkar Valley INF, Ramiel INF, and Muttrah City INF or STD.
@@ -90,7 +90,7 @@ Team 1 gets `sv.coopBotCount * sv.coopBotRatio / 100` bots. The rest, up to `aiS
 | Default match | `-Preset 64` |
 | Smaller fight | `-Preset 32` |
 | Large battle | `-Preset 90` |
-| Bot skill | `-Skill 0.75` (range 0.1 to 1.0). 0.75 writes difficulty 75. |
+| Bot skill | `-Skill 0.85` (range 0.1 to 1.0). 0.85 writes difficulty 85. The 0.85 to 0.90 range is the sweet spot for sharper firefights. |
 | Team split | `-TeamRatio 100` for even teams |
 | Human slots | `-MaxPlayers 4` (keep this at 16 or below for Co-op) |
 | Longer rounds | `-TicketRatio 150` |
@@ -100,7 +100,7 @@ Team 1 gets `sv.coopBotCount * sv.coopBotRatio / 100` bots. The rest, up to `aiS
 Example:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\configure-coop-bots.ps1 -Preset 64 -Skill 0.8 -TeamRatio 100
+powershell -NoProfile -ExecutionPolicy Bypass -File .\configure-coop-bots.ps1 -Preset 64 -Skill 0.85 -TeamRatio 100
 ```
 
 Do not change the in-game bot sliders after a preset is applied. `aiSettings.overrideMenuSettings 1` makes the AI file win, and opening the server setup screen can rewrite `ServerSettings.con`.
@@ -111,6 +111,6 @@ PR staff currently describe in-game Local Co-op as unsupported on recent builds 
 
 The official downloads page, the setup manual, the 1.9.0.0 torrent, and the Download Assistant URL were checked on 24 December 2026. The 13.89 GB installer was not downloaded.
 
-PowerShell 7.4 parsed the scripts. The mock-game test applied the 64 and 32 presets, kept the first backup, and restored the original `AIDefault.ai` and `ServerSettings.con` files.
+PowerShell parsed the scripts. The mock-game test applied the default 64 preset at skill 0.85, then the 32 preset, kept the first backup, and restored the original `AIDefault.ai` and `ServerSettings.con` files.
 
 Windows PowerShell 5.1 was not available. The graphical installer, the Download Assistant, the desktop shortcut, and a live Co-operative match were not run.

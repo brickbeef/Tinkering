@@ -12,6 +12,7 @@ trap 'rm -rf -- "$tmp"' EXIT
 
 cp "$ROOT/config/server.conf" "$tmp/server.conf"
 cp "$ROOT/config/home-server.cfg.template" "$tmp/home-server.cfg.template"
+cp "$ROOT/config/bots-live-lobby.txt" "$tmp/bots-live-lobby.txt"
 cat >"$tmp/local.env" <<'EOF'
 XONOTIC_INSTALL=/tmp/xon-test
 ADMIN_PASSWORD=AdminPass1234567890
@@ -27,6 +28,7 @@ xon_load_conf_file "$tmp/local.env" local
 game=$tmp/game
 xon_render_files "$game"
 init=$game/home-server/data/server.cfg
+bots=$game/home-server/data/bots-live-lobby.txt
 
 require() {
   grep -q -F -- "$1" "$2" || {
@@ -46,8 +48,14 @@ require 'port 26000' "$init"
 require 'maxplayers 16' "$init"
 require 'rcon_password "AdminPass1234567890"' "$init"
 require 'hostname "Home Xonotic"' "$init"
-require 'skill 8' "$init"
-require 'skill_auto 1' "$init"
+require 'skill 10' "$init"
+require 'skill_auto 0' "$init"
+require 'bot_config_file bots-live-lobby.txt' "$init"
+require 'bot_prefix ""' "$init"
+require 'sv_taunt 1' "$init"
+require 'sv_autotaunt 1' "$init"
+require 'Brick' "$bots"
+require 'RailRat' "$bots"
 require 'bot_join_empty 1' "$init"
 require 'minplayers 10' "$init"
 require 'minplayers_per_team 5' "$init"

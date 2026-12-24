@@ -31,7 +31,9 @@ The SHA-512 is the checksum published at [xonotic-0.8.6.sha512](https://dl.xonot
 
 Xonotic's dedicated server fills the match itself. Join does not have to add bots. An empty server is already populated, because the generated `server.cfg` sets `bot_join_empty 1`.
 
-The default is `bot_count=10`. In team modes that is `minplayers_per_team 5`: five against five on an empty server. In Instagib it is `minplayers 10`. When a person joins, a bot leaves so the total stays at 10. `bot_skill=8` is the 0.8.6 default. Skill runs from 0 to 100 for ordinary bots. `skill_auto=true` lets the server raise or lower that skill to match the best human on the map.
+The default is `bot_count=10`. In team modes that is `minplayers_per_team 5`: five against five on an empty server. In Instagib it is `minplayers 10`. When a person joins, a bot leaves so the total stays at 10. `bot_skill=10` is this server's default. The 0.8.6 default is 8. Skill runs from 0 to 100 for ordinary bots. Skill 10 is above `bot_ai_bunnyhop_skilloffset` 7, so the bots bunny-hop. `skill_auto=false` keeps that skill steady. Set `skill_auto=true` if you want the server to raise or lower skill to match the best human on the map.
+
+The server loads `home-server/data/bots-live-lobby.txt` through `bot_config_file`. That file is a 0.8.6 `bots.txt`: tab-separated name, model, skin, shirt, pants, team, and 12 personality offsets. It has 20 pub-style handles and distinct playstyles, including rushers, rail snipers, rocket jugglers, and dodgers. `bot_prefix` is empty, so the names do not carry the stock `[BOT]` tag. Set `bot_prefix=[BOT]` to put the tag back. `sv_taunt 1` and `sv_autotaunt 1` keep post-frag voice taunts on.
 
 The stock maps in the rotation ship with waypoint files (`maps/<map>.waypoints` in the map pack). Bots need those. A map without waypoints is skipped when `g_maplist_check_waypoints` is 1.
 
@@ -53,8 +55,9 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | Port | `port`. The default is 26000. |
 | Room for people | `max_clients` includes the bots. It must be higher than `bot_count`. The default `16` leaves six slots when `bot_count` is 10. |
 | Bots | `bot_count` is humans plus bots. `10` is the default. `0` turns bots off. |
-| Bot skill | `bot_skill` from 0 to 100. |
-| Skill that follows the players | `skill_auto`. `true` is the default. |
+| Bot skill | `bot_skill` from 0 to 100. The default is 10. |
+| Skill that follows the players | `skill_auto`. `false` is the default. |
+| Bot name prefix | `bot_prefix`. Empty is the default. Set `[BOT]` for the stock tag. |
 | Where Join connects | `join_host`. `127.0.0.1` is this PC. |
 | Maps | `rotation`, comma-separated `mode:map`. Modes are `tdm`, `ctf`, and `instagib`. These maps need waypoints. |
 | Public listing | `advertise`. `false` stays off the master. `true` registers. |
@@ -140,8 +143,12 @@ Checked on 23 December 2026.
 | Dedicated server command | `+serverconfig server.cfg` | `server/server_linux.sh` and `server/server_windows.bat` |
 | Bots on an empty server | `bot_join_empty 1` | `xonotic-server.cfg` in the 0.8.6 data pack |
 | Fill until humans join | `minplayers` and `minplayers_per_team` | 0.8.5 release notes, still in 0.8.6 |
-| Bot skill default | `skill 8` | `xonotic-server.cfg` in the 0.8.6 data pack |
-| Skill that follows the best human | `skill_auto 1` | the same file |
+| Bot skill default | `skill 8` in 0.8.6, this server uses 10 | `xonotic-server.cfg` in the 0.8.6 data pack |
+| Skill that follows the best human | `skill_auto 0` in 0.8.6 | the same file |
+| Bunny-hop skill | `bot_ai_bunnyhop_skilloffset 7` | the same file |
+| Bot roster file | `bot_config_file`, tab-separated 0.8.6 `bots.txt` | 0.8.6 `bots.txt` and `qcsrc/server/bot/default/bot.qc` |
+| Bot name prefix | `bot_prefix [BOT]` in 0.8.6 | `xonotic-server.cfg` |
+| Taunts | `sv_taunt 1` and `sv_autotaunt 1` | the same file |
 | Connect | `+connect host:port` | Xonotic client console |
 
 ## What was run, and what was not
@@ -152,4 +159,6 @@ The Xonotic 0.8.6 zip was downloaded. Its size, SHA-512, and SHA-256 matched the
 
 The Windows zip contents were listed. The Windows dedicated server was not started here.
 
-Windows PowerShell 5.1 was not available. PowerShell 7.4 parsed the scripts and ran the config renderer. The firewall rule, the desktop shortcuts, and a graphical client were not exercised.
+The 0.8.6 `bots.txt` schema and `xonotic-server.cfg` defaults were read from the xonotic-v0.8.6 data tree. The custom roster uses one tab between fields and 18 columns.
+
+Windows PowerShell 5.1 was not available. PowerShell parsed the scripts and ran the config renderer, which writes skill 10, `skill_auto 0`, an empty bot prefix, the taunt switches, and `bots-live-lobby.txt`. The firewall rule, the desktop shortcuts, and a graphical client were not exercised. A live match with the new roster was not started here.

@@ -19,6 +19,7 @@ u4_is_install "$install" || u4_die "No UT2004 install at $install."
 ucc=$(u4_find_ucc "$install") || u4_die "Could not find the UCC dedicated-server program in $install."
 sysdir=$(dirname -- "$ucc")
 chmod a+x "$ucc" 2>/dev/null || true
+u4_install_smarter_bots "$sysdir"
 
 map=$(u4_render_files "$sysdir" "SDLDrv.SDLClient")
 maps=$(u4_maps_dir "$install")
