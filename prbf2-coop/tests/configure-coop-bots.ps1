@@ -17,6 +17,7 @@ New-Item -ItemType Directory -Force -Path $state | Out-Null
 
 $aiPath = Join-Path $game 'mods\pr\ai\AIDefault.ai'
 $modSettings = Join-Path $game 'mods\pr\settings\ServerSettings.con'
+$maplist = Join-Path $game 'mods\pr\settings\maplist.con'
 $profileSettings = Join-Path $profileDir 'ServerSettings.con'
 $launcher = Join-Path $game 'PRLauncher.exe'
 
@@ -38,6 +39,12 @@ sv.coopBotDifficulty 50
 sv.ticketRatio 100
 sv.spawnTime 15
 "@
+$originalMaplist = @"
+mapList.append kashan_desert gpm_coop 16
+mapList.append lashkar gpm_coop 16
+mapList.append ramiel gpm_coop 16
+mapList.append muttrah_city_2 gpm_coop 64
+"@
 $originalProfile = @"
 GameServerSettings.setMaxPlayers 1
 GameServerSettings.setCoopBotCount 16
@@ -49,6 +56,7 @@ GameServerSettings.setSpawnTime 15
 
 Set-Content -LiteralPath $aiPath -Value $originalAi -Encoding ascii
 Set-Content -LiteralPath $modSettings -Value $originalMod -Encoding ascii
+Set-Content -LiteralPath $maplist -Value $originalMaplist -Encoding ascii
 Set-Content -LiteralPath $profileSettings -Value $originalProfile -Encoding ascii
 Set-Content -LiteralPath $launcher -Value 'mock' -Encoding ascii
 
@@ -102,14 +110,27 @@ try {
     Assert-Contains $profileSettings '(?m)^GameServerSettings\.setCoopBotCount 32\r?$' 'profile coopBotCount was not set'
     Assert-Contains $profileSettings '(?m)^GameServerSettings\.setCoopBotDifficulty 85\r?$' 'profile difficulty was not set'
 
+    $mapText = [System.IO.File]::ReadAllText($maplist)
+    if ($mapText -notmatch '(?m)^mapList\.append (kashan_desert|lashkar|ramiel|muttrah_city_2) gpm_coop ') {
+        throw 'maplist start map was not a co-op entry'
+    }
+    $firstMap = ([regex]::Match($mapText, '(?m)^mapList\.append (\S+) gpm_coop ')).Groups[1].Value
+    if (@('kashan_desert', 'lashkar', 'ramiel', 'muttrah_city_2') -notcontains $firstMap) {
+        throw "random maplist start was $firstMap"
+    }
+
     $backupAi = Get-Prbf2BackupPath -GameDir $game -SourcePath $aiPath
     if (-not (Test-Path -LiteralPath $backupAi)) { throw 'AIDefault.ai backup was not created' }
     $backupText = [System.IO.File]::ReadAllText($backupAi)
     if ($backupText -notmatch 'rem aiSettings\.setMaxNBots 64') { throw 'backup did not keep the original AIDefault.ai' }
 
     Invoke-Prbf2Configure -ArgumentList @(
-        '-InstallPath', $game, '-Preset', '32', '-Skill', '0.4', '-TeamRatio', '50'
+        '-InstallPath', $game, '-Preset', '32', '-Skill', '0.4', '-TeamRatio', '50', '-Map', 'ramiel'
     )
+    $mapText = [System.IO.File]::ReadAllText($maplist)
+    if ($mapText -notmatch '(?m)^mapList\.append ramiel gpm_coop 16\r?$') {
+        throw ' -Map ramiel did not become the first maplist entry'
+    }
     Assert-Contains $aiPath '(?m)^aiSettings\.setMaxNBots 32\r?$' 'second preset did not set 32 bots'
     Assert-Contains $modSettings '(?m)^sv\.coopBotCount 16\r?$' 'second preset did not set coopBotCount 16'
     Assert-Contains $modSettings '(?m)^sv\.coopBotRatio 50\r?$' 'team ratio override failed'
@@ -124,6 +145,8 @@ try {
     if ($restoredAi -notmatch 'rem aiSettings\.setMaxNBots 64') { throw 'AIDefault.ai was not restored' }
     if ($restoredMod -notmatch 'sv\.coopBotCount 16') { throw 'mod ServerSettings.con was not restored' }
     if ($restoredProfile -notmatch 'GameServerSettings\.setCoopBotCount 16') { throw 'profile ServerSettings.con was not restored' }
+    $restoredMaplist = [System.IO.File]::ReadAllText($maplist)
+    if ($restoredMaplist -notmatch 'mapList\.append kashan_desert gpm_coop 16') { throw 'maplist.con was not restored' }
 
     $preset90 = Get-Prbf2Preset -BotCount 90
     if ($preset90.MaxNBots -ne 90 -or $preset90.CoopBotCount -ne 45) { throw '90 preset math is wrong' }

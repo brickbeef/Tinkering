@@ -22,6 +22,7 @@ EOF
 XON_CONFIG_DIR=$tmp
 XON_PROJECT_ROOT=$ROOT
 export XON_CONFIG_DIR XON_PROJECT_ROOT
+sed -i 's/^start_map=random$/start_map=stormkeep/' "$tmp/server.conf"
 xon_load_conf_file "$tmp/server.conf" server
 xon_load_conf_file "$tmp/local.env" local
 
@@ -93,5 +94,38 @@ if ( xon_validate >/dev/null 2>&1 ); then
   echo "bad map was accepted" >&2
   exit 1
 fi
+
+# Restore a valid rotation and check random / override start maps.
+sed -i 's/^rotation=tdm:stormkeep,tdm:bad map$/rotation=tdm:stormkeep,tdm:afterslime,tdm:erbium,ctf:dance,ctf:courtfun,ctf:go,instagib:solarium,instagib:glowplant,ctf:runningmanctf,tdm:implosion/' "$tmp/server.conf"
+sed -i 's/^start_map=stormkeep$/start_map=random/' "$tmp/server.conf"
+xon_load_conf_file "$tmp/server.conf" server
+xon_render_files "$game"
+home_step1=$(grep -E '^alias home_step1 ' "$init")
+start_map=""
+for candidate in stormkeep afterslime erbium dance courtfun go solarium glowplant runningmanctf implosion; do
+  if [[ $home_step1 == *"g_maplist $candidate;"* ]]; then
+    start_map=$candidate
+    break
+  fi
+done
+[[ -n $start_map ]] || {
+  echo "random start map was not in the rotation: $home_step1" >&2
+  exit 1
+}
+
+# shellcheck disable=SC2034
+SERVER_CONF[start_map]=dance
+xon_render_files "$game"
+require 'alias home_step1 "gametype ctf;' "$init"
+require 'g_maplist dance' "$init"
+
+XON_CLI_MAP=solarium
+xon_render_files "$game"
+require 'g_instagib 1' "$init"
+home_step1=$(grep -E '^alias home_step1 ' "$init")
+[[ $home_step1 == *"g_maplist solarium;"* ]] || {
+  echo "cli map override failed: $home_step1" >&2
+  exit 1
+}
 
 echo "render checks passed"

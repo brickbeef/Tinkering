@@ -69,13 +69,14 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | Master bot cap | `server_bot_limit`. The default `16` matches `bot_count`. |
 | Where Join connects | `join_host`. `127.0.0.1` is this PC. |
 | Maps | `rotation`, comma-separated `mode:map`. Modes are `ffa`, `instagib`, `capture`, and `ctf`. |
+| Start map | `start_map`. `random` is the default and picks from `rotation` on each start. Set a map name or `mode:map` to always start there. `start-server` also accepts a map argument. |
 | Public listing | `advertise`. `false` stays off the master. `true` registers. |
 | Passwords | Open `local.env` (Windows: `config\local.env`, Linux: `/opt/sauerbraten/server/config/local.env`). Change `ADMIN_PASSWORD` or `GAME_PASSWORD`, save, and start the server again. Do not put passwords in `server.conf`. |
 | Show the passwords again | Windows: `setup.ps1 -ShowPasswords`. Linux: `sudo ./linux/setup.sh --show-passwords`. |
 
 Matches last 10 minutes. That limit is set in the engine when a map starts. This folder does not pretend there is a separate time setting.
 
-The default rotation is free-for-all on complex, academy, and metl2, instagib on turbine, capture on dust2, and CTF on dust2. Those stock maps ship with waypoints. `lockmaprotation 1` means a map outside that list needs a master to vote it in. Add another `mode:map` only when `packages/base/<map>.wpt` is there.
+The default rotation is free-for-all on complex, academy, and metl2, instagib on turbine, capture on dust2, and CTF on dust2. Those stock maps ship with waypoints. Each start picks a random entry from that rotation unless `start_map` or a start-server map argument names one, then sets that mode and map. `lockmaprotation 1` means a map outside that list needs a master to vote it in. Add another `mode:map` only when `packages/base/<map>.wpt` is there.
 
 Admin, once you are in the game, is `/setmaster your-admin-password` in the console (press T, then the slash). There is no telnet port.
 

@@ -11,6 +11,14 @@ if [[ $(id -u) -eq 0 ]]; then
   et_die "Refusing to run the game server as root."
 fi
 
+ET_CLI_MAP=""
+if [[ ${1:-} == "--map" ]]; then
+  ET_CLI_MAP=${2:-}
+  [[ -n $ET_CLI_MAP ]] || et_die "Pass a map name after --map."
+elif [[ -n ${1:-} ]]; then
+  ET_CLI_MAP=$1
+fi
+
 et_read_server_config
 install=$(et_local ET_INSTALL)
 [[ -n $install ]] || et_die "ET_INSTALL is empty. Run setup."

@@ -241,12 +241,45 @@ sauer_mode_ok() {
   esac
 }
 
-sauer_rotation_lines() {
+sauer_reset_start_map() {
+  SAUER_CHOSEN_START_MODE=""
+  SAUER_CHOSEN_START_MAP=""
+}
+
+sauer_requested_start_map() {
+  local value
+  if [[ -n ${SAUER_CLI_MAP:-} ]]; then
+    value=$SAUER_CLI_MAP
+  else
+    value=$(sauer_cfg start_map random)
+  fi
+  value=${value#"${value%%[![:space:]]*}"}
+  value=${value%"${value##*[![:space:]]}"}
+  if [[ -z $value || ${value,,} == "random" ]]; then
+    printf '%s' random
+  else
+    printf '%s' "$value"
+  fi
+}
+
+sauer_mode_number() {
+  case $1 in
+    ffa) printf '0' ;;
+    instagib) printf '3' ;;
+    capture) printf '9' ;;
+    ctf) printf '11' ;;
+    *) sauer_die "Mode '$1' must be ffa, instagib, capture, or ctf." ;;
+  esac
+}
+
+sauer_collect_rotation() {
   local rotation=$1
+  local -n sauer_mode_dest=$2
+  local -n sauer_map_dest=$3
   local IFS=','
-  local -a order=()
-  local -A bucket=()
-  local item mode map mode_name
+  local item mode map
+  sauer_mode_dest=()
+  sauer_map_dest=()
   for item in $rotation; do
     item=${item#"${item%%[![:space:]]*}"}
     item=${item%"${item##*[![:space:]]}"}
@@ -258,6 +291,81 @@ sauer_rotation_lines() {
     map=${map//[[:space:]]/}
     sauer_mode_ok "$mode" || sauer_die "Mode '$mode' must be ffa, instagib, capture, or ctf."
     [[ $map =~ ^[A-Za-z0-9_-]+$ ]] || sauer_die "Map '$map' must be letters, numbers, underscores, or hyphens."
+    sauer_mode_dest+=("$mode")
+    sauer_map_dest+=("$map")
+  done
+  ((${#sauer_map_dest[@]} > 0)) || sauer_die "rotation is empty."
+}
+
+sauer_choose_start() {
+  local rotation=$1
+  local requested i
+  local -a rot_modes=() rot_maps=()
+  if [[ -n ${SAUER_CHOSEN_START_MAP:-} ]]; then
+    return 0
+  fi
+  sauer_collect_rotation "$rotation" rot_modes rot_maps
+  requested=$(sauer_requested_start_map)
+  if [[ $requested == "random" ]]; then
+    i=$((RANDOM % ${#rot_maps[@]}))
+    SAUER_CHOSEN_START_MODE=${rot_modes[$i]}
+    SAUER_CHOSEN_START_MAP=${rot_maps[$i]}
+    return 0
+  fi
+  for i in "${!rot_maps[@]}"; do
+    if [[ $requested == "${rot_maps[$i]}" || $requested == "${rot_modes[$i]}:${rot_maps[$i]}" ]]; then
+      SAUER_CHOSEN_START_MODE=${rot_modes[$i]}
+      SAUER_CHOSEN_START_MAP=${rot_maps[$i]}
+      return 0
+    fi
+  done
+  if [[ $requested == *:* ]]; then
+    SAUER_CHOSEN_START_MODE=${requested%%:*}
+    SAUER_CHOSEN_START_MAP=${requested#*:}
+  else
+    SAUER_CHOSEN_START_MODE=${rot_modes[0]}
+    SAUER_CHOSEN_START_MAP=$requested
+  fi
+  sauer_mode_ok "$SAUER_CHOSEN_START_MODE" || sauer_die "start_map mode '$SAUER_CHOSEN_START_MODE' must be ffa, instagib, capture, or ctf."
+  [[ $SAUER_CHOSEN_START_MAP =~ ^[A-Za-z0-9_-]+$ ]] || sauer_die "start_map '$requested' must be random, a map name, or mode:map."
+}
+
+sauer_rotate_bucket() {
+  local bucket_maps=$1 start=$2
+  local -a list=() rotated=()
+  local map found=0
+  read -r -a list <<<"$bucket_maps"
+  for map in "${list[@]}"; do
+    if ((found)); then
+      rotated+=("$map")
+    elif [[ $map == "$start" ]]; then
+      found=1
+      rotated+=("$map")
+    fi
+  done
+  if ((found)); then
+    for map in "${list[@]}"; do
+      [[ $map == "$start" ]] && break
+      rotated+=("$map")
+    done
+    printf '%s' "${rotated[*]}"
+  else
+    printf '%s' "$bucket_maps"
+  fi
+}
+
+sauer_rotation_lines() {
+  local rotation=$1
+  local -a modes=() maps=() order=()
+  local -A bucket=()
+  local i mode map mode_name start_mode start_map
+  sauer_collect_rotation "$rotation" modes maps
+  sauer_choose_start "$rotation"
+  start_mode=$SAUER_CHOSEN_START_MODE
+  start_map=$SAUER_CHOSEN_START_MAP
+  for i in "${!maps[@]}"; do
+    mode=${modes[$i]}
+    map=${maps[$i]}
     if [[ -v bucket[$mode] ]]; then
       bucket[$mode]+=" $map"
     else
@@ -265,10 +373,22 @@ sauer_rotation_lines() {
       bucket[$mode]=$map
     fi
   done
-  ((${#order[@]} > 0)) || sauer_die "rotation is empty."
+  if [[ -n ${bucket[$start_mode]:-} ]]; then
+    bucket[$start_mode]=$(sauer_rotate_bucket "${bucket[$start_mode]}" "$start_map")
+  else
+    order=("$start_mode" "${order[@]}")
+    bucket[$start_mode]=$start_map
+  fi
   for mode_name in "${order[@]}"; do
     printf 'maprotation "%s" "%s"\n' "$mode_name" "${bucket[$mode_name]}"
   done
+}
+
+sauer_start_commands() {
+  local rotation=$1
+  sauer_choose_start "$rotation"
+  printf 'mode %s\n' "$(sauer_mode_number "$SAUER_CHOSEN_START_MODE")"
+  printf 'map "%s"\n' "$SAUER_CHOSEN_START_MAP"
 }
 
 sauer_skill_for_index() {
@@ -312,6 +432,7 @@ EOF
 
 sauer_validate() {
   local port clients bots skill skill_min skill_max limit balance name host advertise
+  sauer_reset_start_map
   port=$(sauer_cfg port 28785)
   clients=$(sauer_cfg max_clients 18)
   bots=$(sauer_cfg bot_count 16)
@@ -356,7 +477,7 @@ sauer_template() {
 
 sauer_fill_template() {
   local template=$1
-  local text port clients bots limit balance update admin game host lines start
+  local text port clients bots limit balance update admin game host lines start start_cmds
   text=$(<"$template")
   port=$(sauer_cfg port 28785)
   clients=$(sauer_cfg max_clients 18)
@@ -374,6 +495,8 @@ sauer_fill_template() {
   else
     update=0
   fi
+  sauer_reset_start_map
+  sauer_choose_start "$(sauer_cfg rotation "")"
   lines=$(sauer_rotation_lines "$(sauer_cfg rotation "")")
   start=$(sauer_mapstart "$bots" "$admin" "$balance")
   text=${text//__PORT__/$port}
@@ -386,6 +509,8 @@ sauer_fill_template() {
   text=${text//__UPDATE_MASTER__/$update}
   text=${text//__JOIN_HOST__/$host}
   text=${text//__MAP_ROTATION__/$lines}
+  start_cmds=$(sauer_start_commands "$(sauer_cfg rotation "")")
+  text=${text//__START_COMMANDS__/$start_cmds}
   text=${text//__MAPSTART__/$start}
   if [[ $text == *"__"* ]]; then
     sauer_die "A generated file still has an unfilled placeholder."

@@ -25,6 +25,7 @@ EOF
 UNV_CONFIG_DIR=$tmp
 UNV_PROJECT_ROOT=$ROOT
 export UNV_CONFIG_DIR UNV_PROJECT_ROOT
+sed -i 's/^start_map=random$/start_map=plat23/' "$tmp/server.conf"
 unv_load_conf_file "$tmp/server.conf" server
 unv_load_conf_file "$tmp/local.env" local
 
@@ -114,6 +115,44 @@ unv_render_files "$game"
 require 'karith' "$rotation"
 require 'atcshd' "$rotation"
 require 'plat23' "$rotation"
+
+# start_map=random picks from the full rotation, including community maps.
+sed -i 's/^start_map=plat23$/start_map=random/' "$tmp/server.conf"
+unv_load_conf_file "$tmp/server.conf" server
+unv_render_files "$game"
+start_line=$(grep -E '^map ' "$init" | tail -n 1)
+start_map=${start_line#map }
+case $start_map in
+  plat23 | parpax | yocto | chasm | antares | vega | karith | atcshd) ;;
+  *)
+    echo "random start map was not in the rotation: $start_map" >&2
+    exit 1
+    ;;
+esac
+first_rotation=$(awk '/^  [A-Za-z0-9_-]+/ { print $1; exit }' "$rotation")
+[[ $first_rotation == "$start_map" ]] || {
+  echo "rotation did not start on $start_map (got $first_rotation)" >&2
+  exit 1
+}
+
+# A concrete start_map is honored, including a community map.
+sed -i 's/^start_map=random$/start_map=karith/' "$tmp/server.conf"
+unv_load_conf_file "$tmp/server.conf" server
+unv_render_files "$game"
+require 'map karith' "$init"
+first_rotation=$(awk '/^  [A-Za-z0-9_-]+/ { print $1; exit }' "$rotation")
+[[ $first_rotation == "karith" ]] || {
+  echo "community start map did not lead the rotation: $first_rotation" >&2
+  exit 1
+}
+
+# A start-server map argument overrides start_map.
+UNV_CLI_MAP=vega
+unv_render_files "$game"
+require 'map vega' "$init"
+unset UNV_CLI_MAP
+sed -i 's/^start_map=karith$/start_map=plat23/' "$tmp/server.conf"
+unv_load_conf_file "$tmp/server.conf" server
 
 # advertise=true registers with the master server and accepts internet packets.
 sed -i 's/^advertise=false$/advertise=true/' "$tmp/server.conf"

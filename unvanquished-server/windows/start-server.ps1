@@ -1,6 +1,8 @@
 # Start the dedicated Unvanquished server in this window.
 [CmdletBinding()]
-param()
+param(
+    [string]$Map
+)
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
@@ -12,7 +14,7 @@ if (-not (Test-UnvInstall $install)) {
     throw "No Unvanquished install at $install. Run windows\setup.ps1."
 }
 $exe = Get-UnvWindowsServer $install
-Write-UnvRenderedFiles -GameDir $install | Out-Null
+Write-UnvRenderedFiles -GameDir $install -StartMap $Map | Out-Null
 $pidFile = Get-UnvPidFile $install
 if (Test-Path -LiteralPath $pidFile) {
     $old = (Get-Content -LiteralPath $pidFile -TotalCount 1).Trim()

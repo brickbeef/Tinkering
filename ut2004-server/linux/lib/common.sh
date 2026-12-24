@@ -412,11 +412,95 @@ u4_map_base() {
   printf '%s' "$name"
 }
 
-u4_first_map() {
+u4_map_list() {
   local maps=$1
-  local first
-  first=${maps%%,*}
-  u4_map_base "$first"
+  local raw name
+  local IFS=','
+  # shellcheck disable=SC2086
+  for raw in $maps; do
+    name=$(u4_map_base "$raw")
+    [[ -n $name ]] || continue
+    printf '%s\n' "$name"
+  done
+}
+
+u4_reset_start_map() {
+  U4_CHOSEN_START_MAP=""
+}
+
+u4_requested_start_map() {
+  local value
+  if [[ -n ${U4_CLI_MAP:-} ]]; then
+    value=$U4_CLI_MAP
+  else
+    value=$(u4_cfg start_map random)
+  fi
+  value=$(u4_map_base "$value")
+  if [[ -z $value || ${value,,} == "random" ]]; then
+    printf '%s' random
+  else
+    printf '%s' "$value"
+  fi
+}
+
+u4_start_map() {
+  local maps=$1
+  local requested map
+  local -a list=()
+  if [[ -n ${U4_CHOSEN_START_MAP:-} ]]; then
+    printf '%s' "$U4_CHOSEN_START_MAP"
+    return 0
+  fi
+  requested=$(u4_requested_start_map)
+  while IFS= read -r map; do
+    [[ -n $map ]] || continue
+    list+=("$map")
+  done < <(u4_map_list "$maps")
+  ((${#list[@]} > 0)) || u4_die "maps is empty."
+  if [[ $requested == "random" ]]; then
+    U4_CHOSEN_START_MAP=${list[$((RANDOM % ${#list[@]}))]}
+  else
+    U4_CHOSEN_START_MAP=$requested
+  fi
+  printf '%s' "$U4_CHOSEN_START_MAP"
+}
+
+u4_rotated_map_csv() {
+  local maps=$1 start=$2
+  local map found=0 first=1
+  local -a list=() rotated=()
+  while IFS= read -r map; do
+    [[ -n $map ]] || continue
+    list+=("$map")
+  done < <(u4_map_list "$maps")
+  for map in "${list[@]}"; do
+    if ((found)); then
+      rotated+=("$map")
+    elif [[ $map == "$start" ]]; then
+      found=1
+      rotated+=("$map")
+    fi
+  done
+  if ((found)); then
+    for map in "${list[@]}"; do
+      [[ $map == "$start" ]] && break
+      rotated+=("$map")
+    done
+  else
+    rotated=("${list[@]}")
+  fi
+  for map in "${rotated[@]}"; do
+    if ((first)); then
+      printf '%s' "$map"
+      first=0
+    else
+      printf ',%s' "$map"
+    fi
+  done
+}
+
+u4_first_map() {
+  u4_start_map "$1"
 }
 
 u4_map_entries() {
@@ -439,6 +523,7 @@ u4_map_entries() {
 
 u4_validate() {
   local port skill minp maxp time goal friendly name host advertise maps
+  u4_reset_start_map
   port=$(u4_cfg port 7777)
   skill=$(u4_cfg bot_skill 4)
   minp=$(u4_cfg min_players 16)
@@ -501,11 +586,13 @@ u4_fill_template() {
   local viewport=$2
   local sysdir=${3:-}
   local text game_type maps first web_actor web_enabled smarter_actor
+  u4_start_map "$(u4_active_maps)" >/dev/null
   local ons_maps ctf_maps as_maps tdm_maps
   text=$(<"$template")
   game_type=$(u4_game_type)
   maps=$(u4_active_maps)
-  first=$(u4_first_map "$maps")
+  first=$(u4_start_map "$maps")
+  maps=$(u4_rotated_map_csv "$maps" "$first")
   if u4_is_true "$(u4_cfg web_admin false)"; then
     web_actor="ServerActors=UWeb.WebServer"
     web_enabled=True
@@ -561,6 +648,7 @@ u4_render_files() {
   local sysdir=$1
   local viewport=$2
   local template user_template
+  u4_reset_start_map
   u4_validate
   u4_reject_text "admin password" "$(u4_local ADMIN_PASSWORD)"
   u4_reject_text "game password" "$(u4_local GAME_PASSWORD)"
@@ -572,7 +660,7 @@ u4_render_files() {
   u4_fill_template "$template" "$viewport" "$sysdir" >"$sysdir/HomeServer.ini"
   u4_fill_template "$user_template" "$viewport" "$sysdir" >"$sysdir/HomeUser.ini"
   chmod 600 "$sysdir/HomeServer.ini" "$sysdir/HomeUser.ini" || true
-  u4_first_map "$(u4_active_maps)"
+  u4_start_map "$(u4_active_maps)"
   printf '\n'
 }
 

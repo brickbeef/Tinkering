@@ -2,6 +2,7 @@
 # Dot-source this file. It does not download or start anything on its own.
 
 Set-StrictMode -Version 3.0
+$script:UnvChosenStartMap = ''
 
 # Official Unvanquished 0.56.2 universal zip from
 # https://unvanquished.net/download/ and https://wiki.unvanquished.net/wiki/Universal_zip
@@ -317,14 +318,60 @@ function Get-UnvRotationMaps {
     return $list
 }
 
+function Get-UnvRequestedStartMap {
+    param([string]$CliMap = '')
+    $value = $CliMap
+    if (-not $value) { $value = Get-UnvServerValue 'start_map' 'random' }
+    $value = $value.Trim()
+    if (-not $value -or $value.ToLowerInvariant() -eq 'random') { return 'random' }
+    return $value
+}
+
+function Get-UnvStartMap {
+    param(
+        [string]$Maps,
+        [string]$GameDir = '',
+        [string]$CliMap = ''
+    )
+    if ($script:UnvChosenStartMap) { return $script:UnvChosenStartMap }
+    $list = @(Get-UnvRotationMaps -Maps $Maps -GameDir $GameDir)
+    if ($list.Count -lt 1) { throw 'maps is empty.' }
+    $requested = Get-UnvRequestedStartMap -CliMap $CliMap
+    if ($requested -eq 'random') {
+        $script:UnvChosenStartMap = [string]$list[(Get-Random -Maximum $list.Count)]
+    }
+    else {
+        if ($requested -notmatch '^[A-Za-z0-9_-]+$') {
+            throw "start_map '$requested' must be random or a map name."
+        }
+        $script:UnvChosenStartMap = $requested
+    }
+    return $script:UnvChosenStartMap
+}
+
+function Get-UnvRotatedMaps {
+    param(
+        [string[]]$List,
+        [string]$Start
+    )
+    $index = [array]::IndexOf($List, $Start)
+    if ($index -lt 0) { return $List }
+    $rotated = New-Object System.Collections.Generic.List[string]
+    for ($i = $index; $i -lt $List.Count; $i++) { $rotated.Add($List[$i]) }
+    for ($i = 0; $i -lt $index; $i++) { $rotated.Add($List[$i]) }
+    return $rotated
+}
+
 function Get-UnvMapRotation {
     param(
         [string]$Maps,
         [int]$BotCount,
         [int]$BotSkill,
-        [string]$GameDir = ''
+        [string]$GameDir = '',
+        [string]$CliMap = ''
     )
-    $list = @(Get-UnvRotationMaps -Maps $Maps -GameDir $GameDir)
+    $start = Get-UnvStartMap -Maps $Maps -GameDir $GameDir -CliMap $CliMap
+    $list = @(Get-UnvRotatedMaps -List @(Get-UnvRotationMaps -Maps $Maps -GameDir $GameDir) -Start $start)
     $lines = New-Object System.Collections.Generic.List[string]
     foreach ($map in $list) {
         if ($BotCount -gt 0) {
@@ -452,15 +499,18 @@ function Get-UnvHomePath {
 }
 
 function Write-UnvRenderedFiles {
-    param([Parameter(Mandatory = $true)][string]$GameDir)
+    param(
+        [Parameter(Mandatory = $true)][string]$GameDir,
+        [string]$StartMap = ''
+    )
     Test-UnvServerConf
+    $script:UnvChosenStartMap = ''
     $admin = Get-UnvLocalValue 'ADMIN_PASSWORD'
     $game = Get-UnvLocalValue 'GAME_PASSWORD'
     Test-UnvText 'admin password' $admin
     Test-UnvText 'game password' $game
     $bots = [int](Get-UnvServerValue 'bot_count' '8')
     $skill = [int](Get-UnvServerValue 'bot_skill' '6')
-    $maps = @(Get-UnvMapList (Get-UnvServerValue 'maps' ''))
     $private = '1'
     $scope = '1'
     if (Test-UnvTrue (Get-UnvServerValue 'advertise' 'false')) {
@@ -481,8 +531,8 @@ function Write-UnvRenderedFiles {
         '__NETWORK_SCOPE__'   = $scope
         '__BOT_COUNT__'       = "$bots"
         '__BOT_SKILL__'       = "$skill"
-        '__START_MAP__'       = $maps[0]
-        '__MAP_ROTATION__'    = (Get-UnvMapRotation -Maps (Get-UnvServerValue 'maps' '') -BotCount $bots -BotSkill $skill -GameDir $GameDir)
+        '__START_MAP__'       = (Get-UnvStartMap -Maps (Get-UnvServerValue 'maps' '') -GameDir $GameDir -CliMap $StartMap)
+        '__MAP_ROTATION__'    = (Get-UnvMapRotation -Maps (Get-UnvServerValue 'maps' '') -BotCount $bots -BotSkill $skill -GameDir $GameDir -CliMap $StartMap)
         '__GAMEPLAY_MODE__'   = $gameplay
         '__GAMEPLAY_CVARS__'  = (Get-UnvGameplayCvars -Mode $gameplay)
     }

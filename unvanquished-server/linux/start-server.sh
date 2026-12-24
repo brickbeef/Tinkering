@@ -11,6 +11,14 @@ if [[ $(id -u) -eq 0 ]]; then
   unv_die "Refusing to run the game server as root."
 fi
 
+UNV_CLI_MAP=""
+if [[ ${1:-} == "--map" ]]; then
+  UNV_CLI_MAP=${2:-}
+  [[ -n $UNV_CLI_MAP ]] || unv_die "Pass a map name after --map."
+elif [[ -n ${1:-} ]]; then
+  UNV_CLI_MAP=$1
+fi
+
 unv_read_server_config
 install=$(unv_local UNV_INSTALL)
 [[ -n $install ]] || unv_die "UNV_INSTALL is empty. Run setup."

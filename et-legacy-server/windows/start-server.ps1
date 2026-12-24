@@ -1,6 +1,8 @@
 # Start the dedicated ET: Legacy server in this window.
 [CmdletBinding()]
-param()
+param(
+    [string]$Map
+)
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
@@ -12,7 +14,7 @@ if (-not (Test-EtInstall $install)) {
     throw "No ET: Legacy install at $install. Run windows\setup.ps1."
 }
 $exe = Get-EtWindowsServer $install
-Write-EtRenderedFiles -GameDir $install | Out-Null
+Write-EtRenderedFiles -GameDir $install -StartMap $Map | Out-Null
 $pidFile = Get-EtPidFile $install
 if (Test-Path -LiteralPath $pidFile) {
     $old = (Get-Content -LiteralPath $pidFile -TotalCount 1).Trim()

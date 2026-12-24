@@ -2,6 +2,8 @@
 # Dot-source this file. It does not download or start anything on its own.
 
 Set-StrictMode -Version 3.0
+$script:UTChosenStartMap = ''
+$script:UTCliMap = ''
 
 $script:UTIsoSize = 649633792
 $script:UTIsoSha256 = 'e184984ca88f001c5ddd52035d76cd64e266e26c74975161b5ed72366c74704f'
@@ -176,16 +178,70 @@ function Write-UTPasswordBanner {
     Write-Host ''
 }
 
-function Get-UTMapEntries {
+function Get-UTMapList {
     param([string]$Maps)
-    $lines = New-Object System.Collections.Generic.List[string]
-    $index = 0
+    $list = New-Object System.Collections.Generic.List[string]
     foreach ($raw in ($Maps -split ',')) {
         $name = $raw.Trim()
         if ($name.EndsWith('.unr')) {
             $name = $name.Substring(0, $name.Length - 4)
         }
-        if (-not $name) { continue }
+        if ($name) { $list.Add($name) }
+    }
+    return $list
+}
+
+function Get-UTRequestedStartMap {
+    param([string]$CliMap = '')
+    $value = $CliMap
+    if (-not $value -and $script:UTCliMap) { $value = $script:UTCliMap }
+    if (-not $value) { $value = Get-UTServerValue 'start_map' 'random' }
+    $value = $value.Trim()
+    if ($value.EndsWith('.unr')) { $value = $value.Substring(0, $value.Length - 4) }
+    if (-not $value -or $value.ToLowerInvariant() -eq 'random') { return 'random' }
+    return $value
+}
+
+function Get-UTStartMap {
+    param(
+        [string]$Maps,
+        [string]$CliMap = ''
+    )
+    if ($script:UTChosenStartMap) { return $script:UTChosenStartMap }
+    $list = @(Get-UTMapList $Maps)
+    if ($list.Count -lt 1) { throw 'maps is empty.' }
+    $requested = Get-UTRequestedStartMap -CliMap $CliMap
+    if ($requested -eq 'random') {
+        $script:UTChosenStartMap = [string]$list[(Get-Random -Maximum $list.Count)]
+    }
+    else {
+        $script:UTChosenStartMap = $requested
+    }
+    return $script:UTChosenStartMap
+}
+
+function Get-UTRotatedMaps {
+    param(
+        [string[]]$List,
+        [string]$Start
+    )
+    $index = [array]::IndexOf($List, $Start)
+    if ($index -lt 0) { return $List }
+    $rotated = New-Object System.Collections.Generic.List[string]
+    for ($i = $index; $i -lt $List.Count; $i++) { $rotated.Add($List[$i]) }
+    for ($i = 0; $i -lt $index; $i++) { $rotated.Add($List[$i]) }
+    return $rotated
+}
+
+function Get-UTMapEntries {
+    param(
+        [string]$Maps,
+        [string]$Start = ''
+    )
+    if (-not $Start) { $Start = Get-UTStartMap $Maps }
+    $lines = New-Object System.Collections.Generic.List[string]
+    $index = 0
+    foreach ($name in @(Get-UTRotatedMaps -List @(Get-UTMapList $Maps) -Start $Start)) {
         $lines.Add("Maps[$index]=$name.unr")
         $index++
     }
@@ -195,11 +251,7 @@ function Get-UTMapEntries {
 
 function Get-UTFirstMap {
     param([string]$Maps)
-    $first = ($Maps -split ',')[0].Trim()
-    if ($first.EndsWith('.unr')) {
-        $first = $first.Substring(0, $first.Length - 4)
-    }
-    return $first
+    return (Get-UTStartMap $Maps)
 }
 
 function Test-UTServerConf {
@@ -225,9 +277,12 @@ function Test-UTServerConf {
 function Write-UTRenderedFiles {
     param(
         [Parameter(Mandatory = $true)][string]$SystemDir,
-        [string]$Viewport = 'WinDrv.WindowsClient'
+        [string]$Viewport = 'WinDrv.WindowsClient',
+        [string]$StartMap = ''
     )
     Test-UTServerConf
+    $script:UTChosenStartMap = ''
+    $script:UTCliMap = $StartMap
     $configDir = Get-UTConfigDir
     $root = Get-UTProjectRoot
     $templatePath = Join-Path $configDir 'UnrealTournament.ini.template'

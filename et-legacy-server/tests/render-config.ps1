@@ -24,6 +24,8 @@ try {
 
     $script:ServerConf = @{}
     $script:LocalConf = @{}
+    $pinned = [System.IO.File]::ReadAllText((Join-Path $tmp 'server.conf')).Replace('start_map=random', 'start_map=oasis')
+    [System.IO.File]::WriteAllText((Join-Path $tmp 'server.conf'), $pinned)
     Read-EtConfFile -Path (Join-Path $tmp 'server.conf') -Target $script:ServerConf
     Read-EtConfFile -Path (Join-Path $tmp 'local.env') -Target $script:LocalConf
     $game = Join-Path $tmp 'game'
@@ -80,6 +82,23 @@ try {
     $threw = $false
     try { Test-EtServerConf } catch { $threw = $true }
     if (-not $threw) { throw 'bad map was accepted' }
+
+    $script:ServerConf['maps'] = 'oasis,battery,goldrush,radar,railgun,fueldump'
+    $script:ServerConf['start_map'] = 'random'
+    Write-EtRenderedFiles -GameDir $game | Out-Null
+    $init = [System.IO.File]::ReadAllText((Join-Path $game 'etmain\home-server.cfg'))
+    if ($init -notmatch 'set d1 "set g_gametype 2 ; map ([A-Za-z0-9_-]+) ;') { throw 'd1 missing' }
+    $pool = @('oasis', 'battery', 'goldrush', 'radar', 'railgun', 'fueldump')
+    if ($pool -notcontains $Matches[1]) { throw "random start map was not in maps: $($Matches[1])" }
+
+    $script:ServerConf['start_map'] = 'radar'
+    Write-EtRenderedFiles -GameDir $game | Out-Null
+    $init = [System.IO.File]::ReadAllText((Join-Path $game 'etmain\home-server.cfg'))
+    if ($init -notmatch 'set d1 "set g_gametype 2 ; map radar ;') { throw 'start_map override failed' }
+
+    Write-EtRenderedFiles -GameDir $game -StartMap 'fueldump' | Out-Null
+    $init = [System.IO.File]::ReadAllText((Join-Path $game 'etmain\home-server.cfg'))
+    if ($init -notmatch 'set d1 "set g_gametype 2 ; map fueldump ;') { throw 'cli map override failed' }
     Write-Host 'render checks passed'
 }
 finally {

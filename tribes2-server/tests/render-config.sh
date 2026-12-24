@@ -57,6 +57,7 @@ EOF
 T2_CONFIG_DIR=$tmp
 T2_PROJECT_ROOT=$ROOT
 export T2_CONFIG_DIR T2_PROJECT_ROOT
+sed -i 's/^start_map=random$/start_map=Katabatic_AIV/' "$tmp/server.conf"
 t2_load_conf_file "$tmp/server.conf" server
 t2_load_conf_file "$tmp/local.env" local
 
@@ -122,7 +123,7 @@ reject 'isFunction(' "$auto"
 reject '__' "$prefs"
 reject '__' "$auto"
 
-args=$(t2_launch_args)
+args=$(t2_launch_args "$map")
 [[ $args == "-dedicated -mod advbasebots -mission Katabatic_AIV CTF -bot 20" ]] || {
   echo "unexpected launch: $args" >&2
   exit 1
@@ -139,7 +140,7 @@ require '$Host::TN::master = "master.tribesnext.com";' "$prefs"
 require '$Host::TN::beat = 5;' "$prefs"
 require '$playingOnline = true;' "$prefs"
 require '$HomeServer::Advertise = true;' "$auto"
-args=$(t2_launch_args)
+args=$(t2_launch_args "$map")
 [[ $args == "-online -dedicated -mod advbasebots -mission Katabatic_AIV CTF -bot 20" ]] || {
   echo "unexpected public launch: $args" >&2
   exit 1
@@ -195,5 +196,42 @@ grep -q "missing files" "$tmp/layout-err"
 # The manifest itself stays inside the game folder and names both files.
 grep -q $'^Tribes2.exe\tTribes2.exe$' "$layout"
 grep -q $'^base.vl2\tbase/base.vl2$' "$layout"
+
+# start_map=random picks from the configured mission rotation.
+# shellcheck disable=SC2034
+SERVER_CONF[bot_skill]=5
+# shellcheck disable=SC2034
+SERVER_CONF[start_map]=random
+map=$(t2_render_files "$game")
+case $map in
+  Katabatic_AIV | Sanctuary_RV | RiverDance_AI | Minotaur_AI | Raindance_AIV | Beggars_Run_RI | Tombstone_RI) ;;
+  *)
+    echo "random start map was not in maps: $map" >&2
+    exit 1
+    ;;
+esac
+require "\$Host::Map = \"$map\";" "$prefs"
+require "\$HomeServer::Map[0] = \"$map\";" "$auto"
+args=$(t2_launch_args "$map")
+[[ $args == *"-mission $map "* ]] || {
+  echo "launch args did not use start map $map: $args" >&2
+  exit 1
+}
+
+# A concrete start_map is honored.
+# shellcheck disable=SC2034
+SERVER_CONF[start_map]=Sanctuary_RV
+map=$(t2_render_files "$game")
+[[ $map == "Sanctuary_RV" ]] || {
+  echo "start_map override failed: $map" >&2
+  exit 1
+}
+
+T2_CLI_MAP=Minotaur_AI
+map=$(t2_render_files "$game")
+[[ $map == "Minotaur_AI" ]] || {
+  echo "cli map override failed: $map" >&2
+  exit 1
+}
 
 echo "render-config.sh: ok"

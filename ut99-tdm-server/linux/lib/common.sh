@@ -344,9 +344,9 @@ Saved in: $where
 EOF
 }
 
-ut_map_entries() {
+ut_map_list() {
   local maps=$1
-  local raw name i=0
+  local raw name
   local IFS=','
   # shellcheck disable=SC2086
   for raw in $maps; do
@@ -354,24 +354,102 @@ ut_map_entries() {
     name=${name%"${name##*[![:space:]]}"}
     name=${name%.unr}
     [[ -n $name ]] || continue
+    printf '%s\n' "$name"
+  done
+}
+
+ut_reset_start_map() {
+  UT_CHOSEN_START_MAP=""
+}
+
+ut_requested_start_map() {
+  local value
+  if [[ -n ${UT_CLI_MAP:-} ]]; then
+    value=$UT_CLI_MAP
+  else
+    value=$(ut_cfg start_map random)
+  fi
+  value=${value#"${value%%[![:space:]]*}"}
+  value=${value%"${value##*[![:space:]]}"}
+  value=${value%.unr}
+  if [[ -z $value || ${value,,} == "random" ]]; then
+    printf '%s' random
+  else
+    printf '%s' "$value"
+  fi
+}
+
+ut_start_map() {
+  local maps=$1
+  local requested map
+  local -a list=()
+  if [[ -n ${UT_CHOSEN_START_MAP:-} ]]; then
+    printf '%s' "$UT_CHOSEN_START_MAP"
+    return 0
+  fi
+  requested=$(ut_requested_start_map)
+  while IFS= read -r map; do
+    [[ -n $map ]] || continue
+    list+=("$map")
+  done < <(ut_map_list "$maps")
+  ((${#list[@]} > 0)) || ut_die "maps is empty."
+  if [[ $requested == "random" ]]; then
+    UT_CHOSEN_START_MAP=${list[$((RANDOM % ${#list[@]}))]}
+  else
+    UT_CHOSEN_START_MAP=$requested
+  fi
+  printf '%s' "$UT_CHOSEN_START_MAP"
+}
+
+ut_rotated_maps() {
+  local maps=$1 start=$2
+  local map found=0
+  local -a list=() rotated=()
+  while IFS= read -r map; do
+    [[ -n $map ]] || continue
+    list+=("$map")
+  done < <(ut_map_list "$maps")
+  for map in "${list[@]}"; do
+    if ((found)); then
+      rotated+=("$map")
+    elif [[ $map == "$start" ]]; then
+      found=1
+      rotated+=("$map")
+    fi
+  done
+  if ((found)); then
+    for map in "${list[@]}"; do
+      [[ $map == "$start" ]] && break
+      rotated+=("$map")
+    done
+    printf '%s\n' "${rotated[@]}"
+  else
+    printf '%s\n' "${list[@]}"
+  fi
+}
+
+ut_map_entries() {
+  local maps=$1
+  local start=${2-}
+  local name i=0
+  if [[ -z $start ]]; then
+    start=$(ut_start_map "$maps")
+  fi
+  while IFS= read -r name; do
+    [[ -n $name ]] || continue
     printf 'Maps[%s]=%s.unr\n' "$i" "$name"
     i=$((i + 1))
-  done
+  done < <(ut_rotated_maps "$maps" "$start")
   printf 'MapNum=0\n'
 }
 
 ut_first_map() {
-  local maps=$1
-  local first
-  first=${maps%%,*}
-  first=${first#"${first%%[![:space:]]*}"}
-  first=${first%"${first##*[![:space:]]}"}
-  first=${first%.unr}
-  printf '%s' "$first"
+  ut_start_map "$1"
 }
 
 ut_validate_server_conf() {
   local port skill minp maxp name
+  ut_reset_start_map
   port=$(ut_cfg port 7777)
   skill=$(ut_cfg bot_skill 4)
   minp=$(ut_cfg min_players 16)
@@ -394,6 +472,7 @@ ut_validate_server_conf() {
 ut_render_files() {
   local sysdir=$1
   local viewport=$2
+  ut_reset_start_map
   local root template user_template out user_out
   local web_actor="" do_uplink web_enabled
   root=$(ut_project_root)
@@ -408,6 +487,7 @@ ut_render_files() {
   fi
   [[ -f $template && -f $user_template ]] || ut_die "Ini templates are missing."
   ut_validate_server_conf
+  ut_start_map "$(ut_cfg maps "")" >/dev/null
   if ut_is_true "$(ut_cfg web_admin false)"; then
     web_actor="ServerActors=UWeb.WebServer"
     web_enabled=True
@@ -418,8 +498,8 @@ ut_render_files() {
   do_uplink=$(ut_ini_bool "$(ut_cfg advertise false)")
   local maps entries first max_team
   maps=$(ut_cfg maps "")
-  entries=$(ut_map_entries "$maps")
-  first=$(ut_first_map "$maps")
+  first=$(ut_start_map "$maps")
+  entries=$(ut_map_entries "$maps" "$first")
   max_team=$(ut_cfg max_players 18)
   local minp
   minp=$(ut_cfg min_players 16)

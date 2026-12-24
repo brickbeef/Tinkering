@@ -22,6 +22,8 @@ try {
 
     $script:ServerConf = @{}
     $script:LocalConf = @{}
+    $pinned = [System.IO.File]::ReadAllText((Join-Path $tmp 'server.conf')).Replace('start_map=random', 'start_map=complex')
+    [System.IO.File]::WriteAllText((Join-Path $tmp 'server.conf'), $pinned)
     Read-SauerConfFile -Path (Join-Path $tmp 'server.conf') -Target $script:ServerConf
     Read-SauerConfFile -Path (Join-Path $tmp 'local.env') -Target $script:LocalConf
     $game = Join-Path $tmp 'game'
@@ -44,6 +46,8 @@ try {
     Assert-Has 'serverpass "GamePass1234567890"' $init 'server-init'
     Assert-Has 'adminpass "AdminPass1234567890"' $init 'server-init'
     Assert-Has 'maprotation "ffa" "complex academy metl2"' $init 'server-init'
+    Assert-Has 'mode 0' $init 'server-init'
+    Assert-Has 'map "complex"' $init 'server-init'
     Assert-Has 'maprotation "ctf" "dust2"' $init 'server-init'
     Assert-Lacks 'updatemaster 1' $init 'server-init'
     Assert-Lacks '__' $init 'server-init'
@@ -74,6 +78,25 @@ try {
     $threw = $false
     try { Test-SauerServerConf } catch { $threw = $true }
     if (-not $threw) { throw 'bad mode was accepted' }
+
+    $script:ServerConf['rotation'] = 'ffa:complex,ffa:academy,ffa:metl2,instagib:turbine,capture:dust2,ctf:dust2'
+    $script:ServerConf['start_map'] = 'random'
+    Write-SauerRenderedFiles -GameDir $game | Out-Null
+    $init = [System.IO.File]::ReadAllText((Join-Path $game 'server-init.cfg'))
+    if ($init -notmatch '(?m)^map "([A-Za-z0-9_-]+)"\r?$') { throw 'start map command missing' }
+    $pool = @('complex', 'academy', 'metl2', 'turbine', 'dust2')
+    if ($pool -notcontains $Matches[1]) { throw "random start map was not in the rotation: $($Matches[1])" }
+
+    $script:ServerConf['start_map'] = 'academy'
+    Write-SauerRenderedFiles -GameDir $game | Out-Null
+    $init = [System.IO.File]::ReadAllText((Join-Path $game 'server-init.cfg'))
+    Assert-Has 'map "academy"' $init 'start_map academy'
+    Assert-Has 'maprotation "ffa" "academy metl2 complex"' $init 'rotated ffa list'
+
+    Write-SauerRenderedFiles -GameDir $game -StartMap 'instagib:turbine' | Out-Null
+    $init = [System.IO.File]::ReadAllText((Join-Path $game 'server-init.cfg'))
+    Assert-Has 'mode 3' $init 'cli instagib'
+    Assert-Has 'map "turbine"' $init 'cli turbine'
     Write-Host 'render checks passed'
 }
 finally {

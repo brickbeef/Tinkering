@@ -39,7 +39,8 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | Taunts | `bot_taunts=true` turns on auto-taunts and voice callouts. |
 | SmartStockBots | `smart_stock_bots=true` loads the mutator when `SmartStockBots.u` is already in `System`. Setup does not download it. |
 | Teams | `balance_teams` and `players_balance_teams` are both on, so bots and people are split across the two teams. |
-| Maps | `maps`, separated by commas, without `.unr`. The first map is the one the server starts on. The name must match a file in `Maps`, brackets included, such as `DM-Deck16][`. |
+| Maps | `maps`, separated by commas, without `.unr`. The name must match a file in `Maps`, brackets included, such as `DM-Deck16][`. |
+| Start map | `start_map`. `random` is the default and picks from `maps` on each start. Set a map name to always start there. `start-server` also accepts a map argument. |
 | Match length | `goal_team_score` (team score), `time_limit` (minutes), `frag_limit` (`0` means no frag limit). |
 | Passwords | Open `local.env` (Windows: `config\local.env`, Linux: `/opt/ut99/tdm/config/local.env`). Change `ADMIN_PASSWORD` or `GAME_PASSWORD`, save, and start the server again. Do not put passwords in `server.conf`. |
 | Show the passwords again | Windows: `setup.ps1 -ShowPasswords`. Linux: `sudo ./linux/setup.sh --show-passwords`. |

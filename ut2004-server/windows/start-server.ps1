@@ -1,6 +1,8 @@
 # Start the dedicated UT2004 server in this window.
 [CmdletBinding()]
-param()
+param(
+    [string]$Map
+)
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
@@ -14,7 +16,7 @@ if (-not (Test-U4Install $install)) {
 $ucc = Get-U4WindowsServer $install
 $sys = Split-Path -Parent $ucc
 Install-U4SmarterBots -SystemDir $sys
-$map = Write-U4RenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient'
+$map = Write-U4RenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient' -StartMap $Map
 $mapFile = Join-Path $install "Maps\$map.ut2"
 if (-not (Test-Path -LiteralPath $mapFile)) {
     $alt = Get-ChildItem -LiteralPath (Join-Path $install 'Maps') -Filter '*.ut2' -ErrorAction SilentlyContinue |
