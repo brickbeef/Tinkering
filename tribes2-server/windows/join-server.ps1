@@ -12,9 +12,9 @@ $exe = Join-Path $install 'Tribes2.exe'
 if (-not (Test-Path -LiteralPath $exe)) {
     throw "Tribes2.exe was not found in $install. The dedicated server can still run."
 }
-Write-T2JoinScript -GameDir $install
+Remove-T2JoinScript -GameDir $install
 $port = Get-T2ServerValue 'port' '28000'
-$mod = Get-T2ModName
-Write-T2Log "Starting Tribes 2 in LAN mode. It will try to join 127.0.0.1:${port}."
-Write-T2Log 'The join script sends the game password from setup. This local join uses LAN mode.'
-Start-Process -FilePath $exe -WorkingDirectory $install -ArgumentList @('-nologin', '-mod', $mod)
+$joinArgs = @(Get-T2JoinArgs)
+Write-T2Log "Starting Tribes 2 in a window. It will join 127.0.0.1:${port}."
+Write-T2Log 'This local join uses LAN mode and sends the game password from setup.'
+Start-Process -FilePath $exe -WorkingDirectory $install -ArgumentList $joinArgs

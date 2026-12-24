@@ -11,7 +11,7 @@ On the Windows PC:
 1. Run setup once as Administrator. Double-click `windows\setup.cmd` and approve the prompt, or open Terminal (Admin) and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\setup.ps1` from this folder. Type `YES` when it asks you to accept the freeware download and the patch license. The download is about 539 MB. Setup extracts the game into `tribes2-server\game` and applies the patch there. It does not open the setup wizards, and it does not search the rest of the PC. The window stays open until you press a key. If it fails, the message names `%LOCALAPPDATA%\tribes2-server\setup.log`.
 2. Save the printed passwords. The admin password is for the in-game console. The game password is what players type to join. They are not shown again.
 3. Double-click **Tribes 2 Server** on the desktop. Leave that window open while you play.
-4. Double-click **Join Tribes 2** to play on this PC. That shortcut starts the client with `-nologin -mod ...`, the Solo/LAN launch. The client then joins `127.0.0.1` and sends the game password. A friend on the same home network opens Tribes 2 with the Solo/LAN shortcut (or `-nologin`) and connects to your PC's address (for example `192.168.1.20:28000`) with that password. From the console that is `JoinGame("192.168.1.20:28000");`.
+4. Double-click **Join Tribes 2** to play on this PC. That shortcut starts the client windowed (`-w`) with `-nologin -mod ...`, the Solo/LAN launch. Windowed mode is used so Windows 11 OpenGL can start the game. The client then joins `127.0.0.1` with `-connect` and sends the game password. A friend on the same home network opens Tribes 2 with the Solo/LAN shortcut (or `-nologin`) and connects to your PC's address (for example `192.168.1.20:28000`) with that password. From the console that is `JoinGame("192.168.1.20:28000");`.
 5. Optionally, let a friend connect from outside the house. Use Tailscale (or another VPN) so you do not have to open the router. Port forwarding is the other option, described below.
 
 **Stop Tribes 2** on the desktop stops the server. Closing the server window does the same.
@@ -80,7 +80,7 @@ The patch still does its own outbound "what is my address" request. That is not 
 
 Set `advertise=true` and restart when you want it listed. The launch command then includes `-online`, the master is `master.tribesnext.com`, and heartbeats go out every 5 minutes. The server has to be reachable on UDP 28000 from the internet before the master will keep it on the list.
 
-The dedicated server keeps the `-dedicated` launch. On some builds `-nologin` is a LAN-only mode, and a Tailscale address is outside a home LAN, so the dedicated server leaves that flag off and suppresses the heartbeat instead. The local **Join Tribes 2** shortcut passes `-nologin` because that client is joining `127.0.0.1` on this PC.
+The dedicated server keeps the `-dedicated` launch. On some builds `-nologin` is a LAN-only mode, and a Tailscale address is outside a home LAN, so the dedicated server leaves that flag off and suppresses the heartbeat instead. The local **Join Tribes 2** shortcut passes `-w -nologin` because that client is joining `127.0.0.1` on this PC, and windowed mode avoids a Windows 11 OpenGL fullscreen crash.
 
 ## Linux home server
 
@@ -142,7 +142,8 @@ Port forwarding is the other option. On the home router, forward UDP **28000** o
 - **The server window closes at once.** Read the console text in that window, or `journalctl -u tribes2 -e` on Linux. A mission name that does not match a file is the usual cause. `RiverDance` has a capital D.
 - **Bots stand still or never appear.** That map has no navigation graph. Use a name from `server.conf`, or build one with `Tribes2.exe -navBuild MapName CTF` and keep the `.nav` it writes.
 - **Nobody can join.** The server window has to stay open. The friend needs the game password and the TribesNEXT patch. A VPN or a forwarded UDP port is required from outside the house.
-- **The join shortcut sits on the menu.** Confirm the server window is still open, then open the console and type `JoinGame("127.0.0.1:28000");`. The shortcut starts the client with `-nologin` for this local join.
+- **The join shortcut sits on the menu.** Confirm the server window is still open, then open the console and type `JoinGame("127.0.0.1:28000");`. The shortcut starts the client windowed with `-w -nologin -connect` for this local join.
+- **The join shortcut closes after the EULA.** Fullscreen OpenGL can exit on Windows 11 before the game saves the EULA choice. The shortcut passes `-w` so the client starts in a window.
 - **A friend is told the server is not reasonable.** They reached a different address than the one the server expects. Use the Tailscale address from another Tailscale machine, or the server's real public address.
 - **Setup says the checksum failed.** Do not replace the URL with a link from a comment. The hashes above are the files from tribesnext.com and depot.tribes2.net.
 - **Linux will not start.** The service user must be able to read the game folder and write the Wine prefix. `journalctl -u tribes2 -e` shows the reason. RC2a under Wine is the build that historically needed a Ruby DLL swap; use the preview unless you set `T2_PATCH=rc2a` on purpose.
@@ -158,7 +159,7 @@ Checked on 5 December 2026.
 | Stable patch that was not selected by default | RC2a, file last modified 25 September 2024 | https://www.tribesnext.com/files/TribesNext_rc2a.exe |
 | Why the preview is the default | Newest patch, RC2-compatible, and the post says Wine works | https://www.tribesnext.com/forum/discussion/4430/preview-qol-fixes-update |
 | Only UDP 28000 is required | TribesNEXT FAQ | https://www.tribesnext.com/ |
-| Dedicated server, bots, join password, no master listing with `-nologin` | Community server FAQ. The dedicated server suppresses the heartbeat instead of passing `-nologin`. The local join shortcut does pass `-nologin` so the client starts in LAN mode | https://www.tribesnext.com/forum/discussion/306/server-setup |
+| Dedicated server, bots, join password, no master listing with `-nologin` | Community server FAQ. The dedicated server suppresses the heartbeat instead of passing `-nologin`. The local join shortcut passes `-w -nologin -connect` so the client starts windowed in LAN mode and joins this PC | https://www.tribesnext.com/forum/discussion/306/server-setup |
 | Heartbeat posts to `/add/<port>` unless the script replaces `StartHeartbeat` | `t2csri/serverList.cs` inside the preview | the preview installer |
 | Bots need `terrains/<mission>.nav` | Tribes 2 modding handbook, matching the files named in the freeware installer | https://modding.tribes2wiki.com/05-gameplay-systems/ai-bots.html |
 | Linux needs Wine | TribesNEXT Linux server thread | https://www.tribesnext.com/forum/discussion/762/linux-server-setup |

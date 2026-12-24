@@ -92,16 +92,40 @@ try {
     }
     if ($prefs.Contains('__') -or $auto.Contains('__')) { throw 'unfilled placeholder' }
 
-    Write-T2JoinScript -GameDir $game
-    $join = Get-Content -Raw -LiteralPath (Join-Path $game 'advbasebots\scripts\autoexec\zz-join-local.cs')
-    if ($join.Contains('127.0.0.1:28000') -eq $false) { throw 'join address missing' }
-    if ($join.Contains('GamePass1234567890') -eq $false) { throw 'join password missing' }
-    if ($join.Contains('$JoinGamePassword = "GamePass1234567890";') -eq $false) { throw 'JoinGame password missing' }
-    if ($join.Contains('JoinGame($HomeJoinAddress);') -eq $false) { throw 'JoinGame call missing' }
-    if ($join.Contains('if ($LaunchMode $= "DedicatedServer")') -eq $false) { throw "join guard was: $join" }
-    if ($join.Contains('isFunction(')) { throw 'join script still calls isFunction' }
-    if ($join.Contains('$Client::Password')) { throw 'join script still sets Client::Password' }
-    if ($join.Contains('`$')) { throw 'a PowerShell escape leaked into the join script' }
+    $autoDir = Join-Path $game 'advbasebots\scripts\autoexec'
+    $staleCs = Join-Path $autoDir 'zz-join-local.cs'
+    $staleDso = Join-Path $autoDir 'zz-join-local.cs.dso'
+    Set-Content -LiteralPath $staleCs -Value 'stale join script' -Encoding ascii
+    Set-Content -LiteralPath $staleDso -Value 'stale compiled join script' -Encoding ascii
+    $baseAuto = Join-Path $game 'base\scripts\autoexec'
+    New-Item -ItemType Directory -Force -Path $baseAuto | Out-Null
+    Set-Content -LiteralPath (Join-Path $baseAuto 'zz-join-local.cs.dso') -Value 'stale base compiled join script' -Encoding ascii
+    Remove-T2JoinScript -GameDir $game
+    if (Test-Path -LiteralPath $staleCs) { throw 'leftover zz-join-local.cs was not removed' }
+    if (Test-Path -LiteralPath $staleDso) { throw 'leftover zz-join-local.cs.dso was not removed' }
+    if (Test-Path -LiteralPath (Join-Path $baseAuto 'zz-join-local.cs.dso')) { throw 'leftover base zz-join-local.cs.dso was not removed' }
+
+    $joinArgs = @(Get-T2JoinArgs)
+    $joinLine = $joinArgs -join ' '
+    if ($joinLine -ne '-w -nologin -mod advbasebots -connect 127.0.0.1:28000 -password GamePass1234567890') {
+        throw "unexpected join launch: $joinLine"
+    }
+    if ($joinArgs -contains '-dedicated') { throw 'join launch included -dedicated' }
+
+    $savedPass = Get-T2LocalValue 'GAME_PASSWORD'
+    $script:LocalConf['GAME_PASSWORD'] = ''
+    $joinArgs = @(Get-T2JoinArgs)
+    $joinLine = $joinArgs -join ' '
+    if ($joinLine -ne '-w -nologin -mod advbasebots -connect 127.0.0.1:28000') {
+        throw "empty password still changed the join launch: $joinLine"
+    }
+    $script:LocalConf['GAME_PASSWORD'] = $savedPass
+
+    Set-Content -LiteralPath $staleCs -Value 'stale join script' -Encoding ascii
+    Set-Content -LiteralPath $staleDso -Value 'stale compiled join script' -Encoding ascii
+    Write-T2RenderedFiles -GameDir $game | Out-Null
+    if (Test-Path -LiteralPath $staleCs) { throw 'render left zz-join-local.cs behind' }
+    if (Test-Path -LiteralPath $staleDso) { throw 'render left zz-join-local.cs.dso behind' }
 
     $script:ServerConf['advertise'] = 'false'
     $script:ServerConf['max_players'] = '20'
