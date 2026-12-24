@@ -12,10 +12,14 @@ if (-not (Test-T2Install $install)) {
     throw "No Tribes 2 install at $install. Run windows\setup.ps1."
 }
 $exe = Join-Path $install 'Tribes2.exe'
+if ((Get-T2BotPack) -eq 'advbasebots' -and -not (Test-T2AdvBotsPresent $install)) {
+    throw 'bot_pack=advbasebots, but the pack is not installed. Run windows\setup.ps1 again.'
+}
 $map = Write-T2RenderedFiles -GameDir $install
 $nav = Join-Path $install "terrains\$map.nav"
-if (-not (Test-Path -LiteralPath $nav)) {
-    Write-T2Log "warning: terrains\$map.nav is not a loose file. Stock bots only play a map that has a navigation graph."
+$packNav = Join-Path $install "advbasebots\terrains\$map.nav"
+if (-not (Test-Path -LiteralPath $nav) -and -not (Test-Path -LiteralPath $packNav)) {
+    Write-T2Log "warning: terrains\$map.nav is not a loose file. Bots only play a map that has a navigation graph."
 }
 $pidFile = Join-Path $install 'HomeServer.pid'
 if (Test-Path -LiteralPath $pidFile) {

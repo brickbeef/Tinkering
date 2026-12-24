@@ -204,8 +204,8 @@ function Get-UTFirstMap {
 
 function Test-UTServerConf {
     $port = [int](Get-UTServerValue 'port' '7777')
-    $skill = Get-UTServerValue 'bot_skill' '3'
-    $minPlayers = [int](Get-UTServerValue 'min_players' '8')
+    $skill = Get-UTServerValue 'bot_skill' '4'
+    $minPlayers = [int](Get-UTServerValue 'min_players' '10')
     $maxPlayers = [int](Get-UTServerValue 'max_players' '12')
     $name = Get-UTServerValue 'server_name' 'Home TDM'
     if ($port -lt 1 -or $port -gt 65535) { throw 'port must be a number from 1 to 65535.' }
@@ -244,18 +244,39 @@ function Write-UTRenderedFiles {
         $webActor = 'ServerActors=UWeb.WebServer'
         $webEnabled = 'True'
     }
-    $minPlayers = Get-UTServerValue 'min_players' '8'
+    $minPlayers = Get-UTServerValue 'min_players' '10'
     $maxPlayers = [int](Get-UTServerValue 'max_players' '12')
     $maxTeam = $maxPlayers
     if ([int]$minPlayers -gt $maxTeam) { $maxTeam = [int]$minPlayers }
     $maps = Get-UTServerValue 'maps' ''
     $first = Get-UTFirstMap $maps
+    $adjust = 'False'
+    if (Test-UTTrue (Get-UTServerValue 'bot_skill_spread' 'true')) { $adjust = 'True' }
+    $autoTaunt = 'True'
+    $noTaunts = 'False'
+    if (-not (Test-UTTrue (Get-UTServerValue 'bot_taunts' 'true'))) {
+        $autoTaunt = 'False'
+        $noTaunts = 'True'
+    }
+    $smartActor = ''
+    $smartU = Join-Path $SystemDir 'SmartStockBots.u'
+    if ((Test-UTTrue (Get-UTServerValue 'smart_stock_bots' 'true')) -and (Test-Path -LiteralPath $smartU)) {
+        $smartActor = 'ServerActors=SmartStockBots.SmartStockBots'
+        $iniTemplate = Join-Path $configDir 'SmartStockBots.ini.template'
+        if (-not (Test-Path -LiteralPath $iniTemplate)) {
+            $iniTemplate = Join-Path $root 'config\SmartStockBots.ini.template'
+        }
+        if (Test-Path -LiteralPath $iniTemplate) {
+            Copy-Item -LiteralPath $iniTemplate -Destination (Join-Path $SystemDir 'SmartStockBots.ini') -Force
+        }
+    }
     $replacements = @{
         '__SERVER_NAME__'            = (Get-UTServerValue 'server_name' 'Home TDM')
-        '__MOTD__'                   = 'Private team deathmatch. Bots fill in until friends arrive.'
+        '__MOTD__'                   = 'Private team deathmatch. Packed lobby. Taunts on.'
         '__PORT__'                   = (Get-UTServerValue 'port' '7777')
         '__VIEWPORT_MANAGER__'       = $Viewport
         '__WEB_SERVER_ACTOR__'       = $webActor
+        '__SMART_BOTS_ACTOR__'       = $smartActor
         '__DO_UPLINK__'              = (ConvertTo-UTBool (Get-UTServerValue 'advertise' 'false'))
         '__WEB_ENABLED__'            = $webEnabled
         '__WEB_PORT__'               = (Get-UTServerValue 'web_admin_port' '8080')
@@ -269,7 +290,10 @@ function Write-UTRenderedFiles {
         '__BALANCE_TEAMS__'          = (ConvertTo-UTBool (Get-UTServerValue 'balance_teams' 'true'))
         '__PLAYERS_BALANCE_TEAMS__'  = (ConvertTo-UTBool (Get-UTServerValue 'players_balance_teams' 'true'))
         '__MAX_CLIENT_RATE__'        = (Get-UTServerValue 'max_client_rate' '10000')
-        '__BOT_SKILL__'              = (Get-UTServerValue 'bot_skill' '3')
+        '__BOT_SKILL__'              = (Get-UTServerValue 'bot_skill' '4')
+        '__BOT_ADJUST_SKILL__'       = $adjust
+        '__BOT_AUTO_TAUNT__'         = $autoTaunt
+        '__BOT_NO_TAUNTS__'          = $noTaunts
         '__START_MAP__'              = $first
         '__ADMIN_PASSWORD__'         = (Get-UTLocalValue 'ADMIN_PASSWORD')
         '__GAME_PASSWORD__'          = (Get-UTLocalValue 'GAME_PASSWORD')

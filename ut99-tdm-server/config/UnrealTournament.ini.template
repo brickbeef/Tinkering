@@ -90,6 +90,7 @@ ServerActors=IpServer.UdpServerUplink MasterServerAddress=master.oldunreal.com M
 ServerActors=IpServer.UdpServerUplink MasterServerAddress=master2.oldunreal.com MasterServerPort=27900
 ServerActors=IpServer.UdpServerUplink MasterServerAddress=master.hypercoop.tk MasterServerPort=27900
 __WEB_SERVER_ACTOR__
+__SMART_BOTS_ACTOR__
 ServerPackages=SoldierSkins
 ServerPackages=CommandoSkins
 ServerPackages=FCommandoSkins
@@ -219,4 +220,5 @@ __MAP_ENTRIES__
 
 [Botpack.ChallengeBotInfo]
 Difficulty=__BOT_SKILL__
-bAdjustSkill=False
+bAdjustSkill=__BOT_ADJUST_SKILL__
+bRandomOrder=True

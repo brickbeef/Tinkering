@@ -62,9 +62,9 @@ t2_load_conf_file "$tmp/local.env" local
 
 game=$tmp/GameData
 map=$(t2_render_files "$game")
-prefs=$game/base/prefs/ServerPrefs.cs
-auto=$game/base/scripts/autoexec/zz-home-server.cs
-[[ $map == "Katabatic" ]] || {
+prefs=$game/advbasebots/prefs/ServerPrefs.cs
+auto=$game/advbasebots/scripts/autoexec/zz-home-server.cs
+[[ $map == "Katabatic_AIV" ]] || {
   echo "unexpected start map: $map" >&2
   exit 1
 }
@@ -84,12 +84,13 @@ reject() {
 
 require '$Host::GameName = "Home CTF";' "$prefs"
 require '$Host::Port = 28000;' "$prefs"
-require '$Host::MaxPlayers = 12;' "$prefs"
-require '$Host::BotCount = 8;' "$prefs"
+require '$Host::MaxPlayers = 20;' "$prefs"
+require '$Host::BotCount = 16;' "$prefs"
 require '$Host::BotsEnabled = 1;' "$prefs"
-require '$Host::MinBotDifficulty = 0.57;' "$prefs"
-require '$Host::MaxBotDifficulty = 0.57;' "$prefs"
-require '$Host::Map = "Katabatic";' "$prefs"
+require '$Host::MinBotDifficulty = 0.42;' "$prefs"
+require '$Host::MaxBotDifficulty = 0.85;' "$prefs"
+require '$Host::Map = "Katabatic_AIV";' "$prefs"
+require '$AIDisableChat = 0;' "$prefs"
 require '$Host::MissionType = "CTF";' "$prefs"
 require '$Host::Password = "GamePass1234567890";' "$prefs"
 require '$Host::AdminPassword = "AdminPass1234567890";' "$prefs"
@@ -99,8 +100,10 @@ require '$Host::TN::master = "master.invalid";' "$prefs"
 require '$Host::TN::beat = 1440;' "$prefs"
 require '$playingOnline = false;' "$prefs"
 require '$HomeServer::Advertise = false;' "$auto"
-require '$HomeServer::Map[0] = "Katabatic";' "$auto"
-require '$HomeServer::Map[3] = "Minotaur";' "$auto"
+require '$HomeServer::Map[0] = "Katabatic_AIV";' "$auto"
+require '$HomeServer::Map[3] = "Minotaur_AI";' "$auto"
+require '$BotProfile[0, name] = "Storm";' "$auto"
+require 'function HomeServerChatter()' "$auto"
 require 'function StartHeartbeat()' "$auto"
 require 'function CycleMissions()' "$auto"
 require 'loadMission(%map, %type, false);' "$auto"
@@ -114,7 +117,7 @@ reject '__' "$prefs"
 reject '__' "$auto"
 
 args=$(t2_launch_args)
-[[ $args == "-dedicated -mod base -mission Katabatic CTF -bot 8" ]] || {
+[[ $args == "-dedicated -mod advbasebots -mission Katabatic_AIV CTF -bot 16" ]] || {
   echo "unexpected launch: $args" >&2
   exit 1
 }
@@ -131,7 +134,7 @@ require '$Host::TN::beat = 5;' "$prefs"
 require '$playingOnline = true;' "$prefs"
 require '$HomeServer::Advertise = true;' "$auto"
 args=$(t2_launch_args)
-[[ $args == "-online -dedicated -mod base -mission Katabatic CTF -bot 8" ]] || {
+[[ $args == "-online -dedicated -mod advbasebots -mission Katabatic_AIV CTF -bot 16" ]] || {
   echo "unexpected public launch: $args" >&2
   exit 1
 }
@@ -141,7 +144,7 @@ reject '__' "$auto"
 # shellcheck disable=SC2034
 SERVER_CONF[advertise]=false
 # shellcheck disable=SC2034
-SERVER_CONF[max_players]=8
+SERVER_CONF[max_players]=16
 if ( t2_validate_server_conf >/dev/null 2>"$tmp/err" ); then
   echo "max_players equal to bot_count was accepted" >&2
   exit 1
@@ -149,7 +152,7 @@ fi
 grep -q "spare slot" "$tmp/err"
 
 # shellcheck disable=SC2034
-SERVER_CONF[max_players]=12
+SERVER_CONF[max_players]=20
 # shellcheck disable=SC2034
 SERVER_CONF[bot_skill]=9
 if ( t2_validate_server_conf >/dev/null 2>"$tmp/err" ); then
@@ -158,7 +161,7 @@ if ( t2_validate_server_conf >/dev/null 2>"$tmp/err" ); then
 fi
 
 t2_write_join_script "$game"
-join=$game/base/scripts/autoexec/zz-join-local.cs
+join=$game/advbasebots/scripts/autoexec/zz-join-local.cs
 require '127.0.0.1:28000' "$join"
 require 'GamePass1234567890' "$join"
 require 'DedicatedServer' "$join"

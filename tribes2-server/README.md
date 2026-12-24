@@ -50,9 +50,11 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | What you want | What to change |
 | --- | --- |
 | Server name | `server_name` |
-| Bots | `bot_count` is how many bots are in the match. `8` is four against four. They stay when you join. `0` turns bots off. |
-| Room for people | `max_players` includes the bots. It must be higher than `bot_count`. The default `12` leaves four slots for people. |
-| Bot skill | `bot_skill` from 0 to 7. `0` is the easiest the game allows. `7` is `0.99`, the top of the range server guides use. `4` is the middle (`0.57`). |
+| Bots | `bot_count` is how many bots are in the match. `16` is eight against eight. They stay when you join. `0` turns bots off. The advanced pack allows up to 63. |
+| Room for people | `max_players` includes the bots. It must be higher than `bot_count`. The default `20` leaves four slots for people. |
+| Bot skill | `bot_skill` from 0 to 7. `0` is the easiest the game allows. `7` is `0.99`. `5` is the default. The generated prefs spread min and max around that so the lobby is not clones. |
+| Bot pack | `bot_pack=advbasebots` downloads Roboto's Advanced Bot Maps for Base. `stock` keeps the original Base bots. |
+| Chatter | `bot_chatter=true` lets bots use VGS callouts and taunts. |
 | Game type | `mission_type`. `CTF` is the default. Stock bots also have navigation graphs for some DM, Hunters, TeamHunters, and Bounty maps. |
 | Maps | `maps`, separated by commas, without `.mis`. The first map is the one the server starts on. The name must match the mission file, including capitals. |
 | Match length | `time_limit` in minutes. `0` means the clock does not end the match. The score target is inside each map. |
@@ -62,7 +64,11 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 
 Admin is in the game, not on a network port. Join the server, open the console (the tilde key), and type `SAD("your-admin-password");` including the quotes and the semicolon. This setup does not enable telnet, and it does not open a TCP port.
 
-The default maps are `Katabatic`, `Sanctuary`, `RiverDance`, `Minotaur`, `DustToDust`, `BeggarsRun`, and `Tombstone`. Stock bots need a `terrains\<name>.nav` graph. Those graphs are inside `base\missions.vl2`, not loose files next to the exe. That archive has 26 of them, including Katabatic and BeggarsRun. `Slapdash` and `ThinIce` are not among them, so they are not in the default rotation. `RiverDance` has a capital D.
+The default maps are `Katabatic_AIV`, `Sanctuary_RV`, `RiverDance_AI`, `Minotaur_AI`, `Raindance_AIV`, `Beggars_Run_RI`, and `Tombstone_RI`. Those names belong to the advanced bot pack. Setup downloads that pack from the TribesNEXT attachment, checks SHA-256 `c5d6f2fea23a205c79ab62972196f17f46ece5902c3de321f255c51d473d3f49` (40682210 bytes), and unpacks it into `advbasebots`. Set `bot_pack=stock` and use the original names (`Katabatic`, `Sanctuary`, `RiverDance`, and the rest) if you want the stock Base bots instead.
+
+Stock bots need a `terrains\<name>.nav` graph. Those graphs are inside `base\missions.vl2`, not loose files next to the exe. That archive has 26 of them, including Katabatic and BeggarsRun. `Slapdash` and `ThinIce` are not among them, so they are not in the stock rotation. `RiverDance` has a capital D.
+
+Classic Bots v1.3.699 is a different mod. It needs Classic 1.5.2 and extra map packs, so this folder does not install it. The TribesNEXT attachment is https://www.tribesnext.com/forum/uploads/editor/v2/nabz4nwjc2cg.zip if you want to drop it in yourself.
 
 ## Staying off the public server list
 

@@ -5,7 +5,9 @@
 $HomeServer::Advertise = __ADVERTISE__;
 $HomeServer::MissionType = "__MISSION_TYPE__";
 $HomeServer::MapCount = __MAP_COUNT__;
+$HomeServer::BotChatter = __BOT_CHATTER__;
 __MAP_LINES__
+__BOT_PROFILES__
 
 package HomeServer
 {
@@ -34,6 +36,7 @@ package HomeServer
          if (isEventPending($TNBeat))
             cancel($TNBeat);
       }
+      HomeServerArmBots();
    }
 
    function CycleMissions()
@@ -60,6 +63,27 @@ package HomeServer
       $Host::MissionType = %type;
       loadMission(%map, %type, false);
    }
+
+   function AIConnection::onAIConnect(%client, %name, %team, %skill, %offense, %voice, %voicePitch)
+   {
+      %slot = $HomeServer::NextBotSlot;
+      if (%slot $= "")
+         %slot = 0;
+      if ($BotProfile[%slot, name] !$= "")
+      {
+         %name = $BotProfile[%slot, name];
+         if (%skill $= "")
+            %skill = $BotProfile[%slot, skill];
+         if (%offense $= "")
+            %offense = $BotProfile[%slot, offense];
+         if (%voice $= "")
+            %voice = $BotProfile[%slot, voice];
+         if (%voicePitch $= "")
+            %voicePitch = $BotProfile[%slot, voicePitch];
+      }
+      $HomeServer::NextBotSlot = %slot + 1;
+      Parent::onAIConnect(%client, %name, %team, %skill, %offense, %voice, %voicePitch);
+   }
 };
 
 function HomeServerArm()
@@ -74,6 +98,64 @@ function HomeServerArm()
       if (isEventPending($TNBeat))
          cancel($TNBeat);
    }
+}
+
+function HomeServerArmBots()
+{
+   $HomeServer::NextBotSlot = 0;
+   $AIDisableChat = !$HomeServer::BotChatter;
+   // Objective weights stay in the stock / Lagg bands. Caps and returns
+   // stay critical. Generator and flag defense sit a little higher so a
+   // packed lobby actually plays the objectives.
+   $AIWeightCapFlag[1] = 5100;
+   $AIWeightReturnFlag[1] = 5120;
+   $AIWeightKillFlagCarrier[1] = 4900;
+   $AIWeightDefendFlag[1] = 4050;
+   $AIWeightGrabFlag[1] = 4000;
+   $AIWeightAttackGenerator[1] = 3300;
+   $AIWeightRepairGenerator[1] = 3400;
+   $AIWeightDefendGenerator[1] = 3280;
+   if ($HomeServer::BotChatter)
+      schedule(12000, 0, "HomeServerChatter");
+}
+
+function HomeServerFindBot()
+{
+   if (!isObject(ClientGroup))
+      return 0;
+   %count = ClientGroup.getCount();
+   if (%count < 1)
+      return 0;
+   %start = getRandom(%count - 1);
+   for (%i = 0; %i < %count; %i++)
+   {
+      %idx = (%start + %i) % %count;
+      %cl = ClientGroup.getObject(%idx);
+      if (isObject(%cl) && %cl.isAIControlled())
+         return %cl;
+   }
+   return 0;
+}
+
+function HomeServerChatter()
+{
+   if (!$HomeServer::BotChatter)
+      return;
+   %bot = HomeServerFindBot();
+   if (isObject(%bot) && isFunction("serverCmdCannedChat"))
+   {
+      %pick = getRandom(7);
+      %tag = "ChatHi";
+      if (%pick == 1) %tag = "ChatCmdAttack";
+      else if (%pick == 2) %tag = "ChatCmdDefendFlag";
+      else if (%pick == 3) %tag = "ChatCmdTakeFlag";
+      else if (%pick == 4) %tag = "ChatSelfDefendGenerator";
+      else if (%pick == 5) %tag = "ChatSelfAttackGenerator";
+      else if (%pick == 6) %tag = "ChatCmdAcknowledged";
+      else if (%pick == 7) %tag = "ChatGlobalTaunt";
+      serverCmdCannedChat(%bot, %tag, true);
+   }
+   schedule(14000 + getRandom(8000), 0, "HomeServerChatter");
 }
 
 if ($LaunchMode $= "DedicatedServer")

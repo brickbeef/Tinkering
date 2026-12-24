@@ -51,7 +51,7 @@ The Windows Enemy Territory file is an NSIS installer. When 7-Zip is installed, 
 
 Omni-bot is bundled with ET: Legacy 2.86.2. The dedicated server loads `legacy/omni-bot` and fills the match itself. Join does not have to add bots. An empty server is already populated.
 
-The default is `bot_count=10`. That is Omni-bot's `maxbots`: humans plus bots. On an empty server that is ten bots, five against five. When a person joins, a bot leaves so the total stays at 10. `bot_skill=3` is Omni-bot difficulty 3 (easy frag). Difficulty runs from 0 to 6. 6 is uber, the Omni-bot default. `bot_moveskill=3` is the combat-movement default.
+The default is `bot_count=12`. That is Omni-bot's `maxbots`: humans plus bots. On an empty server that is twelve bots, six against six. When a person joins, a bot leaves so the total stays at 12. `bot_skill=4` is Omni-bot difficulty 4 (standard). Difficulty runs from 0 to 6. 6 is uber. `bot_moveskill=3` is hard combat movement. `bot_chatter=true` lets bots use voice chat. The generated `et_botnames_ext.gm` gives them classic pub handles, and the class mins keep medics, engineers, and field ops on both teams.
 
 The stock maps in the rotation ship with waypoint files (`legacy/omni-bot/et/nav/<map>.way`). Bots need those. A map without a `.way` file leaves them with nothing to follow.
 
@@ -69,10 +69,11 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | --- | --- |
 | Server name | `server_name`. At most 26 characters. |
 | Port | `port`. The default is 27960. |
-| Room for people | `max_clients` includes the bots. It must be higher than `bot_count`. The default `16` leaves six slots when `bot_count` is 10. |
-| Bots | `bot_count` is humans plus bots. `10` is the default. `0` turns bots off. |
+| Room for people | `max_clients` includes the bots. It must be higher than `bot_count`. The default `18` leaves six slots when `bot_count` is 12. |
+| Bots | `bot_count` is humans plus bots. `12` is the default. `0` turns bots off. |
 | Bot skill | `bot_skill` from 0 to 6. |
 | Bot movement | `bot_moveskill` from 0 to 4. |
+| Bot chatter | `bot_chatter`. `true` turns voice callouts on. |
 | Where Join connects | `join_host`. `127.0.0.1` is this PC. |
 | Maps | `maps`, comma-separated names without `.bsp`. These maps need Omni-bot waypoints. |
 | Public listing | `advertise`. `false` stays off the master. `true` registers. |

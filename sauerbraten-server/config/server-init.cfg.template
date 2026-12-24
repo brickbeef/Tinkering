@@ -6,6 +6,7 @@
 serverport __PORT__
 maxclients __MAX_CLIENTS__
 serverbotlimit __BOT_LIMIT__
+botbalance __BOT_BALANCE__
 publicserver 0
 updatemaster __UPDATE_MASTER__
 serverdesc "__SERVER_DESC__"

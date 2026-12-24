@@ -1,0 +1,35 @@
+; Written only when SmartStockBots.u is already in the System folder.
+; Setup does not download the mutator. See the README drop-in steps.
+
+[SmartStockBots.SmartStockBots]
+FixCTFAlternatePaths=True
+ShortMovements=True
+StopAutoFollowPlayer=True
+MoveWithDodge=True
+FastImpactJump=True
+SayHi=True
+SayGG=True
+DestroyEnemyTranslocator=True
+DestroyEnemyWarshell=True
+NoVictoryDance=False
+PlayTauntIfWin=True
+FarAttacks=True
+FakePing=False
+NotMarkAsBot=False
+GoodBotVsPlayersTeam=True
+FixCTFReturnOnlyAlternatePaths=True
+AvoidMoveToDead=True
+ClearStateOnDeath=True
+ReportEnemyFlagCarrierLocation=True
+FixCTFDefendersOnStolenFlag=True
+FixSightRadius=True
+FastRespawn=True
+FixMinigun=True
+AvoidDumbMoveToCTFFlag=True
+UseAirControlOnFall=True
+StopTravelToPickedInventory=True
+KillWalkingDead=True
+ImproveShock=True
+MoreCombos=True
+UsePushesInMove=True
+UseBetterControlOnFall=True

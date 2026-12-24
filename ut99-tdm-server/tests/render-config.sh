@@ -73,7 +73,7 @@ reject() {
 require 'DoUplink=False' "$ini"
 require 'bEnabled=False' "$ini"
 require 'ListenPort=8080' "$ini"
-require 'MinPlayers=8' "$ini"
+require 'MinPlayers=10' "$ini"
 require 'bBalanceTeams=True' "$ini"
 require 'bPlayersBalanceTeams=True' "$ini"
 require 'MapListType=Botpack.TDMmaplist' "$ini"
@@ -92,8 +92,11 @@ require 'DefaultServerGame=Botpack.TeamGamePlus' "$ini"
 require 'MaxClientRate=10000' "$ini"
 reject 'ServerActors=UWeb.WebServer' "$ini"
 reject '__' "$ini"
-require 'Difficulty=3' "$user"
-require 'bAdjustSkill=False' "$user"
+require 'Difficulty=4' "$user"
+require 'bAdjustSkill=True' "$user"
+require 'BotNames[0]=Loque' "$user"
+require 'FavoriteWeapon[0]=BotPack.ShockRifle' "$user"
+require 'bAutoTaunt=True' "$user"
 
 # Public list and web admin are one switch each.
 # shellcheck disable=SC2034,SC2154

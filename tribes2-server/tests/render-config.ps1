@@ -36,24 +36,27 @@ try {
     Read-T2ConfFile -Path (Join-Path $tmp 'local.env') -Target $script:LocalConf
     $game = Join-Path $tmp 'GameData'
     $map = Write-T2RenderedFiles -GameDir $game
-    if ($map -ne 'Katabatic') { throw "unexpected start map: $map" }
-    $prefs = Get-Content -Raw -LiteralPath (Join-Path $game 'base\prefs\ServerPrefs.cs')
-    $auto = Get-Content -Raw -LiteralPath (Join-Path $game 'base\scripts\autoexec\zz-home-server.cs')
+    if ($map -ne 'Katabatic_AIV') { throw "unexpected start map: $map" }
+    $prefs = Get-Content -Raw -LiteralPath (Join-Path $game 'advbasebots\prefs\ServerPrefs.cs')
+    $auto = Get-Content -Raw -LiteralPath (Join-Path $game 'advbasebots\scripts\autoexec\zz-home-server.cs')
     foreach ($needle in @(
             '$Host::GameName = "Home CTF";'
             '$Host::Port = 28000;'
-            '$Host::BotCount = 8;'
+            '$Host::BotCount = 16;'
             '$Host::BotsEnabled = 1;'
-            '$Host::MinBotDifficulty = 0.57;'
+            '$Host::MinBotDifficulty = 0.42;'
+            '$Host::MaxBotDifficulty = 0.85;'
             '$Host::Password = "GamePass1234567890";'
             '$Host::AdminPassword = "AdminPass1234567890";'
             '$Host::allowAdminPlayerVotes = 0;'
             '$Host::TN::master = "master.invalid";'
             '$Host::TN::beat = 1440;'
             '$playingOnline = false;'
-            '$HomeServer::Map[0] = "Katabatic";'
-            '$HomeServer::Map[3] = "Minotaur";'
+            '$HomeServer::Map[0] = "Katabatic_AIV";'
+            '$HomeServer::Map[3] = "Minotaur_AI";'
+            '$BotProfile[0, name] = "Storm";'
             'function StartHeartbeat()'
+            'function HomeServerChatter()'
             'not registering with the TribesNEXT master'
         )) {
         if ($prefs.Contains($needle) -eq $false -and $auto.Contains($needle) -eq $false) {
@@ -65,7 +68,7 @@ try {
     }
     if ($prefs.Contains('__') -or $auto.Contains('__')) { throw 'unfilled placeholder' }
     $launch = Get-T2LaunchArgs
-    if ($launch -ne '-dedicated -mod base -mission Katabatic CTF -bot 8') {
+    if ($launch -ne '-dedicated -mod advbasebots -mission Katabatic_AIV CTF -bot 16') {
         throw "unexpected launch: $launch"
     }
     if ($launch.Contains('-online') -or $launch.Contains('telnet') -or $launch.Contains('-nologin')) {
@@ -74,25 +77,25 @@ try {
 
     $script:ServerConf['advertise'] = 'true'
     Write-T2RenderedFiles -GameDir $game | Out-Null
-    $prefs = Get-Content -Raw -LiteralPath (Join-Path $game 'base\prefs\ServerPrefs.cs')
-    $auto = Get-Content -Raw -LiteralPath (Join-Path $game 'base\scripts\autoexec\zz-home-server.cs')
+    $prefs = Get-Content -Raw -LiteralPath (Join-Path $game 'advbasebots\prefs\ServerPrefs.cs')
+    $auto = Get-Content -Raw -LiteralPath (Join-Path $game 'advbasebots\scripts\autoexec\zz-home-server.cs')
     if ($prefs.Contains('$Host::TN::master = "master.tribesnext.com";') -eq $false) { throw 'public master missing' }
     if ($auto.Contains('$HomeServer::Advertise = true;') -eq $false) { throw 'advertise flag missing' }
     $launch = Get-T2LaunchArgs
-    if ($launch -ne '-online -dedicated -mod base -mission Katabatic CTF -bot 8') {
+    if ($launch -ne '-online -dedicated -mod advbasebots -mission Katabatic_AIV CTF -bot 16') {
         throw "unexpected public launch: $launch"
     }
     if ($prefs.Contains('__') -or $auto.Contains('__')) { throw 'unfilled placeholder' }
 
     Write-T2JoinScript -GameDir $game
-    $join = Get-Content -Raw -LiteralPath (Join-Path $game 'base\scripts\autoexec\zz-join-local.cs')
+    $join = Get-Content -Raw -LiteralPath (Join-Path $game 'advbasebots\scripts\autoexec\zz-join-local.cs')
     if ($join.Contains('127.0.0.1:28000') -eq $false) { throw 'join address missing' }
     if ($join.Contains('GamePass1234567890') -eq $false) { throw 'join password missing' }
     if ($join.Contains('if ($LaunchMode $= "DedicatedServer")') -eq $false) { throw "join guard was: $join" }
     if ($join.Contains('`$')) { throw 'a PowerShell escape leaked into the join script' }
 
     $script:ServerConf['advertise'] = 'false'
-    $script:ServerConf['max_players'] = '8'
+    $script:ServerConf['max_players'] = '16'
     $failed = $false
     try { Test-T2ServerConf } catch { $failed = $true }
     if (-not $failed) { throw 'max_players equal to bot_count was accepted' }

@@ -32,6 +32,14 @@ $script:T2Rc2aMd5 = '6ab4600aa0ea70861f7fe86fae63cf71'
 $script:T2Rc2aName = 'TribesNext_rc2a.exe'
 $script:T2Rc2aId = 'rc2a'
 
+# Roboto's Advanced Bot Maps for Base, v1.2, attached to the TribesNEXT
+# thread. Size and SHA-256 computed from that attachment on 24 December 2026.
+$script:T2AdvBotsUrl = 'https://www.tribesnext.com/forum/uploads/6C135S6IUBWW/advancedbotmapsforbasemod-v1-2.zip'
+$script:T2AdvBotsSize = [int64]40682210
+$script:T2AdvBotsSha256 = 'c5d6f2fea23a205c79ab62972196f17f46ece5902c3de321f255c51d473d3f49'
+$script:T2AdvBotsName = 'advancedbotmapsforbasemod-v1-2.zip'
+$script:T2AdvBotsMarker = 'advbasebots-v1.2'
+
 $script:ServerConf = @{}
 $script:LocalConf = @{}
 
@@ -238,6 +246,54 @@ function Get-T2BotDifficulty {
     return ('{0}.{1:00}' -f [int]$whole, $frac)
 }
 
+function Get-T2BotPack {
+    $raw = (Get-T2ServerValue 'bot_pack' 'advbasebots').ToLowerInvariant()
+    if ($raw -eq 'stock' -or $raw -eq 'base') { return 'stock' }
+    if ($raw -eq 'advbasebots' -or $raw -eq 'advanced') { return 'advbasebots' }
+    throw 'bot_pack must be advbasebots or stock.'
+}
+
+function Get-T2ModName {
+    if ((Get-T2BotPack) -eq 'advbasebots') { return 'advbasebots' }
+    return 'base'
+}
+
+function Get-T2BotDifficultyMin {
+    $skill = [int](Get-T2ServerValue 'bot_skill' '5')
+    $low = $skill - 2
+    if ($low -lt 0) { $low = 0 }
+    return (Get-T2BotDifficulty $low)
+}
+
+function Get-T2BotDifficultyMax {
+    $skill = [int](Get-T2ServerValue 'bot_skill' '5')
+    $high = $skill + 1
+    if ($high -gt 7) { $high = 7 }
+    return (Get-T2BotDifficulty $high)
+}
+
+function Get-T2BotProfiles {
+    $names = @(
+        'Storm', 'Havoc', 'Razor', 'Viper', 'Ghost', 'Frost', 'Blitz', 'Hawk',
+        'Wolf', 'Ridge', 'SkiSun', 'FlagRun', 'GenCamp', 'Mortar', 'Shrike', 'Tailgun',
+        'Repair', 'Sensor', 'Capper', 'Chase', 'Turtle', 'Llama', 'Heavy', 'Scout'
+    )
+    $voices = @('Male1', 'Male2', 'Female1', 'Female2', 'Bioderm')
+    $lines = New-Object System.Collections.Generic.List[string]
+    for ($i = 0; $i -lt $names.Count; $i++) {
+        $skill = 0.48 + (($i % 8) * 0.06)
+        $offense = 0.25 + (($i % 6) * 0.12)
+        $voice = $voices[$i % $voices.Count]
+        $pitch = ('{0:0.00}' -f (0.90 + (($i % 5) * 0.05)))
+        $lines.Add(('$BotProfile[{0}, name] = "{1}";' -f $i, $names[$i]))
+        $lines.Add(('$BotProfile[{0}, skill] = {1:0.00};' -f $i, $skill))
+        $lines.Add(('$BotProfile[{0}, offense] = {1:0.00};' -f $i, $offense))
+        $lines.Add(('$BotProfile[{0}, voice] = "{1}";' -f $i, $voice))
+        $lines.Add(('$BotProfile[{0}, voicePitch] = {1};' -f $i, $pitch))
+    }
+    return ($lines -join "`n")
+}
+
 function Test-T2TorqueText {
     param([string]$Label, [string]$Value)
     if (-not $Value) { throw "$Label is empty." }
@@ -248,9 +304,11 @@ function Test-T2TorqueText {
 
 function Test-T2ServerConf {
     $port = [int](Get-T2ServerValue 'port' '28000')
-    $skill = Get-T2ServerValue 'bot_skill' '4'
-    $bots = [int](Get-T2ServerValue 'bot_count' '8')
-    $maxPlayers = [int](Get-T2ServerValue 'max_players' '12')
+    $skill = Get-T2ServerValue 'bot_skill' '5'
+    $bots = [int](Get-T2ServerValue 'bot_count' '16')
+    $maxPlayers = [int](Get-T2ServerValue 'max_players' '20')
+    $pack = Get-T2ServerValue 'bot_pack' 'advbasebots'
+    $chatter = Get-T2ServerValue 'bot_chatter' 'true'
     $name = Get-T2ServerValue 'server_name' 'Home CTF'
     $mtype = Get-T2ServerValue 'mission_type' 'CTF'
     $timeLimit = [int](Get-T2ServerValue 'time_limit' '30')
@@ -261,6 +319,8 @@ function Test-T2ServerConf {
     if ($maxPlayers -lt 1 -or $maxPlayers -gt 64) { throw 'max_players must be from 1 to 64.' }
     if ($timeLimit -lt 0 -or $timeLimit -gt 999) { throw 'time_limit must be a whole number of minutes.' }
     if ($damage -ne '0' -and $damage -ne '1') { throw 'team_damage must be 0 or 1.' }
+    if ($pack -notmatch '^(advbasebots|advanced|stock|base)$') { throw 'bot_pack must be advbasebots or stock.' }
+    if ($chatter -notmatch '^(1|0|true|false|yes|no|on|off)$') { throw 'bot_chatter must be true or false.' }
     Test-T2TorqueText 'server_name' $name
     if ($mtype -notmatch '^[A-Za-z0-9_]+$') { throw 'mission_type must be letters, numbers, or underscores.' }
     if (-not (Get-T2FirstMap (Get-T2ServerValue 'maps' ''))) { throw 'maps is empty.' }
@@ -280,7 +340,7 @@ function Get-T2FilledTemplate {
     Test-T2ServerConf
     $text = Get-Content -Raw -LiteralPath $TemplatePath
     $maps = Get-T2ServerValue 'maps' ''
-    $bots = [int](Get-T2ServerValue 'bot_count' '8')
+    $bots = [int](Get-T2ServerValue 'bot_count' '16')
     $enabled = '0'
     if ($bots -gt 0) { $enabled = '1' }
     $advertise = 'false'
@@ -293,25 +353,35 @@ function Get-T2FilledTemplate {
         $beat = '5'
         $online = 'true'
     }
+    $chatter = 'true'
+    $disableChat = '0'
+    if (-not (Test-T2True (Get-T2ServerValue 'bot_chatter' 'true'))) {
+        $chatter = 'false'
+        $disableChat = '1'
+    }
     $replacements = @{
-        '__SERVER_NAME__'    = (Get-T2ServerValue 'server_name' 'Home CTF')
-        '__PORT__'           = (Get-T2ServerValue 'port' '28000')
-        '__MAX_PLAYERS__'    = (Get-T2ServerValue 'max_players' '12')
-        '__BOT_COUNT__'      = "$bots"
-        '__BOTS_ENABLED__'   = $enabled
-        '__BOT_DIFFICULTY__' = (Get-T2BotDifficulty ([int](Get-T2ServerValue 'bot_skill' '4')))
-        '__START_MAP__'      = (Get-T2FirstMap $maps)
-        '__MISSION_TYPE__'   = (Get-T2ServerValue 'mission_type' 'CTF')
-        '__TIME_LIMIT__'     = (Get-T2ServerValue 'time_limit' '30')
-        '__TEAM_DAMAGE__'    = (Get-T2ServerValue 'team_damage' '0')
-        '__ADMIN_PASSWORD__' = (Get-T2LocalValue 'ADMIN_PASSWORD')
-        '__GAME_PASSWORD__'  = (Get-T2LocalValue 'GAME_PASSWORD')
-        '__TN_MASTER__'      = $master
-        '__TN_BEAT__'        = $beat
-        '__PLAYING_ONLINE__' = $online
-        '__ADVERTISE__'      = $advertise
-        '__MAP_COUNT__'      = "$(Get-T2MapCount $maps)"
-        '__MAP_LINES__'      = (Get-T2MapLines $maps)
+        '__SERVER_NAME__'         = (Get-T2ServerValue 'server_name' 'Home CTF')
+        '__PORT__'                = (Get-T2ServerValue 'port' '28000')
+        '__MAX_PLAYERS__'         = (Get-T2ServerValue 'max_players' '20')
+        '__BOT_COUNT__'           = "$bots"
+        '__BOTS_ENABLED__'        = $enabled
+        '__BOT_DIFFICULTY_MIN__'  = (Get-T2BotDifficultyMin)
+        '__BOT_DIFFICULTY_MAX__'  = (Get-T2BotDifficultyMax)
+        '__AI_DISABLE_CHAT__'     = $disableChat
+        '__BOT_CHATTER__'         = $chatter
+        '__BOT_PROFILES__'        = (Get-T2BotProfiles)
+        '__START_MAP__'           = (Get-T2FirstMap $maps)
+        '__MISSION_TYPE__'        = (Get-T2ServerValue 'mission_type' 'CTF')
+        '__TIME_LIMIT__'          = (Get-T2ServerValue 'time_limit' '30')
+        '__TEAM_DAMAGE__'         = (Get-T2ServerValue 'team_damage' '0')
+        '__ADMIN_PASSWORD__'      = (Get-T2LocalValue 'ADMIN_PASSWORD')
+        '__GAME_PASSWORD__'       = (Get-T2LocalValue 'GAME_PASSWORD')
+        '__TN_MASTER__'           = $master
+        '__TN_BEAT__'             = $beat
+        '__PLAYING_ONLINE__'      = $online
+        '__ADVERTISE__'           = $advertise
+        '__MAP_COUNT__'           = "$(Get-T2MapCount $maps)"
+        '__MAP_LINES__'           = (Get-T2MapLines $maps)
     }
     foreach ($key in $replacements.Keys) {
         $text = $text.Replace($key, [string]$replacements[$key])
@@ -329,6 +399,14 @@ function Get-T2BaseDir {
     return $base
 }
 
+function Get-T2ModDir {
+    param([string]$GameDir)
+    if ((Get-T2BotPack) -eq 'advbasebots') {
+        return (Join-Path $GameDir 'advbasebots')
+    }
+    return (Get-T2BaseDir $GameDir)
+}
+
 function Write-T2RenderedFiles {
     param([Parameter(Mandatory = $true)][string]$GameDir)
     if (-not (Get-T2LocalValue 'ADMIN_PASSWORD') -or -not (Get-T2LocalValue 'GAME_PASSWORD')) {
@@ -342,7 +420,7 @@ function Write-T2RenderedFiles {
         $prefsTemplate = Join-Path $root 'config\ServerPrefs.cs.template'
         $autoTemplate = Join-Path $root 'config\autoexec.cs.template'
     }
-    $base = Get-T2BaseDir $GameDir
+    $base = Get-T2ModDir $GameDir
     $prefsDir = Join-Path $base 'prefs'
     $autoDir = Join-Path $base 'scripts\autoexec'
     New-Item -ItemType Directory -Force -Path $prefsDir, $autoDir | Out-Null
@@ -357,8 +435,9 @@ function Write-T2RenderedFiles {
 function Get-T2LaunchArgs {
     $map = Get-T2FirstMap (Get-T2ServerValue 'maps' '')
     $type = Get-T2ServerValue 'mission_type' 'CTF'
-    $bots = Get-T2ServerValue 'bot_count' '8'
-    $launch = "-dedicated -mod base -mission $map $type -bot $bots"
+    $bots = Get-T2ServerValue 'bot_count' '16'
+    $mod = Get-T2ModName
+    $launch = "-dedicated -mod $mod -mission $map $type -bot $bots"
     if (Test-T2True (Get-T2ServerValue 'advertise' 'false')) {
         $launch = "-online $launch"
     }
@@ -370,7 +449,7 @@ function Write-T2JoinScript {
     $pass = Get-T2LocalValue 'GAME_PASSWORD'
     Test-T2TorqueText 'game password' $pass
     $address = '127.0.0.1:{0}' -f (Get-T2ServerValue 'port' '28000')
-    $base = Get-T2BaseDir $GameDir
+    $base = Get-T2ModDir $GameDir
     $autoDir = Join-Path $base 'scripts\autoexec'
     New-Item -ItemType Directory -Force -Path $autoDir | Out-Null
     $file = Join-Path $autoDir 'zz-join-local.cs'
@@ -465,6 +544,61 @@ function Get-T2VerifiedFile {
     }
     if (Test-Path -LiteralPath $Destination) { Remove-Item -LiteralPath $Destination -Force }
     throw "Could not download $(Split-Path -Leaf $Destination) from $Url."
+}
+
+function Get-T2AdvBotsMarkerPath {
+    param([string]$Root)
+    return (Join-Path $Root 'advbasebots\tribes2-server-botpack.txt')
+}
+
+function Test-T2AdvBotsPresent {
+    param([string]$Root)
+    $marker = Get-T2AdvBotsMarkerPath $Root
+    if (-not (Test-Path -LiteralPath $marker)) { return $false }
+    $id = (Get-Content -LiteralPath $marker -TotalCount 1).Trim()
+    if ($id -ne $script:T2AdvBotsMarker) { return $false }
+    return (Test-Path -LiteralPath (Join-Path $Root 'advbasebots\morebots.vl2'))
+}
+
+function Install-T2AdvBotPack {
+    param([Parameter(Mandatory = $true)][string]$GameDir)
+    if ((Get-T2BotPack) -ne 'advbasebots') {
+        Write-T2Log 'bot_pack=stock. Leaving the original Base bots in place.'
+        return
+    }
+    if (Test-T2AdvBotsPresent $GameDir) {
+        Write-T2Log 'Advanced Bot Maps v1.2 is already installed.'
+        return
+    }
+    $cache = Join-Path (Get-T2ProjectRoot) 'cache'
+    if ($env:T2_CACHE_DIR) { $cache = $env:T2_CACHE_DIR }
+    $archive = Join-Path $cache $script:T2AdvBotsName
+    Write-T2Log 'Downloading Advanced Bot Maps for Base v1.2 from the TribesNEXT attachment.'
+    Get-T2VerifiedFile -Destination $archive -Size $script:T2AdvBotsSize -Sha256 $script:T2AdvBotsSha256 -Url $script:T2AdvBotsUrl
+    $stage = Join-Path ([System.IO.Path]::GetTempPath()) ("t2-advbots-" + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path $stage | Out-Null
+    try {
+        Expand-Archive -LiteralPath $archive -DestinationPath $stage -Force
+        $src = Join-Path $stage 'Tribes2InstallFolder\GameData\advbasebots'
+        if (-not (Test-Path -LiteralPath $src)) {
+            throw 'The bot pack zip did not contain GameData\advbasebots.'
+        }
+        $dest = Join-Path $GameDir 'advbasebots'
+        if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+        New-Item -ItemType Directory -Force -Path $dest | Out-Null
+        Copy-Item -Path (Join-Path $src '*') -Destination $dest -Recurse -Force
+        # The pack ships a full ClientPrefs dump and its own ServerPrefs.
+        # Keep the maps and AI scripts. This setup writes ServerPrefs itself.
+        $prefs = Join-Path $dest 'prefs'
+        if (Test-Path -LiteralPath (Join-Path $prefs 'ClientPrefs.cs')) {
+            Remove-Item -LiteralPath (Join-Path $prefs 'ClientPrefs.cs') -Force
+        }
+        Set-Content -LiteralPath (Get-T2AdvBotsMarkerPath $GameDir) -Value $script:T2AdvBotsMarker -Encoding ascii
+        Write-T2Log "Installed Advanced Bot Maps into $dest"
+    }
+    finally {
+        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+    }
 }
 
 function Get-T2PatchMarkerPath {

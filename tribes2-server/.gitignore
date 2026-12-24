@@ -16,6 +16,7 @@ game/
 *.dll
 *.vl2
 *.vl2.bak
+advancedbotmapsforbasemod*
 *.dso
 *.cs.dso
 tribes2gsi*
