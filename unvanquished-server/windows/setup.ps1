@@ -252,7 +252,9 @@ $script:LocalConf['UNV_INSTALL'] = $destination
 Write-UnvLocalEnv -Path $envFile
 
 Read-UnvConfFile -Path (Join-Path $configDir 'server.conf') -Target $script:ServerConf
+Install-UnvCommunityMaps -GameDir $destination
 Write-UnvRenderedFiles -GameDir $destination | Out-Null
+Write-UnvClientFiles -GameDir $destination
 $serverExe = Get-UnvWindowsServer $destination
 $clientExe = Get-UnvWindowsClient $destination
 Install-UnvFirewall -ExePath $serverExe

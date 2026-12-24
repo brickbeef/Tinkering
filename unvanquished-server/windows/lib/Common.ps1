@@ -169,13 +169,162 @@ function Get-UnvMapList {
     return $list
 }
 
+function Get-UnvCommunityCatalogPath {
+    $path = Join-Path (Get-UnvConfigDir) 'community-maps.tsv'
+    if (Test-Path -LiteralPath $path) { return $path }
+    $fallback = Join-Path (Get-UnvProjectRoot) 'config\community-maps.tsv'
+    if (Test-Path -LiteralPath $fallback) { return $fallback }
+    throw 'Missing community-maps.tsv'
+}
+
+function Get-UnvCommunityCatalog {
+    $rows = New-Object System.Collections.Generic.List[object]
+    foreach ($line in Get-Content -LiteralPath (Get-UnvCommunityCatalogPath)) {
+        $trimmed = $line.TrimEnd("`r")
+        if ($trimmed -match '^\s*#' -or $trimmed -match '^\s*$') { continue }
+        $parts = $trimmed -split "`t"
+        if ($parts.Count -lt 6) { throw "Bad community map row: $trimmed" }
+        $deps = @()
+        if ($parts.Count -ge 7 -and $parts[6].Trim()) {
+            $deps = @($parts[6].Trim() -split '\s+')
+        }
+        $rows.Add([pscustomobject]@{
+            Kind     = $parts[0]
+            Name     = $parts[1]
+            FileName = $parts[2]
+            Url      = $parts[3]
+            Size     = [int64]$parts[4]
+            Sha256   = $parts[5].ToLowerInvariant()
+            Deps     = $deps
+        })
+    }
+    return $rows
+}
+
+function Test-UnvCommunityMapsEnabled {
+    return (Test-UnvTrue (Get-UnvServerValue 'community_maps' 'true'))
+}
+
+function Get-UnvSquadMode {
+    $mode = (Get-UnvServerValue 'bot_squad_mode' 'mixed').Trim().ToLowerInvariant()
+    if ($mode -ne 'mixed' -and $mode -ne 'uniform') {
+        throw 'bot_squad_mode must be mixed or uniform.'
+    }
+    return $mode
+}
+
+function Get-UnvGameplayMode {
+    $mode = (Get-UnvServerValue 'gameplay_mode' 'vampire').Trim().ToLowerInvariant()
+    if ($mode -ne 'vampire' -and $mode -ne 'mining') {
+        throw 'gameplay_mode must be vampire or mining.'
+    }
+    return $mode
+}
+
+function Get-UnvGameplayCvars {
+    param([string]$Mode)
+    if ($Mode -eq 'mining') {
+        return @(
+            'set g_BPVampire off'
+            'set g_maxMiners -1'
+            'set g_BPBudgetPerMiner 50'
+            'set g_BPInitialBudget 80'
+        ) -join "`n"
+    }
+    return @(
+        'set g_BPVampire on'
+        'set g_maxMiners 1'
+        'set g_BPBudgetPerMiner 0'
+        'set g_BPInitialBudget 120'
+    ) -join "`n"
+}
+
+function Get-UnvHumanBotNames {
+    return @('Brick', 'Beef', 'PubCrawl', 'LanLord', 'Fragbait', 'Campfire', 'OldSchool', 'NightShift', 'BarFly', 'QuarterUp', 'MousePad', 'PingLord', 'StackHouse', 'AfterHours')
+}
+
+function Get-UnvAlienBotNames {
+    return @('Skulk', 'Fade', 'Onos', 'HiveMind', 'WallWalk', 'Gorge', 'Lerk', 'Shade', 'Rupture', 'AcidBath', 'EggTimer', 'Carapace', 'Pounce', 'Umbra')
+}
+
+function Get-UnvSquadRoles {
+    param([int]$Count)
+    $roles = New-Object System.Collections.Generic.List[string]
+    if ($Count -le 0) { return $roles }
+    if ($Count -eq 1) {
+        $roles.Add('default')
+        return $roles
+    }
+    $roles.Add('home_build')
+    if ($Count -ge 3) { $roles.Add('home_defend') }
+    while ($roles.Count -lt $Count) { $roles.Add('home_attack') }
+    return $roles
+}
+
+function Get-UnvPkgHasPrefix {
+    param(
+        [string]$PkgDir,
+        [string]$Prefix
+    )
+    if (-not $PkgDir -or -not (Test-Path -LiteralPath $PkgDir)) { return $false }
+    $hits = @(Get-ChildItem -LiteralPath $PkgDir -Filter ($Prefix + '_*.dpk') -File -ErrorAction SilentlyContinue)
+    if ($hits.Count -gt 0) { return $true }
+    $exact = Join-Path $PkgDir ($Prefix + '.dpk')
+    return (Test-Path -LiteralPath $exact)
+}
+
+function Test-UnvCommunityDepsPresent {
+    param(
+        [string]$PkgDir,
+        [string[]]$Deps
+    )
+    foreach ($dep in @($Deps)) {
+        if (-not $dep) { continue }
+        if (-not (Get-UnvPkgHasPrefix -PkgDir $PkgDir -Prefix $dep)) { return $false }
+    }
+    return $true
+}
+
+function Get-UnvPresentCommunityMaps {
+    param([string]$GameDir)
+    $maps = New-Object System.Collections.Generic.List[string]
+    if (-not (Test-UnvCommunityMapsEnabled)) { return $maps }
+    $pkg = Join-Path $GameDir 'pkg'
+    foreach ($row in @(Get-UnvCommunityCatalog)) {
+        if ($row.Kind -ne 'map') { continue }
+        $path = Join-Path $pkg $row.FileName
+        if (-not (Test-Path -LiteralPath $path)) { continue }
+        if (-not (Test-UnvCommunityDepsPresent -PkgDir $pkg -Deps $row.Deps)) { continue }
+        $maps.Add($row.Name)
+    }
+    return $maps
+}
+
+function Get-UnvRotationMaps {
+    param(
+        [string]$Maps,
+        [string]$GameDir
+    )
+    $list = New-Object System.Collections.Generic.List[string]
+    foreach ($map in @(Get-UnvMapList $Maps)) {
+        if (-not $list.Contains($map)) { $list.Add($map) }
+    }
+    if ($GameDir) {
+        foreach ($map in @(Get-UnvPresentCommunityMaps -GameDir $GameDir)) {
+            if (-not $list.Contains($map)) { $list.Add($map) }
+        }
+    }
+    return $list
+}
+
 function Get-UnvMapRotation {
     param(
         [string]$Maps,
         [int]$BotCount,
-        [int]$BotSkill
+        [int]$BotSkill,
+        [string]$GameDir = ''
     )
-    $list = @(Get-UnvMapList $Maps)
+    $list = @(Get-UnvRotationMaps -Maps $Maps -GameDir $GameDir)
     $lines = New-Object System.Collections.Generic.List[string]
     foreach ($map in $list) {
         if ($BotCount -gt 0) {
@@ -191,6 +340,51 @@ function Get-UnvMapRotation {
     return ($lines -join "`n")
 }
 
+function Get-UnvSquadConfig {
+    param([int]$BotCount)
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add('// Generated by unvanquished-server. Assigns mixed filler-bot roles after bot fill.')
+    $lines.Add('// bot fill still owns team size, so a joining person still replaces a filler bot.')
+    if ($BotCount -le 0 -or (Get-UnvSquadMode) -ne 'mixed') {
+        $lines.Add('// bot_squad_mode=uniform leaves every bot on default.bt.')
+        return ($lines -join "`n")
+    }
+    $roles = @(Get-UnvSquadRoles -Count $BotCount)
+    $humans = @(Get-UnvHumanBotNames)
+    $aliens = @(Get-UnvAlienBotNames)
+    for ($i = 0; $i -lt $BotCount; $i++) {
+        $lines.Add(('bot behavior {0} {1}' -f $humans[$i], $roles[$i]))
+        $lines.Add(('bot behavior {0} {1}' -f $aliens[$i], $roles[$i]))
+    }
+    return ($lines -join "`n")
+}
+
+function Get-UnvMapDefaultConfig {
+    param([int]$BotCount)
+    $humanNames = @(Get-UnvHumanBotNames)
+    $alienNames = @(Get-UnvAlienBotNames)
+    if ((Get-UnvSquadMode) -eq 'mixed' -and $BotCount -gt 0) {
+        $humanNames = @($humanNames[0..($BotCount - 1)])
+        $alienNames = @($alienNames[0..($BotCount - 1)])
+    }
+    $humanQuoted = ($humanNames | ForEach-Object { '"{0}"' -f $_ }) -join ' '
+    $alienQuoted = ($alienNames | ForEach-Object { '"{0}"' -f $_ }) -join ' '
+    $squad = '// uniform squads keep default.bt'
+    if ((Get-UnvSquadMode) -eq 'mixed' -and $BotCount -gt 0) {
+        $squad = @(
+            '// Mixed roles after filler bots spawn. delay is the 0.56.2 timer command.'
+            'delay squad1 6s exec squad.cfg'
+            'delay squad2 20s exec squad.cfg'
+        ) -join "`n"
+    }
+    $template = [System.IO.File]::ReadAllText((Get-UnvTemplatePath 'map-default.cfg'))
+    $text = $template.Replace('__SQUAD_COMMANDS__', $squad)
+    $text = [regex]::Replace($text, '(?m)^bot names humans .*$', ('bot names humans {0}' -f $humanQuoted))
+    $text = [regex]::Replace($text, '(?m)^bot names aliens .*$', ('bot names aliens {0}' -f $alienQuoted))
+    if ($text.Contains('__')) { throw 'A generated file still has an unfilled placeholder.' }
+    return $text
+}
+
 function Test-UnvServerConf {
     $port = 0
     $clients = 0
@@ -204,6 +398,7 @@ function Test-UnvServerConf {
     $hostName = Get-UnvServerValue 'join_host' '127.0.0.1'
     $advertise = Get-UnvServerValue 'advertise' 'false'
     $lanOnly = Get-UnvServerValue 'lan_only' 'true'
+    $community = Get-UnvServerValue 'community_maps' 'true'
     if ($port -lt 1 -or $port -gt 65535) { throw 'port must be a number from 1 to 65535.' }
     if ($clients -lt 2 -or $clients -gt 64) { throw 'max_clients must be from 2 to 64.' }
     if ($bots -lt 0 -or $bots -gt 31) { throw 'bot_count must be a whole number from 0 to 31.' }
@@ -211,6 +406,10 @@ function Test-UnvServerConf {
     if ($bots -gt 0 -and ($skill -lt 1 -or $skill -gt 9)) { throw 'bot_skill must be a whole number from 1 to 9.' }
     if ($advertise -notmatch '^(1|0|true|false|yes|no|on|off)$') { throw 'advertise must be true or false.' }
     if ($lanOnly -notmatch '^(1|0|true|false|yes|no|on|off)$') { throw 'lan_only must be true or false.' }
+    if ($community -notmatch '^(1|0|true|false|yes|no|on|off)$') { throw 'community_maps must be true or false.' }
+    [void](Get-UnvSquadMode)
+    [void](Get-UnvGameplayMode)
+    if ((Get-UnvSquadMode) -eq 'mixed' -and $bots -gt 14) { throw 'bot_squad_mode=mixed needs bot_count 14 or lower so every bot has a reserved name.' }
     Test-UnvText 'server_name' $name
     if ($name.Length -gt 60) { throw 'server_name is too long.' }
     if ($hostName -notmatch '^[A-Za-z0-9.-]+$') { throw 'join_host must be a hostname or an IPv4 address.' }
@@ -271,6 +470,7 @@ function Write-UnvRenderedFiles {
     elseif (-not (Test-UnvTrue (Get-UnvServerValue 'lan_only' 'true'))) {
         $scope = '2'
     }
+    $gameplay = Get-UnvGameplayMode
     $shared = @{
         '__PORT__'            = (Get-UnvServerValue 'port' '27960')
         '__MAX_CLIENTS__'     = (Get-UnvServerValue 'max_clients' '16')
@@ -282,7 +482,9 @@ function Write-UnvRenderedFiles {
         '__BOT_COUNT__'       = "$bots"
         '__BOT_SKILL__'       = "$skill"
         '__START_MAP__'       = $maps[0]
-        '__MAP_ROTATION__'    = (Get-UnvMapRotation -Maps (Get-UnvServerValue 'maps' '') -BotCount $bots -BotSkill $skill)
+        '__MAP_ROTATION__'    = (Get-UnvMapRotation -Maps (Get-UnvServerValue 'maps' '') -BotCount $bots -BotSkill $skill -GameDir $GameDir)
+        '__GAMEPLAY_MODE__'   = $gameplay
+        '__GAMEPLAY_CVARS__'  = (Get-UnvGameplayCvars -Mode $gameplay)
     }
     $homePath = Get-UnvHomePath -GameDir $GameDir -Name 'home-server'
     $configDir = Join-Path $homePath 'config'
@@ -306,8 +508,22 @@ function Write-UnvRenderedFiles {
     $rotation = Get-UnvFilledTemplate -TemplatePath (Get-UnvTemplatePath 'maprotation.cfg.template') -Values $shared
     [System.IO.File]::WriteAllText((Join-Path $configDir 'server.cfg'), $init, $utf8)
     [System.IO.File]::WriteAllText((Join-Path $gameCfg 'maprotation.cfg'), $rotation, $utf8)
-    Copy-Item -LiteralPath (Get-UnvTemplatePath 'map-default.cfg') -Destination (Join-Path $mapCfg 'default.cfg') -Force
+    [System.IO.File]::WriteAllText((Join-Path $configDir 'squad.cfg'), ((Get-UnvSquadConfig -BotCount $bots) + "`n"), $utf8)
+    [System.IO.File]::WriteAllText((Join-Path $mapCfg 'default.cfg'), ((Get-UnvMapDefaultConfig -BotCount $bots) + "`n"), $utf8)
     Copy-Item -LiteralPath (Get-UnvTemplatePath 'default.bt') -Destination (Join-Path $botsDir 'default.bt') -Force
+    foreach ($tree in @('chatter.bt', 'home_attack.bt', 'home_defend.bt', 'home_build.bt', 'home_follow.bt')) {
+        Copy-Item -LiteralPath (Get-UnvTemplatePath $tree) -Destination (Join-Path $botsDir $tree) -Force
+    }
+}
+
+function Write-UnvClientFiles {
+    param([Parameter(Mandatory = $true)][string]$GameDir)
+    $homePath = Get-UnvHomePath -GameDir $GameDir -Name 'home-client'
+    $configDir = Join-Path $homePath 'config'
+    if (-not (Test-Path -LiteralPath $configDir)) {
+        New-Item -ItemType Directory -Force -Path $configDir | Out-Null
+    }
+    Copy-Item -LiteralPath (Get-UnvTemplatePath 'bot-orders.cfg') -Destination (Join-Path $configDir 'bot-orders.cfg') -Force
 }
 
 function Get-UnvCacheDir {
@@ -440,4 +656,47 @@ function Test-UnvMapPresent {
     if (-not (Test-Path -LiteralPath $pkg)) { return $false }
     $hits = @(Get-ChildItem -LiteralPath $pkg -Filter ("map-{0}_*.dpk" -f $Map) -File -ErrorAction SilentlyContinue)
     return ($hits.Count -gt 0)
+}
+
+function Test-UnvCommunityFile {
+    param(
+        [string]$Path,
+        [int64]$Size,
+        [string]$Sha256
+    )
+    if (-not (Test-Path -LiteralPath $Path)) { return $false }
+    if ((Get-Item -LiteralPath $Path).Length -ne $Size) { return $false }
+    return ((Get-UnvFileHashHex -Path $Path -Algorithm SHA256) -eq $Sha256.ToLowerInvariant())
+}
+
+function Install-UnvCommunityMaps {
+    param([Parameter(Mandatory = $true)][string]$GameDir)
+    if (-not (Test-UnvCommunityMapsEnabled)) {
+        Write-UnvLog 'community_maps=false. Stock maps only.'
+        return
+    }
+    $pkg = Join-Path $GameDir 'pkg'
+    if (-not (Test-Path -LiteralPath $pkg)) {
+        New-Item -ItemType Directory -Force -Path $pkg | Out-Null
+    }
+    foreach ($row in @(Get-UnvCommunityCatalog)) {
+        $dest = Join-Path $pkg $row.FileName
+        if (Test-UnvCommunityFile -Path $dest -Size $row.Size -Sha256 $row.Sha256) {
+            Write-UnvLog "Using cached $($row.FileName)"
+            continue
+        }
+        if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force }
+        try {
+            Invoke-UnvDownload -Url $row.Url -Destination $dest
+            if (Test-UnvCommunityFile -Path $dest -Size $row.Size -Sha256 $row.Sha256) {
+                Write-UnvLog "Installed $($row.FileName)"
+                continue
+            }
+            Write-UnvLog "Warning: $($row.FileName) failed the checksum. Skipping it."
+        }
+        catch {
+            Write-UnvLog "Warning: could not download $($row.FileName). $($_.Exception.Message)"
+        }
+        if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force }
+    }
 }

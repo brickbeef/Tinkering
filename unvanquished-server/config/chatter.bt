@@ -1,0 +1,44 @@
+// Shared home-server chatter. Always returns STATUS_FAILURE so a say never skips a fight.
+decorator return ( STATUS_FAILURE )
+{
+ selector
+ {
+ sequence
+ {
+ condition team == TEAM_HUMANS && aliveTime > 45000 && random < 0.00018
+ selector
+ {
+ condition random < 0.34
+ {
+ action say( "need a body on the armoury", SAY_TEAM )
+ }
+ condition random < 0.67
+ {
+ action say( "push their spawn when you can", SAY_TEAM )
+ }
+ action say( "reactor still standing, keep it that way", SAY_TEAM )
+ }
+ }
+ sequence
+ {
+ condition team == TEAM_ALIENS && aliveTime > 45000 && random < 0.00018
+ selector
+ {
+ condition random < 0.34
+ {
+ action say( "eggs first, then we hunt", SAY_TEAM )
+ }
+ condition random < 0.67
+ {
+ action say( "someone evolve, we need a bigger bite", SAY_TEAM )
+ }
+ action say( "keep the overmind standing", SAY_TEAM )
+ }
+ }
+ sequence
+ {
+ condition aliveTime > 60000 && random < 0.00004
+ action say( "good fight", SAY_ALL )
+ }
+ }
+}

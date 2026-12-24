@@ -1,0 +1,6 @@
+// Mixed-squad builder. Stock build.bt plus the home-server chatter.
+selector
+{
+ behavior chatter
+ behavior build
+}
