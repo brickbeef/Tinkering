@@ -1,0 +1,6 @@
+// Mixed-squad defender. Stock defend.bt plus the home-server chatter.
+selector
+{
+ behavior chatter
+ behavior defend
+}

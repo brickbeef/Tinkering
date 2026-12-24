@@ -1,0 +1,6 @@
+// Mixed-squad fighter. Stock attack.bt plus the home-server chatter.
+selector
+{
+ behavior chatter
+ behavior attack
+}

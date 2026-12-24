@@ -150,7 +150,10 @@ install_runtime() {
   local root
   root=$(unv_project_root)
   cp -f -- "$root/config/server.cfg.template" "$root/config/maprotation.cfg.template" \
-    "$root/config/map-default.cfg" "$root/config/default.bt" "$runtime/config/"
+    "$root/config/map-default.cfg" "$root/config/default.bt" "$root/config/chatter.bt" \
+    "$root/config/home_attack.bt" "$root/config/home_defend.bt" "$root/config/home_build.bt" \
+    "$root/config/home_follow.bt" "$root/config/bot-orders.cfg" "$root/config/community-maps.tsv" \
+    "$runtime/config/"
   if [[ ! -f $runtime/config/server.conf ]]; then
     cp -f -- "$root/config/server.conf" "$runtime/config/server.conf"
   fi
@@ -252,8 +255,10 @@ main() {
   chmod 640 "$config_dir/local.env"
 
   unv_load_conf_file "$config_dir/server.conf" server
+  unv_install_community_maps "$dest"
   unv_render_files "$dest"
-  chown -R unvanquished:"$group" "$dest/home-server" || true
+  unv_write_client_files "$dest"
+  chown -R unvanquished:"$group" "$dest/home-server" "$dest/home-client" "$dest/pkg" || true
 
   write_unit unvanquished "$group" "$dest" "$config_dir" "$runtime/linux/start-server.sh"
 

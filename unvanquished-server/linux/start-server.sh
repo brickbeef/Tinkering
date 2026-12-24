@@ -39,6 +39,12 @@ done <<<"$maps_text"
 if [[ -n $missing ]]; then
   unv_die "These maps are not in pkg: ${missing% }"
 fi
+while IFS= read -r map; do
+  [[ -n $map ]] || continue
+  if ! unv_map_present "$install" "$map"; then
+    unv_log "Community map $map is listed but its package is missing. Leaving it out of this start."
+  fi
+done < <(unv_present_community_maps "$install")
 
 home=$(unv_home_path "$install" home-server)
 port=$(unv_cfg port 27960)

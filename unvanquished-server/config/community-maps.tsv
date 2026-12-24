@@ -1,0 +1,16 @@
+# Verified Unvanquished community packages. Checked on 24 December 2026.
+# Columns: kind, map or dep name, filename, URL, bytes, SHA-256, space-separated DEPS.
+# Stock 0.56.2 pkg already contains tex-common, res-ambient, tex-ex, tex-exm, tex-trak5, and tex-pk02.
+dep	res-tremulous	res-tremulous_1.2.3.dpk	https://gg.illwieckz.net/dl/unvanquished/pkg/res-tremulous_1.2.3.dpk	24055721	c54f5ba99837b056acd112498ace6d989067491948e3d6f78eff1f5ba12dcbff	tex-common res-ambient
+map	atcshd	map-atcshd_1.2.2.dpk	https://gg.illwieckz.net/dl/unvanquished/pkg/map-atcshd_1.2.2.dpk	9298999	7c6a1fb9b3b4d319a66ee6b7a208aa61f99de1a3e87d7ee6f93fdc63e9e4d20a	
+map	arachnid2	map-arachnid2_1.2.2.dpk	https://gg.illwieckz.net/dl/unvanquished/pkg/map-arachnid2_1.2.2.dpk	23314797	2f04d6dc90f8708312a83f8ce12ce5d21e1ef9c75b47ef1cc8af7e7aed73c877	res-tremulous tex-ex tex-exm tex-trak5 tex-pk02
+map	karith	map-karith_1.2.2.dpk	https://gg.illwieckz.net/dl/unvanquished/pkg/map-karith_1.2.2.dpk	4208852	ac6e158d4b7bfe4cc8c6d14425a9328c3488aee18af75d2b1afc4cd03ef307b7	res-tremulous
+map	nexus6	map-nexus6_1.2.3.dpk	https://gg.illwieckz.net/dl/unvanquished/pkg/map-nexus6_1.2.3.dpk	11228415	3f9f9ccc8733ccede77d4d77196da3a0de835252b29329086910f616e6b038e0	res-tremulous
+map	niveus	map-niveus_1.2.2.dpk	https://gg.illwieckz.net/dl/unvanquished/pkg/map-niveus_1.2.2.dpk	5536459	4b2e086af6db33cc6cd56ca5884b1794ddd8a7a354f3b5678cbc0f840b5e6768	res-tremulous
+map	transit	map-transit_1.2.2.dpk	https://gg.illwieckz.net/dl/unvanquished/pkg/map-transit_1.2.2.dpk	5038357	49e0ec0781c0aadcd66b8a1344b64d26f3b6805717c7c892a5930ad2f65d00db	res-tremulous
+map	tremor	map-tremor_1.2.3.dpk	https://gg.illwieckz.net/dl/unvanquished/pkg/map-tremor_1.2.3.dpk	3555553	66081bd423a2efde3fd1eb9b9ddbbf8bf0141c5bb7834830d53b071964c6f552	res-tremulous
+map	uncreation	map-uncreation_1.2.2.dpk	https://gg.illwieckz.net/dl/unvanquished/pkg/map-uncreation_1.2.2.dpk	5142459	67bf20cdff6443fb467431562f7f305174751ba78328a247567a4ff71b22fffc	res-tremulous
+map	citadel	map-citadel_0+0.dpk	https://users.unvanquished.net/~kai/bunker/pkg/map-citadel_0+0.dpk	6090470	99e0a990d20a1d48b80dd3acda816f4aeadd31fdcda461fbf5777fa6c71bbc96	res-tremulous
+map	eden	map-eden_1+b3.dpk	https://users.unvanquished.net/~kai/bunker/pkg/map-eden_1+b3.dpk	7849212	26a1b297a0133c3a7672c52d5727ca421c2d91f22cc71b8bdc3ef56bd8cb8ed7	res-tremulous
+map	nano	map-nano_0+0.dpk	https://users.unvanquished.net/~kai/bunker/pkg/map-nano_0+0.dpk	11750369	d5af29c86ca0044e2e429f03367ba5edbf96ec57fb98b5667a51e961844f37f1	res-tremulous
+map	pulse	map-pulse_2+beta3-1.1.0.dpk	https://users.unvanquished.net/~kai/bunker/pkg/map-pulse_2+beta3-1.1.0.dpk	17980684	79194c865d525d72a3d7c73398009f1b85cdb11576aea621362744808ddaf4f5	res-tremulous

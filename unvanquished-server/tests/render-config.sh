@@ -10,11 +10,11 @@ ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 
-cp "$ROOT/config/server.conf" "$tmp/server.conf"
-cp "$ROOT/config/server.cfg.template" "$tmp/server.cfg.template"
-cp "$ROOT/config/maprotation.cfg.template" "$tmp/maprotation.cfg.template"
-cp "$ROOT/config/map-default.cfg" "$tmp/map-default.cfg"
-cp "$ROOT/config/default.bt" "$tmp/default.bt"
+for name in server.conf server.cfg.template maprotation.cfg.template map-default.cfg \
+  default.bt chatter.bt home_attack.bt home_defend.bt home_build.bt home_follow.bt \
+  bot-orders.cfg community-maps.tsv; do
+  cp "$ROOT/config/$name" "$tmp/$name"
+done
 cat >"$tmp/local.env" <<'EOF'
 UNV_INSTALL=/tmp/unv-test
 ADMIN_PASSWORD=AdminPass1234567890
@@ -30,10 +30,14 @@ unv_load_conf_file "$tmp/local.env" local
 
 game=$tmp/game
 unv_render_files "$game"
+unv_write_client_files "$game"
 init=$game/home-server/config/server.cfg
 rotation=$game/home-server/game/maprotation.cfg
 mapcfg=$game/home-server/config/map/default.cfg
+squad=$game/home-server/config/squad.cfg
 bt=$game/home-server/game/bots/default.bt
+orders=$game/home-client/config/bot-orders.cfg
+attack=$game/home-server/game/bots/home_attack.bt
 
 require() {
   grep -q -F -- "$1" "$2" || {
@@ -61,22 +65,49 @@ require 'set g_bot_skillset_budgetAliens 68' "$init"
 require 'set g_bot_grenade 1' "$init"
 require 'set g_bot_firebomb 1' "$init"
 require 'set g_bot_flamer 1' "$init"
+require 'set g_bot_navgen_onDemand 1' "$init"
+require 'preset presets/gameplay/vampire.cfg' "$init"
+require 'set g_BPVampire on' "$init"
+require 'set g_maxMiners 1' "$init"
+require 'set g_BPBudgetPerMiner 0' "$init"
+require 'set g_BPInitialBudget 120' "$init"
 require 'map plat23' "$init"
 require 'bot names clear' "$mapcfg"
-require 'bot names humans' "$mapcfg"
-require 'bot names aliens' "$mapcfg"
+require 'bot names humans "Brick" "Beef" "PubCrawl" "LanLord"' "$mapcfg"
+require 'bot names aliens "Skulk" "Fade" "Onos" "HiveMind"' "$mapcfg"
+require 'delay squad1 6s exec squad.cfg' "$mapcfg"
+require 'bot behavior Brick home_build' "$squad"
+require 'bot behavior Beef home_defend' "$squad"
+require 'bot behavior PubCrawl home_attack' "$squad"
+require 'bot behavior LanLord home_attack' "$squad"
 require 'action say(' "$bt"
 require 'SAY_TEAM' "$bt"
 require 'subroutine_fight_or_flight_humans' "$bt"
+require 'behavior attack' "$attack"
+require 'bind KP_1 "tactic follow 1"' "$orders"
+require 'bind KP_4 "tactic build"' "$orders"
+require 'bind KP_6 "rcon listbots"' "$orders"
+require 'bind KP_8 "rcon navgen missing"' "$orders"
 reject 'set server.private 0' "$init"
 reject 'set sv_networkScope 2' "$init"
 reject '__' "$init"
 reject '__' "$rotation"
+reject '__' "$mapcfg"
 
 require 'bot fill 4 humans 6' "$rotation"
 require 'bot fill 4 aliens 6' "$rotation"
 require 'plat23' "$rotation"
 require 'vega' "$rotation"
+reject 'karith' "$rotation"
+
+mkdir -p -- "$game/pkg"
+printf 'dep\n' >"$game/pkg/res-tremulous_1.2.3.dpk"
+printf 'map\n' >"$game/pkg/map-karith_1.2.2.dpk"
+printf 'map\n' >"$game/pkg/map-atcshd_1.2.2.dpk"
+unv_render_files "$game"
+require 'karith' "$rotation"
+require 'atcshd' "$rotation"
+require 'plat23' "$rotation"
 
 # advertise=true registers with the master server and accepts internet packets.
 sed -i 's/^advertise=false$/advertise=true/' "$tmp/server.conf"
@@ -102,8 +133,26 @@ require 'set g_bot_defaultFill 0' "$init"
 reject 'bot fill 4 humans' "$rotation"
 reject 'bot fill 4 aliens' "$rotation"
 
-# A bad map name is rejected.
+# mining mode, uniform squads, and stock maps only.
 sed -i 's/^bot_count=0$/bot_count=4/' "$tmp/server.conf"
+sed -i 's/^gameplay_mode=vampire$/gameplay_mode=mining/' "$tmp/server.conf"
+sed -i 's/^bot_squad_mode=mixed$/bot_squad_mode=uniform/' "$tmp/server.conf"
+sed -i 's/^community_maps=true$/community_maps=false/' "$tmp/server.conf"
+unv_load_conf_file "$tmp/server.conf" server
+unv_render_files "$game"
+require 'preset presets/gameplay/mining.cfg' "$init"
+require 'set g_BPVampire off' "$init"
+require 'set g_maxMiners -1' "$init"
+require 'set g_BPBudgetPerMiner 50' "$init"
+require 'set g_BPInitialBudget 80' "$init"
+reject 'karith' "$rotation"
+require 'bot names humans "Brick" "Beef" "PubCrawl" "LanLord" "Fragbait"' "$mapcfg"
+reject 'delay squad1' "$mapcfg"
+require 'bot_squad_mode=uniform' "$squad"
+reject 'bot behavior Brick' "$squad"
+
+# A bad map name is rejected.
+sed -i 's/^bot_count=4$/bot_count=4/' "$tmp/server.conf"
 printf 'maps=plat23,bad map\n' >>"$tmp/server.conf"
 unv_load_conf_file "$tmp/server.conf" server
 if ( unv_validate >/dev/null 2>&1 ); then

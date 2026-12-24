@@ -28,6 +28,11 @@ foreach ($map in @(Get-UnvMapList (Get-UnvServerValue 'maps' ''))) {
 if ($missing.Count -gt 0) {
     throw "These maps are not in pkg: $($missing -join ', ')."
 }
+foreach ($map in @(Get-UnvPresentCommunityMaps -GameDir $install)) {
+    if (-not (Test-UnvMapPresent -Root $install -Map $map)) {
+        Write-UnvLog "Community map $map is listed but its package is missing. Leaving it out of this start."
+    }
+}
 $homePath = Get-UnvHomePath -GameDir $install -Name 'home-server'
 $pakPath = Join-Path $install 'pkg'
 $port = Get-UnvServerValue 'port' '27960'

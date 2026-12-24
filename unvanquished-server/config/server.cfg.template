@@ -17,6 +17,13 @@ set g_emptyTeamsSkipMapTime 15
 set g_bot_defaultSkill __BOT_SKILL__
 set g_bot_defaultFill __BOT_COUNT__
 set g_bot_defaultBehavior default
+// Missing navmeshes generate when the first bot is added. 1 does that in the background.
+set g_bot_navgen_onDemand 1
+// Players can order bots with /tactic. build is added so KP_4 can send a builder.
+set g_tacticBehaviors "default, defend, attack, stay_here, follow, build"
+// Official 0.56.2 gameplay preset. preset reads the file from the game packages.
+preset presets/gameplay/__GAMEPLAY_MODE__.cfg
+__GAMEPLAY_CVARS__
 // Skill points for name-seeded extra skills. 0 keeps every bot on the base list.
 // Base skill costs are subtracted first, so 2 or 3 never leaves leftover points.
 // 54 humans / 68 aliens leaves enough at skill 6 for a bot to pick up fast-aim

@@ -50,9 +50,65 @@ Skill breakpoints in 0.56.2, from `g_bot_skillset_baseSkills`:
 
 Human bots buy grenades, firebombs, and flamers. In 0.56.2 those three `g_bot_*` switches default to off.
 
-Each map load runs `home-server/config/map/default.cfg`. That file clears the stock bot names and installs at least 12 pub-style handles per team. The custom `home-server/game/bots/default.bt` keeps the stock combat, building, and healing tree, and adds rare team and all-chat lines. Unvanquished has no bot voice pack, so those lines are text chat.
+Each map load runs `home-server/config/map/default.cfg`. That file clears the stock bot names and installs pub-style handles. The custom `home-server/game/bots/default.bt` keeps the stock combat, building, and healing tree, and adds rare team and all-chat lines. Unvanquished has no bot voice pack, so those lines are text chat.
+
+`bot_squad_mode=mixed` is the default. After `bot fill` puts the filler bots in, the server waits six seconds and runs `bot behavior` so a 4v4 is one builder, one defender, and two fighters on each team. Those roles use `home_build.bt`, `home_defend.bt`, and `home_attack.bt`, which keep the same chatter. `bot fill` still owns team size: when a person joins a team, a filler bot on that team leaves. `bot add` is not used for the squad, because added bots are not fillers and would stay after a person joins. Set `bot_squad_mode=uniform` to leave every bot on `default.bt`. Mixed mode needs `bot_count` of 14 or lower so every bot has a reserved name.
 
 An empty server is already populated. Join does not have to add bots.
+
+## Community maps
+
+`community_maps=true` is the default. Setup downloads these verified packages into the shared `pkg` folder used by both `daemonded` and the Join client (`-pakpath`). A package that is already present and matches its SHA-256 is skipped. If one download fails, setup prints a warning and continues. A map enters the rotation only when its `.dpk` and every package named in that map's `DEPS` file are present.
+
+Checked on 24 December 2026. Every URL below returned HTTP 200. Each `.dpk` was opened and its `DEPS` file was read.
+
+| Map | Package | Bytes | SHA-256 | DEPS |
+| --- | --- | --- | --- | --- |
+| atcshd | [map-atcshd_1.2.2.dpk](https://gg.illwieckz.net/dl/unvanquished/pkg/map-atcshd_1.2.2.dpk) | 9298999 | `7c6a1fb9b3b4d319a66ee6b7a208aa61f99de1a3e87d7ee6f93fdc63e9e4d20a` | none |
+| arachnid2 | [map-arachnid2_1.2.2.dpk](https://gg.illwieckz.net/dl/unvanquished/pkg/map-arachnid2_1.2.2.dpk) | 23314797 | `2f04d6dc90f8708312a83f8ce12ce5d21e1ef9c75b47ef1cc8af7e7aed73c877` | res-tremulous, tex-ex, tex-exm, tex-trak5, tex-pk02 |
+| karith | [map-karith_1.2.2.dpk](https://gg.illwieckz.net/dl/unvanquished/pkg/map-karith_1.2.2.dpk) | 4208852 | `ac6e158d4b7bfe4cc8c6d14425a9328c3488aee18af75d2b1afc4cd03ef307b7` | res-tremulous |
+| nexus6 | [map-nexus6_1.2.3.dpk](https://gg.illwieckz.net/dl/unvanquished/pkg/map-nexus6_1.2.3.dpk) | 11228415 | `3f9f9ccc8733ccede77d4d77196da3a0de835252b29329086910f616e6b038e0` | res-tremulous |
+| niveus | [map-niveus_1.2.2.dpk](https://gg.illwieckz.net/dl/unvanquished/pkg/map-niveus_1.2.2.dpk) | 5536459 | `4b2e086af6db33cc6cd56ca5884b1794ddd8a7a354f3b5678cbc0f840b5e6768` | res-tremulous |
+| transit | [map-transit_1.2.2.dpk](https://gg.illwieckz.net/dl/unvanquished/pkg/map-transit_1.2.2.dpk) | 5038357 | `49e0ec0781c0aadcd66b8a1344b64d26f3b6805717c7c892a5930ad2f65d00db` | res-tremulous |
+| tremor | [map-tremor_1.2.3.dpk](https://gg.illwieckz.net/dl/unvanquished/pkg/map-tremor_1.2.3.dpk) | 3555553 | `66081bd423a2efde3fd1eb9b9ddbbf8bf0141c5bb7834830d53b071964c6f552` | res-tremulous |
+| uncreation | [map-uncreation_1.2.2.dpk](https://gg.illwieckz.net/dl/unvanquished/pkg/map-uncreation_1.2.2.dpk) | 5142459 | `67bf20cdff6443fb467431562f7f305174751ba78328a247567a4ff71b22fffc` | res-tremulous |
+| citadel | [map-citadel_0+0.dpk](https://users.unvanquished.net/~kai/bunker/pkg/map-citadel_0+0.dpk) | 6090470 | `99e0a990d20a1d48b80dd3acda816f4aeadd31fdcda461fbf5777fa6c71bbc96` | res-tremulous |
+| eden | [map-eden_1+b3.dpk](https://users.unvanquished.net/~kai/bunker/pkg/map-eden_1+b3.dpk) | 7849212 | `26a1b297a0133c3a7672c52d5727ca421c2d91f22cc71b8bdc3ef56bd8cb8ed7` | res-tremulous |
+| nano | [map-nano_0+0.dpk](https://users.unvanquished.net/~kai/bunker/pkg/map-nano_0+0.dpk) | 11750369 | `d5af29c86ca0044e2e429f03367ba5edbf96ec57fb98b5667a51e961844f37f1` | res-tremulous |
+| pulse | [map-pulse_2+beta3-1.1.0.dpk](https://users.unvanquished.net/~kai/bunker/pkg/map-pulse_2+beta3-1.1.0.dpk) | 17980684 | `79194c865d525d72a3d7c73398009f1b85cdb11576aea621362744808ddaf4f5` | res-tremulous |
+
+[res-tremulous_1.2.3.dpk](https://gg.illwieckz.net/dl/unvanquished/pkg/res-tremulous_1.2.3.dpk) is 24055721 bytes, SHA-256 `c54f5ba99837b056acd112498ace6d989067491948e3d6f78eff1f5ba12dcbff`. Its `DEPS` file lists `tex-common` and `res-ambient`. The 0.56.2 zip already contains those two packages, plus `tex-ex`, `tex-exm`, `tex-trak5`, and `tex-pk02`.
+
+`https://users.unvanquished.net/~sweet/pkg/` returned HTTP 404 on 24 December 2026, so these files come from the live Illwieckz and kai package servers instead. `https://dl.unvanquished.net/pkg/` still hosts the official maps and texture packs.
+
+Most of these community maps ship without navmeshes. `g_bot_navgen_onDemand 1` makes the dedicated server generate a missing mesh when the first bot is added. The first load of such a map can hitch while that runs. `navgen missing` asks for the same generation again.
+
+Set `community_maps=false` and run setup again to keep the stock rotation only.
+
+## Gameplay mode
+
+`gameplay_mode=vampire` is the default. The generated `server.cfg` runs `preset presets/gameplay/vampire.cfg`, the 0.56.2 pak script, and then sets the same cvars that file sets: `g_BPVampire on`, `g_maxMiners 1`, `g_BPBudgetPerMiner 0`, `g_BPInitialBudget 120`.
+
+Set `gameplay_mode=mining` and run setup again for the classic drill and leech economy. That loads `preset presets/gameplay/mining.cfg` and sets `g_BPVampire off`, `g_maxMiners -1`, `g_BPBudgetPerMiner 50`, `g_BPInitialBudget 80`. Restart the server after the change.
+
+## Bot orders in a match
+
+Join writes `home-client/config/bot-orders.cfg`, sets `rcon.client.password` to the admin password, and runs `+exec bot-orders.cfg`. The circle menu on `n` still works. These numpad binds stay off the movement keys:
+
+| Key | Command | What it does |
+| --- | --- | --- |
+| KP_1 | `tactic follow 1` | One bot on your team follows you. |
+| KP_2 | `tactic attack` | Bots on your team switch to attack. |
+| KP_3 | `tactic defend` | Bots on your team switch to defend. |
+| KP_4 | `tactic build` | Bots on your team switch to build. The server adds `build` to `g_tacticBehaviors`. |
+| KP_5 | `tactic default` | Bots on your team return to `default.bt`. |
+| KP_0 | `tactic stay_here` | Bots on your team hold near you. |
+| KP_6 | `rcon listbots` | Lists bots, their behavior, and skill. |
+| KP_7 | `rcon nextmap` | Loads the next map in the rotation. |
+| KP_8 | `rcon navgen missing` | Generates any missing bot navmesh. |
+| KP_Enter | `rcon listplayers` | Lists client slots. |
+
+`/exec bot-orders.cfg` loads the same binds again. A friend who joins from another PC does not get these binds unless they copy the file and set the rcon password themselves.
 
 ## Staying off the public server list
 
@@ -75,16 +131,19 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | Room for people | `max_clients` includes the bots. It must be higher than `bot_count` times two. The default `16` leaves eight slots when `bot_count` is 4. |
 | Bots | `bot_count` is bots per team. `4` is the default. `0` turns bots off. |
 | Bot skill | `bot_skill` from 1 to 9. The default is 6. Set 7 for head aim and predictive aim. |
+| Squad roles | `bot_squad_mode`. `mixed` is the default. `uniform` keeps every bot on `default.bt`. |
 | Where Join connects | `join_host`. `127.0.0.1` is this PC. |
 | Maps | `maps`, comma-separated names without a version suffix. These maps ship in the 0.56.2 zip. |
+| Community maps | `community_maps`. `true` downloads the curated pack and adds every map that arrived. |
+| Gameplay | `gameplay_mode`. `vampire` is the default. `mining` restores drills and leeches. |
 | Public listing | `advertise`. `false` stays off the master. `true` registers. |
 | LAN packets only | `lan_only`. `true` is the default. `false` accepts VPN and internet packets. |
 | Passwords | Open `local.env` (Windows: `config\local.env`, Linux: `/opt/unvanquished/server/config/local.env`). Change `ADMIN_PASSWORD` or `GAME_PASSWORD`, save, and start the server again. Do not put passwords in `server.conf`. |
 | Show the passwords again | Windows: `setup.ps1 -ShowPasswords`. Linux: `sudo ./linux/setup.sh --show-passwords`. |
 
-The default rotation is plat23, parpax, yocto, chasm, antares, and vega.
+The default stock rotation is plat23, parpax, yocto, chasm, antares, and vega. With `community_maps=true`, setup appends every community map that downloaded cleanly.
 
-Admin, once you are in the game, is rcon. Open the console and type `/set rcon.client.password your-admin-password`, then `/rcon status`. There is no separate telnet port.
+Join already sets the rcon password for this PC. Admin from another client is still rcon. Open the console and type `/set rcon.client.password your-admin-password`, then `/rcon status`. There is no separate telnet port.
 
 ## Linux home server
 
@@ -172,6 +231,15 @@ Checked on 23 December 2026.
 | Bot chat | `action say("msg", SAY_TEAM)` | 0.56.2 `BotActionSay` |
 | Join with a password | `-set password` then `+connect host:port` | Unvanquished 0.55 RC notes, client `password` cvar |
 | Server join password | `g_password` | 0.56.2 `src/sgame/sg_main.cpp` |
+| Gameplay presets | `preset presets/gameplay/vampire.cfg` and `mining.cfg` | 0.56.2 pak, `preset` reads from packages |
+| Vampire cvars | `g_BPVampire`, `g_maxMiners`, `g_BPBudgetPerMiner`, `g_BPInitialBudget` | those preset files |
+| Bot fill vs add | `bot fill` marks filler bots; `bot add` does not | 0.56.2 `G_BotAdd(..., filler = false)` |
+| Bot roles | `bot behavior <name> <tree>` | 0.56.2 `bot` help |
+| Player orders | `tactic <behavior> [count]` | 0.56.2 `Cmd_Tactic_f` |
+| Allowed tactics | `g_tacticBehaviors` default `default, defend, attack, stay_here, follow` | 0.56.2 `sg_spawn.cpp` |
+| Delayed config | `delay <time> <command>` | Daemon `delay` command |
+| Missing navmesh | `g_bot_navgen_onDemand 1`, `navgen missing` | 0.56.2 `sg_bot.cpp` and admin help |
+| Community maps | curated `.dpk` files and `DEPS` | Illwieckz and kai package servers, 24 December 2026 |
 
 ## What was run, and what was not
 
@@ -181,4 +249,6 @@ The Windows engine archive was listed from the same zip and contained `daemon.ex
 
 The 0.56.2 sources for the skill tree, weapon cvars, map configs, and behavior-tree loader were read from the v0.56.2 tag. The custom `default.bt` keeps the stock tree and adds the chatter branch. PowerShell ran the config renderer, which writes skill 6, the skillset budgets, the weapon switches, `map/default.cfg`, and `bots/default.bt`.
 
-Windows PowerShell 5.1 was not available. The firewall rule, the desktop shortcuts, and a graphical client were not exercised. A live match with the new chatter tree was not started on this machine.
+On 24 December 2026 the official 0.56.2 zip was downloaded again. Its SHA-256 matched `81a82712e774a9c11bbe4ad9e34fc6eca0ec92e69a72cb2a9f320fadf5db66ff`. The Linux dedicated server loaded the generated `server.cfg`, ran `preset presets/gameplay/vampire.cfg`, filled four Humans and four Aliens, then applied mixed roles: Brick and Skulk on `home_build`, Beef and Fade on `home_defend`, and the other four bots on `home_attack`. `map karith` loaded from the community package, generated the missing navmeshes, and filled the same eight bots. PowerShell and bash both passed the config renderer, including mining mode, uniform squads, community rotation, and the bot-order binds.
+
+Windows PowerShell 5.1 was not available. The firewall rule, the desktop shortcuts, and a graphical client were not exercised.
