@@ -271,13 +271,31 @@ sauer_rotation_lines() {
   done
 }
 
+sauer_skill_for_index() {
+  local index=$1 count=$2 min max span
+  min=$(sauer_cfg bot_skill_min 75)
+  max=$(sauer_cfg bot_skill_max 95)
+  if ((min > max)); then
+    local tmp=$min
+    min=$max
+    max=$tmp
+  fi
+  if ((count <= 1)); then
+    printf '%s' "$max"
+    return 0
+  fi
+  span=$((max - min))
+  printf '%s' $((min + (span * index + (count - 1) / 2) / (count - 1)))
+}
+
 sauer_mapstart() {
-  local count=$1 skill=$2 admin=$3
-  local i bots=""
+  local count=$1 admin=$2 balance=$3
+  local i bots="" skill
   if ((count <= 0)); then
     return 0
   fi
   for ((i = 0; i < count; i++)); do
+    skill=$(sauer_skill_for_index "$i" "$count")
     bots+="      addbot ${skill}"$'\n'
   done
   cat <<EOF
@@ -285,6 +303,7 @@ mapstart = [
   sleep 1500 [
     setmaster "${admin}"
     sleep 500 [
+      botbalance ${balance}
 ${bots}    ]
   ]
 ]
@@ -292,11 +311,15 @@ EOF
 }
 
 sauer_validate() {
-  local port clients bots skill name host advertise
+  local port clients bots skill skill_min skill_max limit balance name host advertise
   port=$(sauer_cfg port 28785)
   clients=$(sauer_cfg max_clients 8)
-  bots=$(sauer_cfg bot_count 6)
-  skill=$(sauer_cfg bot_skill 60)
+  bots=$(sauer_cfg bot_count 8)
+  skill=$(sauer_cfg bot_skill 85)
+  skill_min=$(sauer_cfg bot_skill_min 75)
+  skill_max=$(sauer_cfg bot_skill_max 95)
+  limit=$(sauer_cfg server_bot_limit 16)
+  balance=$(sauer_cfg bot_balance 1)
   name=$(sauer_cfg server_name "Home Sauerbraten")
   host=$(sauer_cfg join_host "127.0.0.1")
   advertise=$(sauer_cfg advertise false)
@@ -305,7 +328,11 @@ sauer_validate() {
   [[ $bots =~ ^[0-9]+$ && $bots -le 32 ]] || sauer_die "bot_count must be a whole number from 0 to 32."
   if ((bots > 0)); then
     [[ $skill =~ ^[0-9]+$ && $skill -ge 1 && $skill -le 101 ]] || sauer_die "bot_skill must be a whole number from 1 to 101."
+    [[ $skill_min =~ ^[0-9]+$ && $skill_min -ge 1 && $skill_min -le 101 ]] || sauer_die "bot_skill_min must be a whole number from 1 to 101."
+    [[ $skill_max =~ ^[0-9]+$ && $skill_max -ge 1 && $skill_max -le 101 ]] || sauer_die "bot_skill_max must be a whole number from 1 to 101."
   fi
+  [[ $limit =~ ^[0-9]+$ && $limit -le 32 ]] || sauer_die "server_bot_limit must be a whole number from 0 to 32."
+  [[ $balance == "0" || $balance == "1" ]] || sauer_die "bot_balance must be 0 or 1."
   case ${advertise,,} in
     1 | 0 | true | false | yes | no | on | off) ;;
     *) sauer_die "advertise must be true or false." ;;
@@ -329,12 +356,16 @@ sauer_template() {
 
 sauer_fill_template() {
   local template=$1
-  local text port clients bots skill update admin game host lines start
+  local text port clients bots limit balance update admin game host lines start
   text=$(<"$template")
   port=$(sauer_cfg port 28785)
   clients=$(sauer_cfg max_clients 8)
-  bots=$(sauer_cfg bot_count 6)
-  skill=$(sauer_cfg bot_skill 60)
+  bots=$(sauer_cfg bot_count 8)
+  limit=$(sauer_cfg server_bot_limit 16)
+  balance=$(sauer_cfg bot_balance 1)
+  if ((limit < bots)); then
+    limit=$bots
+  fi
   admin=$(sauer_local ADMIN_PASSWORD)
   game=$(sauer_local GAME_PASSWORD)
   host=$(sauer_cfg join_host "127.0.0.1")
@@ -344,10 +375,11 @@ sauer_fill_template() {
     update=0
   fi
   lines=$(sauer_rotation_lines "$(sauer_cfg rotation "")")
-  start=$(sauer_mapstart "$bots" "$skill" "$admin")
+  start=$(sauer_mapstart "$bots" "$admin" "$balance")
   text=${text//__PORT__/$port}
   text=${text//__MAX_CLIENTS__/$clients}
-  text=${text//__BOT_LIMIT__/$bots}
+  text=${text//__BOT_LIMIT__/$limit}
+  text=${text//__BOT_BALANCE__/$balance}
   text=${text//__SERVER_DESC__/$(sauer_cfg server_name "Home Sauerbraten")}
   text=${text//__SERVER_PASS__/$game}
   text=${text//__ADMIN_PASS__/$admin}

@@ -260,6 +260,8 @@ if (-not (Test-T2Install $destination)) {
     throw "No Tribes 2 install at $destination."
 }
 Install-T2Patch -GameDir $destination
+Read-T2ConfFile -Path (Join-Path (Get-T2ConfigDir) 'server.conf') -Target $script:ServerConf
+Install-T2AdvBotPack -GameDir $destination
 
 # The desktop shortcuts run as the normal user, and the server writes logs and prefs.
 & icacls.exe $destination /grant 'Users:(OI)(CI)M' /T | Out-Null

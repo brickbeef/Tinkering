@@ -44,7 +44,7 @@ try {
             'DoUplink=False'
             'bEnabled=False'
             'ListenPort=8080'
-            'MinPlayers=8'
+            'MinPlayers=10'
             'bBalanceTeams=True'
             'bPlayersBalanceTeams=True'
             'MapListType=Botpack.TDMmaplist'
@@ -63,7 +63,9 @@ try {
     }
     if ($ini.Contains('ServerActors=UWeb.WebServer')) { throw 'web admin actor should be omitted' }
     if ($ini.Contains('__')) { throw 'unfilled placeholder' }
-    if ($user.Contains('Difficulty=3') -eq $false) { throw 'bot skill missing' }
+    if ($user.Contains('Difficulty=4') -eq $false) { throw 'bot skill missing' }
+    if ($user.Contains('BotNames[0]=Loque') -eq $false) { throw 'bot roster missing' }
+    if ($user.Contains('bAutoTaunt=True') -eq $false) { throw 'bot taunts missing' }
 
     $script:ServerConf['advertise'] = 'true'
     $script:ServerConf['web_admin'] = 'true'

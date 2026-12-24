@@ -48,7 +48,8 @@ require 'updatemaster 0' "$init"
 require 'publicserver 0' "$init"
 require 'serverport 28785' "$init"
 require 'maxclients 8' "$init"
-require 'serverbotlimit 6' "$init"
+require 'serverbotlimit 16' "$init"
+require 'botbalance 1' "$init"
 require 'serverpass "GamePass1234567890"' "$init"
 require 'adminpass "AdminPass1234567890"' "$init"
 require 'serverdesc "Home Sauerbraten"' "$init"
@@ -62,10 +63,12 @@ reject '__' "$join"
 
 require 'setmaster "AdminPass1234567890"' "$join"
 require 'connect 127.0.0.1 28785 "GamePass1234567890"' "$join"
-require 'addbot 60' "$join"
-bots=$(grep -c 'addbot 60' "$join")
-[[ $bots == 6 ]] || {
-  echo "expected 6 addbot lines, got $bots" >&2
+require 'botbalance 1' "$join"
+require 'addbot 75' "$join"
+require 'addbot 95' "$join"
+bots=$(grep -c 'addbot [0-9]' "$join")
+[[ $bots == 8 ]] || {
+  echo "expected 8 addbot lines, got $bots" >&2
   exit 1
 }
 

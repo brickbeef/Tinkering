@@ -38,6 +38,14 @@ T2_RC2A_MD5=6ab4600aa0ea70861f7fe86fae63cf71
 T2_RC2A_NAME="TribesNext_rc2a.exe"
 T2_RC2A_ID="rc2a"
 
+# Roboto's Advanced Bot Maps for Base, v1.2, attached to the TribesNEXT
+# thread. Size and SHA-256 computed from that attachment on 24 December 2026.
+T2_ADVBOTS_URL="https://www.tribesnext.com/forum/uploads/6C135S6IUBWW/advancedbotmapsforbasemod-v1-2.zip"
+T2_ADVBOTS_SIZE=40682210
+T2_ADVBOTS_SHA256=c5d6f2fea23a205c79ab62972196f17f46ece5902c3de321f255c51d473d3f49
+T2_ADVBOTS_NAME="advancedbotmapsforbasemod-v1-2.zip"
+T2_ADVBOTS_MARKER="advbasebots-v1.2"
+
 declare -gA SERVER_CONF=()
 declare -gA LOCAL_CONF=()
 
@@ -334,6 +342,64 @@ t2_bot_difficulty() {
   printf '%d.%02d' $((num / 100)) $((num % 100))
 }
 
+t2_bot_pack() {
+  local raw
+  raw=$(t2_cfg bot_pack advbasebots)
+  raw=${raw,,}
+  case $raw in
+    stock | base) printf '%s\n' "stock" ;;
+    advbasebots | advanced) printf '%s\n' "advbasebots" ;;
+    *) t2_die "bot_pack must be advbasebots or stock." ;;
+  esac
+}
+
+t2_mod_name() {
+  if [[ $(t2_bot_pack) == "advbasebots" ]]; then
+    printf '%s\n' "advbasebots"
+  else
+    printf '%s\n' "base"
+  fi
+}
+
+t2_bot_difficulty_min() {
+  local skill low
+  skill=$(t2_cfg bot_skill 5)
+  low=$((skill - 2))
+  ((low < 0)) && low=0
+  t2_bot_difficulty "$low"
+}
+
+t2_bot_difficulty_max() {
+  local skill high
+  skill=$(t2_cfg bot_skill 5)
+  high=$((skill + 1))
+  ((high > 7)) && high=7
+  t2_bot_difficulty "$high"
+}
+
+t2_bot_profiles() {
+  local names=(Storm Havoc Razor Viper Ghost Frost Blitz Hawk Wolf Ridge SkiSun FlagRun GenCamp Mortar Shrike Tailgun Repair Sensor Capper Chase Turtle Llama Heavy Scout)
+  local voices=(Male1 Male2 Female1 Female2 Bioderm)
+  local i skill offense voice pitch
+  for i in "${!names[@]}"; do
+    skill=$(awk -v i="$i" 'BEGIN { printf "%.2f", 0.48 + ((i % 8) * 0.06) }')
+    offense=$(awk -v i="$i" 'BEGIN { printf "%.2f", 0.25 + ((i % 6) * 0.12) }')
+    voice=${voices[$((i % 5))]}
+    pitch=$(awk -v i="$i" 'BEGIN { printf "%.2f", 0.90 + ((i % 5) * 0.05) }')
+    # The dollar sign is TorqueScript, not a shell expansion.
+    # shellcheck disable=SC2016
+    printf '$BotProfile[%s, name] = "%s";\n' "$i" "${names[$i]}"
+    # shellcheck disable=SC2016
+    printf '$BotProfile[%s, skill] = %s;\n' "$i" "$skill"
+    # shellcheck disable=SC2016
+    printf '$BotProfile[%s, offense] = %s;\n' "$i" "$offense"
+    # shellcheck disable=SC2016
+    printf '$BotProfile[%s, voice] = "%s";\n' "$i" "$voice"
+    # shellcheck disable=SC2016
+    printf '$BotProfile[%s, voicePitch] = %s;\n' "$i" "$pitch"
+  done
+}
+
 t2_reject_torque() {
   local label=$1 value=$2
   [[ -n $value ]] || t2_die "$label is empty."
@@ -347,9 +413,9 @@ t2_reject_torque() {
 t2_validate_server_conf() {
   local port skill bots maxp name mtype map maps
   port=$(t2_cfg port 28000)
-  skill=$(t2_cfg bot_skill 4)
-  bots=$(t2_cfg bot_count 8)
-  maxp=$(t2_cfg max_players 12)
+  skill=$(t2_cfg bot_skill 5)
+  bots=$(t2_cfg bot_count 16)
+  maxp=$(t2_cfg max_players 20)
   name=$(t2_cfg server_name "Home CTF")
   mtype=$(t2_cfg mission_type CTF)
   maps=$(t2_cfg maps "")
@@ -357,11 +423,21 @@ t2_validate_server_conf() {
   [[ $skill =~ ^[0-7]$ ]] || t2_die "bot_skill must be a whole number from 0 to 7."
   [[ $bots =~ ^[0-9]+$ && $bots -le 64 ]] || t2_die "bot_count must be a whole number from 0 to 64."
   [[ $maxp =~ ^[0-9]+$ && $maxp -ge 1 && $maxp -le 64 ]] || t2_die "max_players must be from 1 to 64."
-  local time_limit damage
+  local time_limit damage pack chatter
   time_limit=$(t2_cfg time_limit 30)
   damage=$(t2_cfg team_damage 0)
+  pack=$(t2_cfg bot_pack advbasebots)
+  chatter=$(t2_cfg bot_chatter true)
   [[ $time_limit =~ ^[0-9]+$ && $time_limit -le 999 ]] || t2_die "time_limit must be a whole number of minutes."
   [[ $damage == "0" || $damage == "1" ]] || t2_die "team_damage must be 0 or 1."
+  case ${pack,,} in
+    advbasebots | advanced | stock | base) ;;
+    *) t2_die "bot_pack must be advbasebots or stock." ;;
+  esac
+  case ${chatter,,} in
+    1 | 0 | true | false | yes | no | on | off) ;;
+    *) t2_die "bot_chatter must be true or false." ;;
+  esac
   t2_reject_torque "server_name" "$name"
   [[ $mtype =~ ^[A-Za-z0-9_]+$ ]] || t2_die "mission_type must be letters, numbers, or underscores."
   map=$(t2_first_map "$maps")
@@ -385,14 +461,17 @@ t2_fill_template() {
   local template=$1
   local text
   text=$(<"$template")
-  local maps first count lines bots skill diff advertise master beat online enabled
+  local maps first count lines bots skill advertise master beat online enabled
+  local diffmin diffmax chatter disablechat profiles
   maps=$(t2_cfg maps "")
   first=$(t2_first_map "$maps")
   count=$(t2_map_count "$maps")
   lines=$(t2_map_lines "$maps")
-  bots=$(t2_cfg bot_count 8)
-  skill=$(t2_cfg bot_skill 4)
-  diff=$(t2_bot_difficulty "$skill")
+  bots=$(t2_cfg bot_count 16)
+  skill=$(t2_cfg bot_skill 5)
+  diffmin=$(t2_bot_difficulty_min)
+  diffmax=$(t2_bot_difficulty_max)
+  profiles=$(t2_bot_profiles)
   if ((bots > 0)); then
     enabled=1
   else
@@ -409,12 +488,23 @@ t2_fill_template() {
     beat=1440
     online=false
   fi
+  if t2_is_true "$(t2_cfg bot_chatter true)"; then
+    chatter=true
+    disablechat=0
+  else
+    chatter=false
+    disablechat=1
+  fi
   text=${text//__SERVER_NAME__/$(t2_cfg server_name "Home CTF")}
   text=${text//__PORT__/$(t2_cfg port 28000)}
-  text=${text//__MAX_PLAYERS__/$(t2_cfg max_players 12)}
+  text=${text//__MAX_PLAYERS__/$(t2_cfg max_players 20)}
   text=${text//__BOT_COUNT__/$bots}
   text=${text//__BOTS_ENABLED__/$enabled}
-  text=${text//__BOT_DIFFICULTY__/$diff}
+  text=${text//__BOT_DIFFICULTY_MIN__/$diffmin}
+  text=${text//__BOT_DIFFICULTY_MAX__/$diffmax}
+  text=${text//__AI_DISABLE_CHAT__/$disablechat}
+  text=${text//__BOT_CHATTER__/$chatter}
+  text=${text//__BOT_PROFILES__/$profiles}
   text=${text//__START_MAP__/$first}
   text=${text//__MISSION_TYPE__/$(t2_cfg mission_type CTF)}
   text=${text//__TIME_LIMIT__/$(t2_cfg time_limit 30)}
@@ -444,6 +534,15 @@ t2_base_dir() {
   fi
 }
 
+t2_mod_dir() {
+  local root=$1
+  if [[ $(t2_bot_pack) == "advbasebots" ]]; then
+    printf '%s\n' "$root/advbasebots"
+  else
+    t2_base_dir "$root"
+  fi
+}
+
 t2_render_files() {
   local gamedir=$1
   local root config_dir base prefs auto
@@ -451,7 +550,7 @@ t2_render_files() {
   config_dir=$(t2_config_dir)
   t2_validate_server_conf
   [[ -n $(t2_local ADMIN_PASSWORD) && -n $(t2_local GAME_PASSWORD) ]] || t2_die "Passwords are missing. Run setup first."
-  base=$(t2_base_dir "$gamedir")
+  base=$(t2_mod_dir "$gamedir")
   prefs=$base/prefs
   auto=$base/scripts/autoexec
   mkdir -p -- "$prefs" "$auto"
@@ -475,18 +574,20 @@ t2_launch_args() {
   local map type bots
   map=$(t2_first_map "$(t2_cfg maps "")")
   type=$(t2_cfg mission_type CTF)
-  bots=$(t2_cfg bot_count 8)
+  bots=$(t2_cfg bot_count 16)
+  local mod
+  mod=$(t2_mod_name)
   if t2_is_true "$(t2_cfg advertise false)"; then
-    printf '%s\n' "-online -dedicated -mod base -mission $map $type -bot $bots"
+    printf '%s\n' "-online -dedicated -mod $mod -mission $map $type -bot $bots"
   else
-    printf '%s\n' "-dedicated -mod base -mission $map $type -bot $bots"
+    printf '%s\n' "-dedicated -mod $mod -mission $map $type -bot $bots"
   fi
 }
 
 t2_write_join_script() {
   local gamedir=$1
   local base address pass file
-  base=$(t2_base_dir "$gamedir")
+  base=$(t2_mod_dir "$gamedir")
   address="127.0.0.1:$(t2_cfg port 28000)"
   pass=$(t2_local GAME_PASSWORD)
   t2_reject_torque "game password" "$pass"
@@ -613,6 +714,48 @@ t2_apply_wise_layout() {
   [[ $size == "$T2_EXE_SIZE" ]] || t2_die "Tribes2.exe size was $size, expected $T2_EXE_SIZE."
   sha=$(t2_sha256 "$dest/Tribes2.exe")
   [[ ${sha,,} == "${T2_EXE_SHA256,,}" ]] || t2_die "Tribes2.exe did not match the expected hash."
+}
+
+t2_advbots_marker() {
+  printf '%s/advbasebots/tribes2-server-botpack.txt' "$1"
+}
+
+t2_advbots_present() {
+  local root=$1 marker
+  marker=$(t2_advbots_marker "$root")
+  [[ -f $marker ]] || return 1
+  [[ $(awk 'NR==1 {print; exit}' "$marker") == "$T2_ADVBOTS_MARKER" ]] || return 1
+  [[ -f $root/advbasebots/morebots.vl2 ]]
+}
+
+t2_install_advbots() {
+  local dest=$1 cache archive stage src
+  if [[ $(t2_bot_pack) != "advbasebots" ]]; then
+    t2_log "bot_pack=stock. Leaving the original Base bots in place."
+    return 0
+  fi
+  if t2_advbots_present "$dest"; then
+    t2_log "Advanced Bot Maps v1.2 is already installed."
+    return 0
+  fi
+  t2_need_cmd unzip
+  cache=${T2_CACHE_DIR:-/var/cache/tribes2-server}
+  mkdir -p -- "$cache"
+  archive=$cache/$T2_ADVBOTS_NAME
+  t2_log "Downloading Advanced Bot Maps for Base v1.2 from the TribesNEXT attachment."
+  t2_download_verified "$archive" "$T2_ADVBOTS_SIZE" "$T2_ADVBOTS_SHA256" "" "$T2_ADVBOTS_URL" \
+    || t2_die "The bot pack download did not match the checksum."
+  stage=$(mktemp -d)
+  unzip -o -q "$archive" -d "$stage"
+  src=$stage/Tribes2InstallFolder/GameData/advbasebots
+  [[ -d $src ]] || t2_die "The bot pack zip did not contain GameData/advbasebots."
+  rm -rf -- "$dest/advbasebots"
+  mkdir -p -- "$dest/advbasebots"
+  cp -a -- "$src/." "$dest/advbasebots/"
+  rm -f -- "$dest/advbasebots/prefs/ClientPrefs.cs"
+  printf '%s\n' "$T2_ADVBOTS_MARKER" >"$(t2_advbots_marker "$dest")"
+  rm -rf -- "$stage"
+  t2_log "Installed Advanced Bot Maps into $dest/advbasebots"
 }
 
 t2_read_server_config() {

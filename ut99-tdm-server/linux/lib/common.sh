@@ -373,8 +373,8 @@ ut_first_map() {
 ut_validate_server_conf() {
   local port skill minp maxp name
   port=$(ut_cfg port 7777)
-  skill=$(ut_cfg bot_skill 3)
-  minp=$(ut_cfg min_players 8)
+  skill=$(ut_cfg bot_skill 4)
+  minp=$(ut_cfg min_players 10)
   maxp=$(ut_cfg max_players 12)
   name=$(ut_cfg server_name "Home TDM")
   [[ $port =~ ^[0-9]+$ && $port -ge 1 && $port -le 65535 ]] || ut_die "port must be a number from 1 to 65535."
@@ -422,9 +422,25 @@ ut_render_files() {
   first=$(ut_first_map "$maps")
   max_team=$(ut_cfg max_players 12)
   local minp
-  minp=$(ut_cfg min_players 8)
+  minp=$(ut_cfg min_players 10)
   if ((minp > max_team)); then
     max_team=$minp
+  fi
+  local adjust=False auto_taunt=True no_taunts=False smart_actor=""
+  if ut_is_true "$(ut_cfg bot_skill_spread true)"; then
+    adjust=True
+  fi
+  if ! ut_is_true "$(ut_cfg bot_taunts true)"; then
+    auto_taunt=False
+    no_taunts=True
+  fi
+  if ut_is_true "$(ut_cfg smart_stock_bots true)" && [[ -f $sysdir/SmartStockBots.u ]]; then
+    smart_actor="ServerActors=SmartStockBots.SmartStockBots"
+    local smart_ini=$config_dir/SmartStockBots.ini.template
+    [[ -f $smart_ini ]] || smart_ini=$root/config/SmartStockBots.ini.template
+    if [[ -f $smart_ini ]]; then
+      cp -f -- "$smart_ini" "$sysdir/SmartStockBots.ini"
+    fi
   fi
   mkdir -p -- "$sysdir"
   out=$sysdir/TDMServer.ini
@@ -432,10 +448,11 @@ ut_render_files() {
   local rendered
   rendered=$(<"$template")
   rendered=${rendered//__SERVER_NAME__/$(ut_cfg server_name "Home TDM")}
-  rendered=${rendered//__MOTD__/Private team deathmatch. Bots fill in until friends arrive.}
+  rendered=${rendered//__MOTD__/Private team deathmatch. Packed lobby. Taunts on.}
   rendered=${rendered//__PORT__/$(ut_cfg port 7777)}
   rendered=${rendered//__VIEWPORT_MANAGER__/$viewport}
   rendered=${rendered//__WEB_SERVER_ACTOR__/$web_actor}
+  rendered=${rendered//__SMART_BOTS_ACTOR__/$smart_actor}
   rendered=${rendered//__DO_UPLINK__/$do_uplink}
   rendered=${rendered//__WEB_ENABLED__/$web_enabled}
   rendered=${rendered//__WEB_PORT__/$(ut_cfg web_admin_port 8080)}
@@ -449,7 +466,8 @@ ut_render_files() {
   rendered=${rendered//__BALANCE_TEAMS__/$(ut_ini_bool "$(ut_cfg balance_teams true)")}
   rendered=${rendered//__PLAYERS_BALANCE_TEAMS__/$(ut_ini_bool "$(ut_cfg players_balance_teams true)")}
   rendered=${rendered//__MAX_CLIENT_RATE__/$(ut_cfg max_client_rate 10000)}
-  rendered=${rendered//__BOT_SKILL__/$(ut_cfg bot_skill 3)}
+  rendered=${rendered//__BOT_SKILL__/$(ut_cfg bot_skill 4)}
+  rendered=${rendered//__BOT_ADJUST_SKILL__/$adjust}
   rendered=${rendered//__START_MAP__/$first}
   rendered=${rendered//__ADMIN_PASSWORD__/$(ut_local ADMIN_PASSWORD)}
   rendered=${rendered//__GAME_PASSWORD__/$(ut_local GAME_PASSWORD)}
@@ -463,7 +481,13 @@ ut_render_files() {
   printf '%s\n' "$rendered" >"$out"
   local user_rendered
   user_rendered=$(<"$user_template")
-  user_rendered=${user_rendered//__BOT_SKILL__/$(ut_cfg bot_skill 3)}
+  user_rendered=${user_rendered//__BOT_SKILL__/$(ut_cfg bot_skill 4)}
+  user_rendered=${user_rendered//__BOT_ADJUST_SKILL__/$adjust}
+  user_rendered=${user_rendered//__BOT_AUTO_TAUNT__/$auto_taunt}
+  user_rendered=${user_rendered//__BOT_NO_TAUNTS__/$no_taunts}
+  if [[ $user_rendered == *"__"* ]]; then
+    ut_die "The user ini still has an unfilled placeholder."
+  fi
   printf '%s\n' "$user_rendered" >"$user_out"
   chmod 600 "$out" "$user_out" || true
   printf '%s\n' "$first"

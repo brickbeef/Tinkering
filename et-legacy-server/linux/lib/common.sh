@@ -272,9 +272,9 @@ et_map_cycle() {
 et_validate() {
   local port clients bots skill move name host advertise
   port=$(et_cfg port 27960)
-  clients=$(et_cfg max_clients 16)
-  bots=$(et_cfg bot_count 10)
-  skill=$(et_cfg bot_skill 3)
+  clients=$(et_cfg max_clients 18)
+  bots=$(et_cfg bot_count 12)
+  skill=$(et_cfg bot_skill 4)
   move=$(et_cfg bot_moveskill 3)
   name=$(et_cfg server_name "Home ET")
   host=$(et_cfg join_host "127.0.0.1")
@@ -312,13 +312,17 @@ et_fill_template() {
   local template=$1
   local text bots enable maxbots dedicated advert master
   text=$(<"$template")
-  bots=$(et_cfg bot_count 10)
+  bots=$(et_cfg bot_count 12)
   if ((bots > 0)); then
     enable=1
     maxbots=$bots
   else
     enable=0
     maxbots=-1
+  fi
+  local talk=false
+  if et_is_true "$(et_cfg bot_chatter true)"; then
+    talk=true
   fi
   if et_is_true "$(et_cfg advertise false)"; then
     dedicated=2
@@ -330,7 +334,7 @@ et_fill_template() {
     master=""
   fi
   text=${text//__PORT__/$(et_cfg port 27960)}
-  text=${text//__MAX_CLIENTS__/$(et_cfg max_clients 16)}
+  text=${text//__MAX_CLIENTS__/$(et_cfg max_clients 18)}
   text=${text//__SERVER_NAME__/$(et_cfg server_name "Home ET")}
   text=${text//__GAME_PASS__/$(et_local GAME_PASSWORD)}
   text=${text//__ADMIN_PASS__/$(et_local ADMIN_PASSWORD)}
@@ -339,9 +343,10 @@ et_fill_template() {
   text=${text//__MASTER1__/$master}
   text=${text//__OMNIBOT_ENABLE__/$enable}
   text=${text//__BOT_COUNT__/$maxbots}
-  text=${text//__BOT_SKILL__/$(et_cfg bot_skill 3)}
+  text=${text//__BOT_SKILL__/$(et_cfg bot_skill 4)}
   text=${text//__BOT_MOVESKILL__/$(et_cfg bot_moveskill 3)}
   text=${text//__MAP_CYCLE__/$(et_map_cycle "$(et_cfg maps "")")}
+  text=${text//__MAP_TALK__/$talk}
   if [[ $text == *"__"* ]]; then
     et_die "A generated file still has an unfilled placeholder."
   fi
@@ -356,12 +361,18 @@ et_render_files() {
   et_reject_text "game password" "$(et_local GAME_PASSWORD)"
   init_template=$(et_template home-server.cfg.template)
   omni_template=$(et_template omni-bot.cfg.template)
-  [[ -f $init_template && -f $omni_template ]] || et_die "Config templates are missing."
-  mkdir -p -- "$gamedir/etmain" "$gamedir/legacy/omni-bot/et/user"
+  names_template=$(et_template et_botnames_ext.gm.template)
+  user_template=$(et_template et_autoexec_user.gm.template)
+  [[ -f $init_template && -f $omni_template && -f $names_template && -f $user_template ]] || et_die "Config templates are missing."
+  mkdir -p -- "$gamedir/etmain" "$gamedir/legacy/omni-bot/et/user" "$gamedir/legacy/omni-bot/et/scripts"
   umask 077
   et_fill_template "$init_template" >"$gamedir/etmain/home-server.cfg"
   et_fill_template "$omni_template" >"$gamedir/legacy/omni-bot/et/user/omni-bot.cfg"
-  chmod 600 "$gamedir/etmain/home-server.cfg" "$gamedir/legacy/omni-bot/et/user/omni-bot.cfg" || true
+  et_fill_template "$names_template" >"$gamedir/legacy/omni-bot/et/scripts/et_botnames_ext.gm"
+  et_fill_template "$user_template" >"$gamedir/legacy/omni-bot/et/scripts/et_autoexec_user.gm"
+  chmod 600 "$gamedir/etmain/home-server.cfg" "$gamedir/legacy/omni-bot/et/user/omni-bot.cfg" \
+    "$gamedir/legacy/omni-bot/et/scripts/et_botnames_ext.gm" \
+    "$gamedir/legacy/omni-bot/et/scripts/et_autoexec_user.gm" || true
 }
 
 et_server_bin() {

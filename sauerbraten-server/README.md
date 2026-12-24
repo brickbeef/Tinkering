@@ -40,9 +40,9 @@ So an empty server looks empty. That is the engine, not a failed start. Bots sho
 
 The Join shortcut is what sends them. It writes `home-join.cfg` next to the game and launches the client with `-x"exec home-join.cfg"`. That file defines `mapstart`, which the client runs after each map loads (`fps.cpp` calls `execident("mapstart")`). `mapstart` waits a moment, claims admin with `/setmaster` and the admin password, then sends one `addbot` per `bot_count`. The wait is there so the claim is accepted before the bots are requested. Admin is used because a spectator cannot claim ordinary master, and admin can add bots even when someone else already holds master. `serverbotlimit` is set to the same count so a normal master cannot add more than that.
 
-The default is 6 bots at skill 60. Skill runs from 1 to 101. 101 is the hardest the engine allows. The stock maps in the rotation ship with waypoint files (`packages/base/<map>.wpt`). Bots need those. A map without a `.wpt` leaves them with nothing to follow.
+The default is 8 bots with skills spread from 75 to 95. Skill runs from 1 to 101. 101 is the hardest the engine allows. Each bot gets a different skill in that range, so a match has top fraggers and mid-pack players. `botbalance 1` keeps the teams even. The stock maps in the rotation ship with waypoint files (`packages/base/<map>.wpt`). Bots need those. A map without a `.wpt` leaves them with nothing to follow.
 
-After a map change the server deletes the bots again, and `mapstart` adds them again. When the last human leaves, the server deletes them until the next person joins with a client that adds them. A friend who connects with an ordinary client, without this `home-join.cfg`, can open the console and type `/setmaster your-admin-password` and then `/addbot 60` once per bot.
+After a map change the server deletes the bots again, and `mapstart` adds them again. When the last human leaves, the server deletes them until the next person joins with a client that adds them. A friend who connects with an ordinary client, without this `home-join.cfg`, can open the console and type `/setmaster your-admin-password` and then `/addbot 85` once per bot.
 
 ## Staying off the public server list
 
@@ -61,8 +61,10 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | Server name | `server_name` |
 | Port | `port`. The info port is the next number. The default pair is 28785 and 28786. |
 | Humans | `max_clients`. Bots do not use these slots. |
-| Bots | `bot_count`. `0` turns them off. `6` is the default. The engine allows at most 32. |
-| Bot skill | `bot_skill` from 1 to 101. |
+| Bots | `bot_count`. `0` turns them off. `8` is the default. The engine allows at most 32. |
+| Bot skill | `bot_skill_min` and `bot_skill_max`, each from 1 to 101. The default spread is 75 to 95. `bot_skill` is the middle of that range. |
+| Team balance | `bot_balance`. `1` moves bots to keep teams even. |
+| Master bot cap | `server_bot_limit`. The default `16` is higher than `bot_count` so a master can add a few more. |
 | Where Join connects | `join_host`. `127.0.0.1` is this PC. |
 | Maps | `rotation`, comma-separated `mode:map`. Modes are `ffa`, `instagib`, `capture`, and `ctf`. |
 | Public listing | `advertise`. `false` stays off the master. `true` registers. |
@@ -71,7 +73,7 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 
 Matches last 10 minutes. That limit is set in the engine when a map starts. This folder does not pretend there is a separate time setting.
 
-The default rotation is free-for-all on complex, academy, and metl2, instagib on turbine, capture on dust2, and CTF on dust2. `lockmaprotation 1` means a map outside that list needs a master to vote it in.
+The default rotation is free-for-all on complex, academy, and metl2, instagib on turbine, capture on dust2, and CTF on dust2. Those stock maps ship with waypoints. `lockmaprotation 1` means a map outside that list needs a master to vote it in. Add another `mode:map` only when `packages/base/<map>.wpt` is there.
 
 Admin, once you are in the game, is `/setmaster your-admin-password` in the console (press T, then the slash). There is no telnet port.
 
@@ -132,7 +134,7 @@ Port forwarding is the other option. On the home router, forward UDP **28785** a
 
 - **The server window closes at once.** Read `server-log.txt` in the game folder, or `journalctl -u sauerbraten -e` on Linux. A map name that is not in `packages/base` is the usual cause.
 - **Nobody is in the server, and there are no bots.** That is how this engine works. Bots are added by the player who joins. Use Join Sauerbraten.
-- **Join gets in, but there are still no bots.** Wait a couple of seconds after the map loads. If they still do not appear, open the console and type `/setmaster` with the admin password, then `/addbot 60`.
+- **Join gets in, but there are still no bots.** Wait a couple of seconds after the map loads. If they still do not appear, open the console and type `/setmaster` with the admin password, then `/addbot 85`.
 - **A friend cannot find the server in the browser.** `advertise=false` and UDP 28784 is not opened. Give them the address and the game password.
 - **Setup says the checksum failed.** Do not replace the URL. The hashes above are the SourceForge files.
 

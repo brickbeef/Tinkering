@@ -12,6 +12,8 @@ try {
     Copy-Item -LiteralPath (Join-Path $root 'config\server.conf') -Destination (Join-Path $tmp 'server.conf')
     Copy-Item -LiteralPath (Join-Path $root 'config\home-server.cfg.template') -Destination (Join-Path $tmp 'home-server.cfg.template')
     Copy-Item -LiteralPath (Join-Path $root 'config\omni-bot.cfg.template') -Destination (Join-Path $tmp 'omni-bot.cfg.template')
+    Copy-Item -LiteralPath (Join-Path $root 'config\et_botnames_ext.gm.template') -Destination (Join-Path $tmp 'et_botnames_ext.gm.template')
+    Copy-Item -LiteralPath (Join-Path $root 'config\et_autoexec_user.gm.template') -Destination (Join-Path $tmp 'et_autoexec_user.gm.template')
     $envLines = @(
         'ET_INSTALL=/tmp/et-test'
         'ADMIN_PASSWORD=AdminPass1234567890'
@@ -40,12 +42,17 @@ try {
     Assert-Has 'set sv_master1 ""' $init 'home-server'
     Assert-Has 'set g_password "GamePass1234567890"' $init 'home-server'
     Assert-Has 'set rconpassword "AdminPass1234567890"' $init 'home-server'
-    Assert-Has 'bot maxbots 10' $init 'home-server'
+    Assert-Has 'bot maxbots 12' $init 'home-server'
+    Assert-Has 'bot difficulty 4' $init 'home-server'
     Assert-Has 'map oasis' $init 'home-server'
     Assert-Lacks 'set sv_advert "1"' $init 'home-server'
     Assert-Lacks '__' $init 'home-server'
     Assert-Lacks '__' $omni 'omni-bot'
-    Assert-Has 'MaxBots                        = 10' $omni 'omni-bot'
+    Assert-Has 'MaxBots                        = 12' $omni 'omni-bot'
+    $names = [System.IO.File]::ReadAllText((Join-Path $game 'legacy\omni-bot\et\scripts\et_botnames_ext.gm'))
+    $userGm = [System.IO.File]::ReadAllText((Join-Path $game 'legacy\omni-bot\et\scripts\et_autoexec_user.gm'))
+    Assert-Has 'AxisBots["Panzerfaust"]' $names 'bot names'
+    Assert-Has 'global MAP_TALK = true;' $userGm 'autoexec user'
 
     $confPath = Join-Path $tmp 'server.conf'
     $confText = [System.IO.File]::ReadAllText($confPath).Replace('advertise=false', 'advertise=true')

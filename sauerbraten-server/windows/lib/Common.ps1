@@ -193,23 +193,48 @@ function Get-SauerRotationLines {
     return ($lines -join "`n")
 }
 
+function Get-SauerSkillSpread {
+    param([int]$Count)
+    $min = 75
+    $max = 95
+    [void][int]::TryParse((Get-SauerServerValue 'bot_skill_min' '75'), [ref]$min)
+    [void][int]::TryParse((Get-SauerServerValue 'bot_skill_max' '95'), [ref]$max)
+    if ($min -gt $max) {
+        $tmp = $min
+        $min = $max
+        $max = $tmp
+    }
+    $skills = New-Object System.Collections.Generic.List[int]
+    if ($Count -le 1) {
+        $skills.Add($max)
+        return $skills
+    }
+    for ($i = 0; $i -lt $Count; $i++) {
+        $span = $max - $min
+        $skills.Add($min + [int][Math]::Round(($span * $i) / ($Count - 1)))
+    }
+    return $skills
+}
+
 function Get-SauerMapStart {
     param(
         [int]$Count,
-        [int]$Skill,
-        [string]$AdminPassword
+        [int[]]$Skills,
+        [string]$MasterPass,
+        [int]$Balance
     )
     if ($Count -le 0) { return '' }
     $bots = New-Object System.Collections.Generic.List[string]
     for ($i = 0; $i -lt $Count; $i++) {
-        $bots.Add(('      addbot {0}' -f $Skill))
+        $bots.Add(('      addbot {0}' -f $Skills[$i]))
     }
     $body = $bots -join "`n"
     return @"
 mapstart = [
   sleep 1500 [
-    setmaster "$AdminPassword"
+    setmaster "$MasterPass"
     sleep 500 [
+      botbalance $Balance
 $body
     ]
   ]
@@ -224,8 +249,16 @@ function Test-SauerServerConf {
     $skill = 0
     [void][int]::TryParse((Get-SauerServerValue 'port' '28785'), [ref]$port)
     [void][int]::TryParse((Get-SauerServerValue 'max_clients' '8'), [ref]$clients)
-    [void][int]::TryParse((Get-SauerServerValue 'bot_count' '6'), [ref]$bots)
-    [void][int]::TryParse((Get-SauerServerValue 'bot_skill' '60'), [ref]$skill)
+    [void][int]::TryParse((Get-SauerServerValue 'bot_count' '8'), [ref]$bots)
+    [void][int]::TryParse((Get-SauerServerValue 'bot_skill' '85'), [ref]$skill)
+    $skillMin = 75
+    $skillMax = 95
+    $limit = 16
+    $balance = 1
+    [void][int]::TryParse((Get-SauerServerValue 'bot_skill_min' '75'), [ref]$skillMin)
+    [void][int]::TryParse((Get-SauerServerValue 'bot_skill_max' '95'), [ref]$skillMax)
+    [void][int]::TryParse((Get-SauerServerValue 'server_bot_limit' '16'), [ref]$limit)
+    [void][int]::TryParse((Get-SauerServerValue 'bot_balance' '1'), [ref]$balance)
     $name = Get-SauerServerValue 'server_name' 'Home Sauerbraten'
     $hostName = Get-SauerServerValue 'join_host' '127.0.0.1'
     $advertise = Get-SauerServerValue 'advertise' 'false'
@@ -233,6 +266,10 @@ function Test-SauerServerConf {
     if ($clients -lt 1 -or $clients -gt 64) { throw 'max_clients must be from 1 to 64.' }
     if ($bots -lt 0 -or $bots -gt 32) { throw 'bot_count must be a whole number from 0 to 32.' }
     if ($bots -gt 0 -and ($skill -lt 1 -or $skill -gt 101)) { throw 'bot_skill must be a whole number from 1 to 101.' }
+    if ($bots -gt 0 -and ($skillMin -lt 1 -or $skillMin -gt 101)) { throw 'bot_skill_min must be a whole number from 1 to 101.' }
+    if ($bots -gt 0 -and ($skillMax -lt 1 -or $skillMax -gt 101)) { throw 'bot_skill_max must be a whole number from 1 to 101.' }
+    if ($limit -lt 0 -or $limit -gt 32) { throw 'server_bot_limit must be a whole number from 0 to 32.' }
+    if ($balance -ne 0 -and $balance -ne 1) { throw 'bot_balance must be 0 or 1.' }
     if ($advertise -notmatch '^(1|0|true|false|yes|no|on|off)$') { throw 'advertise must be true or false.' }
     Test-SauerCubeText 'server_name' $name
     if ($name.Length -gt 60) { throw 'server_name is too long.' }
@@ -270,21 +307,25 @@ function Write-SauerRenderedFiles {
     $game = Get-SauerLocalValue 'GAME_PASSWORD'
     Test-SauerCubeText 'admin password' $admin
     Test-SauerCubeText 'game password' $game
-    $bots = [int](Get-SauerServerValue 'bot_count' '6')
-    $skill = [int](Get-SauerServerValue 'bot_skill' '60')
+    $bots = [int](Get-SauerServerValue 'bot_count' '8')
+    $limit = [int](Get-SauerServerValue 'server_bot_limit' '16')
+    if ($limit -lt $bots) { $limit = $bots }
+    $balance = [int](Get-SauerServerValue 'bot_balance' '1')
+    $skills = @(Get-SauerSkillSpread -Count $bots)
     $update = '0'
     if (Test-SauerTrue (Get-SauerServerValue 'advertise' 'false')) { $update = '1' }
     $shared = @{
         '__PORT__'         = (Get-SauerServerValue 'port' '28785')
         '__MAX_CLIENTS__'  = (Get-SauerServerValue 'max_clients' '8')
-        '__BOT_LIMIT__'    = "$bots"
+        '__BOT_LIMIT__'    = "$limit"
+        '__BOT_BALANCE__'  = "$balance"
         '__SERVER_DESC__'  = (Get-SauerServerValue 'server_name' 'Home Sauerbraten')
         '__SERVER_PASS__'  = $game
         '__ADMIN_PASS__'   = $admin
         '__UPDATE_MASTER__' = $update
         '__JOIN_HOST__'    = (Get-SauerServerValue 'join_host' '127.0.0.1')
         '__MAP_ROTATION__' = (Get-SauerRotationLines (Get-SauerServerValue 'rotation' ''))
-        '__MAPSTART__'     = (Get-SauerMapStart -Count $bots -Skill $skill -AdminPassword $admin)
+        '__MAPSTART__'     = (Get-SauerMapStart -Count $bots -Skills $skills -MasterPass $admin -Balance $balance)
     }
     if (-not (Test-Path -LiteralPath $GameDir)) {
         New-Item -ItemType Directory -Force -Path $GameDir | Out-Null

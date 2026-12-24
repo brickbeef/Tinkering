@@ -17,10 +17,13 @@ install=$(t2_local T2_INSTALL)
 t2_is_install "$install" || t2_die "No Tribes 2 install at $install."
 
 exe=$(t2_find_exe "$install") || t2_die "Tribes2.exe was not found in $install."
+if [[ $(t2_bot_pack) == "advbasebots" ]] && ! t2_advbots_present "$install"; then
+  t2_die "bot_pack=advbasebots, but the pack is not installed. Run setup again."
+fi
 map=$(t2_render_files "$install")
 nav="$install/terrains/${map}.nav"
-if [[ ! -f $nav && ! -f $install/Terrains/${map}.nav ]]; then
-  t2_log "warning: terrains/${map}.nav is not a loose file. Stock bots only play a map that has a navigation graph."
+if [[ ! -f $nav && ! -f $install/Terrains/${map}.nav && ! -f $install/advbasebots/terrains/${map}.nav ]]; then
+  t2_log "warning: terrains/${map}.nav is not a loose file. Bots only play a map that has a navigation graph."
 fi
 
 pidfile=$(t2_pid_file "$install")

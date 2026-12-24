@@ -35,3 +35,4 @@ bot moveskill __BOT_MOVESKILL__
 bot minbots -1
 bot maxbots __BOT_COUNT__
 bot balanceteams 1
+set g_voiceChatsAllowed "8"

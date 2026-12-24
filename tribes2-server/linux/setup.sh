@@ -86,7 +86,7 @@ EOF
 install_deps() {
   local missing=()
   local cmd
-  for cmd in curl sha256sum md5sum awk; do
+  for cmd in curl sha256sum md5sum awk unzip; do
     command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
   done
   command -v wine >/dev/null 2>&1 || missing+=("wine")
@@ -95,9 +95,9 @@ install_deps() {
     return 0
   fi
   if command -v apt-get >/dev/null 2>&1; then
-    t2_log "Installing packages: curl ca-certificates wine xvfb"
+    t2_log "Installing packages: curl ca-certificates unzip wine xvfb"
     apt-get update -qq
-    apt-get install -y curl ca-certificates wine xvfb || apt-get install -y curl ca-certificates wine64 xvfb || true
+    apt-get install -y curl ca-certificates unzip wine xvfb || apt-get install -y curl ca-certificates unzip wine64 xvfb || true
   fi
   t2_need_cmd curl
   t2_need_cmd sha256sum
@@ -384,8 +384,9 @@ main() {
   chmod 640 "$config_dir/local.env"
 
   t2_load_conf_file "$config_dir/server.conf" server
+  T2_CACHE_DIR=$(cache_dir) t2_install_advbots "$dest"
   t2_render_files "$dest" >/dev/null
-  chown -R tribes2:"$group" "$(t2_base_dir "$dest")/prefs" "$(t2_base_dir "$dest")/scripts" || true
+  chown -R tribes2:"$group" "$(t2_mod_dir "$dest")" || true
 
   local prefix=${T2_WINEPREFIX:-/opt/tribes2/prefix}
   write_unit tribes2 "$group" "$dest" "$config_dir" "$runtime/linux/start-server.sh" "$prefix"

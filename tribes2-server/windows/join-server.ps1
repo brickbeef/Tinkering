@@ -14,6 +14,7 @@ if (-not (Test-Path -LiteralPath $exe)) {
 }
 Write-T2JoinScript -GameDir $install
 $port = Get-T2ServerValue 'port' '28000'
+$mod = Get-T2ModName
 Write-T2Log "Starting Tribes 2. It will try to join 127.0.0.1:${port}."
 Write-T2Log 'The first time, create a free TribesNEXT account in the game. If it asks for a server password, use the game password from setup.'
-Start-Process -FilePath $exe -WorkingDirectory $install
+Start-Process -FilePath $exe -WorkingDirectory $install -ArgumentList @('-mod', $mod)

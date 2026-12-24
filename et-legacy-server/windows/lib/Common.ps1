@@ -197,9 +197,9 @@ function Test-EtServerConf {
     $skill = 0
     $move = 0
     [void][int]::TryParse((Get-EtServerValue 'port' '27960'), [ref]$port)
-    [void][int]::TryParse((Get-EtServerValue 'max_clients' '16'), [ref]$clients)
-    [void][int]::TryParse((Get-EtServerValue 'bot_count' '10'), [ref]$bots)
-    [void][int]::TryParse((Get-EtServerValue 'bot_skill' '3'), [ref]$skill)
+    [void][int]::TryParse((Get-EtServerValue 'max_clients' '18'), [ref]$clients)
+    [void][int]::TryParse((Get-EtServerValue 'bot_count' '12'), [ref]$bots)
+    [void][int]::TryParse((Get-EtServerValue 'bot_skill' '4'), [ref]$skill)
     [void][int]::TryParse((Get-EtServerValue 'bot_moveskill' '3'), [ref]$move)
     $name = Get-EtServerValue 'server_name' 'Home ET'
     $hostName = Get-EtServerValue 'join_host' '127.0.0.1'
@@ -247,7 +247,7 @@ function Write-EtRenderedFiles {
     $game = Get-EtLocalValue 'GAME_PASSWORD'
     Test-EtText 'admin password' $admin
     Test-EtText 'game password' $game
-    $bots = [int](Get-EtServerValue 'bot_count' '10')
+    $bots = [int](Get-EtServerValue 'bot_count' '12')
     $enable = '0'
     $maxBots = '-1'
     if ($bots -gt 0) {
@@ -262,9 +262,11 @@ function Write-EtRenderedFiles {
         $advert = '1'
         $master = 'etmaster.idsoftware.com'
     }
+    $talk = 'false'
+    if (Test-EtTrue (Get-EtServerValue 'bot_chatter' 'true')) { $talk = 'true' }
     $shared = @{
         '__PORT__'           = (Get-EtServerValue 'port' '27960')
-        '__MAX_CLIENTS__'    = (Get-EtServerValue 'max_clients' '16')
+        '__MAX_CLIENTS__'    = (Get-EtServerValue 'max_clients' '18')
         '__SERVER_NAME__'    = (Get-EtServerValue 'server_name' 'Home ET')
         '__GAME_PASS__'      = $game
         '__ADMIN_PASS__'     = $admin
@@ -273,23 +275,32 @@ function Write-EtRenderedFiles {
         '__MASTER1__'        = $master
         '__OMNIBOT_ENABLE__' = $enable
         '__BOT_COUNT__'      = $maxBots
-        '__BOT_SKILL__'      = (Get-EtServerValue 'bot_skill' '3')
+        '__BOT_SKILL__'      = (Get-EtServerValue 'bot_skill' '4')
         '__BOT_MOVESKILL__'  = (Get-EtServerValue 'bot_moveskill' '3')
         '__MAP_CYCLE__'      = (Get-EtMapCycle (Get-EtServerValue 'maps' ''))
+        '__MAP_TALK__'       = $talk
     }
     $etmain = Join-Path $GameDir 'etmain'
     $omniUser = Join-Path $GameDir 'legacy\omni-bot\et\user'
+    $omniScripts = Join-Path $GameDir 'legacy\omni-bot\et\scripts'
     if (-not (Test-Path -LiteralPath $etmain)) {
         New-Item -ItemType Directory -Force -Path $etmain | Out-Null
     }
     if (-not (Test-Path -LiteralPath $omniUser)) {
         New-Item -ItemType Directory -Force -Path $omniUser | Out-Null
     }
+    if (-not (Test-Path -LiteralPath $omniScripts)) {
+        New-Item -ItemType Directory -Force -Path $omniScripts | Out-Null
+    }
     $utf8 = New-Object System.Text.UTF8Encoding $false
     $init = Get-EtFilledTemplate -TemplatePath (Get-EtTemplatePath 'home-server.cfg.template') -Values $shared
     $omni = Get-EtFilledTemplate -TemplatePath (Get-EtTemplatePath 'omni-bot.cfg.template') -Values $shared
+    $names = Get-EtFilledTemplate -TemplatePath (Get-EtTemplatePath 'et_botnames_ext.gm.template') -Values $shared
+    $user = Get-EtFilledTemplate -TemplatePath (Get-EtTemplatePath 'et_autoexec_user.gm.template') -Values $shared
     [System.IO.File]::WriteAllText((Join-Path $etmain 'home-server.cfg'), $init, $utf8)
     [System.IO.File]::WriteAllText((Join-Path $omniUser 'omni-bot.cfg'), $omni, $utf8)
+    [System.IO.File]::WriteAllText((Join-Path $omniScripts 'et_botnames_ext.gm'), $names, $utf8)
+    [System.IO.File]::WriteAllText((Join-Path $omniScripts 'et_autoexec_user.gm'), $user, $utf8)
 }
 
 function Get-EtCacheDir {

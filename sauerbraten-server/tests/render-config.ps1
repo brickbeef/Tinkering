@@ -38,7 +38,8 @@ try {
     Assert-Has 'updatemaster 0' $init 'server-init'
     Assert-Has 'publicserver 0' $init 'server-init'
     Assert-Has 'serverport 28785' $init 'server-init'
-    Assert-Has 'serverbotlimit 6' $init 'server-init'
+    Assert-Has 'serverbotlimit 16' $init 'server-init'
+    Assert-Has 'botbalance 1' $init 'server-init'
     Assert-Has 'serverpass "GamePass1234567890"' $init 'server-init'
     Assert-Has 'adminpass "AdminPass1234567890"' $init 'server-init'
     Assert-Has 'maprotation "ffa" "complex academy metl2"' $init 'server-init'
@@ -48,8 +49,10 @@ try {
     Assert-Lacks '__' $join 'home-join'
     Assert-Has 'setmaster "AdminPass1234567890"' $join 'home-join'
     Assert-Has 'connect 127.0.0.1 28785 "GamePass1234567890"' $join 'home-join'
-    $bots = ([regex]::Matches($join, 'addbot 60')).Count
-    if ($bots -ne 6) { throw "expected 6 addbot lines, got $bots" }
+    if ($join.Contains('addbot 75') -eq $false) { throw 'skill spread min missing' }
+    if ($join.Contains('addbot 95') -eq $false) { throw 'skill spread max missing' }
+    $bots = ([regex]::Matches($join, 'addbot [0-9]')).Count
+    if ($bots -ne 8) { throw "expected 8 addbot lines, got $bots" }
 
     $confPath = Join-Path $tmp 'server.conf'
     $confText = [System.IO.File]::ReadAllText($confPath).Replace('advertise=false', 'advertise=true')

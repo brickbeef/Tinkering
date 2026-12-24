@@ -13,6 +13,8 @@ trap 'rm -rf -- "$tmp"' EXIT
 cp "$ROOT/config/server.conf" "$tmp/server.conf"
 cp "$ROOT/config/home-server.cfg.template" "$tmp/home-server.cfg.template"
 cp "$ROOT/config/omni-bot.cfg.template" "$tmp/omni-bot.cfg.template"
+cp "$ROOT/config/et_botnames_ext.gm.template" "$tmp/et_botnames_ext.gm.template"
+cp "$ROOT/config/et_autoexec_user.gm.template" "$tmp/et_autoexec_user.gm.template"
 cat >"$tmp/local.env" <<'EOF'
 ET_INSTALL=/tmp/et-test
 ADMIN_PASSWORD=AdminPass1234567890
@@ -48,22 +50,24 @@ require 'set sv_advert "0"' "$init"
 require 'set dedicated "1"' "$init"
 require 'set sv_master1 ""' "$init"
 require 'set net_port "27960"' "$init"
-require 'set sv_maxclients "16"' "$init"
+require 'set sv_maxclients "18"' "$init"
 require 'set g_password "GamePass1234567890"' "$init"
 require 'set rconpassword "AdminPass1234567890"' "$init"
 require 'set sv_hostname "Home ET"' "$init"
 require 'set omnibot_enable "1"' "$init"
-require 'bot maxbots 10' "$init"
-require 'bot difficulty 3' "$init"
+require 'bot maxbots 12' "$init"
+require 'bot difficulty 4' "$init"
 require 'map oasis' "$init"
 require 'map fueldump' "$init"
 reject 'set sv_advert "1"' "$init"
 reject '__' "$init"
 reject '__' "$omni"
 
-require 'MaxBots                        = 10' "$omni"
-require 'CurrentDifficulty              = 3' "$omni"
+require 'MaxBots                        = 12' "$omni"
+require 'CurrentDifficulty              = 4' "$omni"
 require 'moveskill                      = 3' "$omni"
+require 'AxisBots["Panzerfaust"]' "$game/legacy/omni-bot/et/scripts/et_botnames_ext.gm"
+require 'global MAP_TALK = true;' "$game/legacy/omni-bot/et/scripts/et_autoexec_user.gm"
 
 # advertise=true registers with the master server.
 sed -i 's/^advertise=false$/advertise=true/' "$tmp/server.conf"
@@ -75,7 +79,7 @@ require 'set sv_master1 "etmaster.idsoftware.com"' "$init"
 
 # bot_count=0 turns Omni-bot off.
 sed -i 's/^advertise=true$/advertise=false/' "$tmp/server.conf"
-sed -i 's/^bot_count=10$/bot_count=0/' "$tmp/server.conf"
+sed -i 's/^bot_count=12$/bot_count=0/' "$tmp/server.conf"
 et_load_conf_file "$tmp/server.conf" server
 et_render_files "$game"
 require 'set omnibot_enable "0"' "$init"
@@ -83,7 +87,7 @@ require 'bot maxbots -1' "$init"
 require 'MaxBots                        = -1' "$omni"
 
 # A bad map name is rejected.
-sed -i 's/^bot_count=0$/bot_count=10/' "$tmp/server.conf"
+sed -i 's/^bot_count=0$/bot_count=12/' "$tmp/server.conf"
 printf 'maps=oasis,bad map\n' >>"$tmp/server.conf"
 et_load_conf_file "$tmp/server.conf" server
 if ( et_validate >/dev/null 2>&1 ); then
