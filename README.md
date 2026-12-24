@@ -8,3 +8,4 @@ Small experiments and home projects.
 - [sauerbraten-server](sauerbraten-server/README.md) — Cube 2: Sauerbraten server with bots, for a Windows PC now and a Linux home server later.
 - [et-legacy-server](et-legacy-server/README.md) — Wolfenstein: Enemy Territory server using ET: Legacy and Omni-bot, for a Windows PC now and a Linux home server later.
 - [unvanquished-server](unvanquished-server/README.md) — Unvanquished server with bots on Humans and Aliens, for a Windows PC now and a Linux home server later.
+- [prbf2-coop](prbf2-coop/README.md) — Project Reality: Battlefield 2 Local Co-op, with offline bot presets for a Windows PC.
