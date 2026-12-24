@@ -1,0 +1,25 @@
+"CHALLENGE" {
+	"name"	"Alien Swarm Super Bots"
+	"description"	"Fills a four-marine squad with bots, then lets those bots follow you or clear the mission. Chat !help for orders."
+	"author"	"brickbeef"
+	"allowed_mode"	"coop"
+
+	"convars" {
+		"rd_player_bots_allowed"			"1"
+		"rd_add_bots"					"1"
+		"asw_marine_auto_hack"				"1"
+		"asw_ai_button_hacking_scale"			"1.0"
+		"asw_ai_computer_hacking_scale"			"0.8"
+		"asw_ai_computer_data_download_scale"		"2.0"
+		"asw_tech_order_hack_range"			"1600"
+		"asw_follow_use_hints"				"0"
+		"asw_follow_hint_max_range"			"180"
+		"asw_follow_threshold"				"24"
+		"rd_stuck_bot_teleport"				"1"
+		"rd_stuck_bot_teleport_max_range"		"400"
+		"rd_bots_avoid_bombs"				"1"
+		"rd_bots_avoid_gas"				"1"
+		"rd_bots_avoid_fire"				"1"
+		"rd_bots_flank_shieldbug"			"1"
+	}
+}
