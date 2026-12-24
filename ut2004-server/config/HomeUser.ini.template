@@ -1,0 +1,31 @@
+; Bot skill and voice settings for the dedicated server and the local client.
+; Regenerated from config/server.conf whenever the server or Join starts.
+; GameDifficulty uses the in-game scale from SystemLocalized/int/GUI2K4.int:
+; 0 Novice, 1 Average, 2 Experienced, 3 Skilled, 4 Adept,
+; 5 Masterful, 6 Inhuman, 7 Godlike.
+; The 3374 DefUser.ini turns bot voice taunts and auto-taunts off.
+; This file turns them back on so the match keeps the old-school chatter.
+
+[DefaultPlayer]
+Name=Player
+Class=Engine.Pawn
+Character=Jakob
+team=255
+
+[Engine.GameInfo]
+GameDifficulty=__BOT_SKILL__
+
+[UnrealGame.UnrealMPGameInfo]
+bAdjustSkill=False
+
+[Engine.PlayerController]
+bNoVoiceMessages=False
+bNoVoiceTaunts=False
+bNoAutoTaunts=False
+bAutoTaunt=True
+bNoMatureLanguage=False
+AnnouncerVolume=4
+AnnouncerLevel=2
+
+[Engine.VoiceChatReplicationInfo]
+bEnableVoiceChat=True

@@ -1,0 +1,29 @@
+# Generated on each machine. Contains the admin and join passwords.
+config/local.env
+
+# Runtime leftovers if a script is pointed at this tree by mistake.
+*.log
+*.pid
+cache/
+
+# Default install directory.
+game/
+
+# Disc images, patch archives, and game binaries must never be committed.
+*.iso
+*.ISO
+*.exe
+*.dll
+*.zip
+*.tar
+*.tar.bz2
+*.ut2
+*.utx
+*.uax
+*.ukx
+*.usx
+*.u
+*.ogg
+*.ka
+OldUnreal-UT2004Patch*
+UT2004.ISO
