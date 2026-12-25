@@ -11,12 +11,17 @@ if [[ $(id -u) -eq 0 ]]; then
   u4_die "Refusing to run the game server as root."
 fi
 
-U4_CLI_MAP=""
-if [[ ${1:-} == "--map" ]]; then
-  U4_CLI_MAP=${2:-}
-  [[ -n $U4_CLI_MAP ]] || u4_die "Pass a map name after --map."
-elif [[ -n ${1:-} ]]; then
-  U4_CLI_MAP=$1
+U4_CLI_HELP=0
+u4_parse_start_args "$@"
+if ((U4_CLI_HELP)); then
+  cat <<'EOF'
+Usage: start-server.sh [--preset NAME] [--map MAP]
+       start-server.sh MAP
+
+  --preset NAME   space-hulk-invasion or space-hulk-assault for this launch
+  --map MAP       start on this map
+EOF
+  exit 0
 fi
 
 u4_read_server_config

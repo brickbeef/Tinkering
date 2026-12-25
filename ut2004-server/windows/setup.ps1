@@ -315,13 +315,16 @@ function Install-U4Shortcut {
     param(
         [string]$Name,
         [string]$ScriptName,
-        [string]$IconPath
+        [string]$IconPath,
+        [string]$ExtraArgs = ''
     )
     $desktop = [Environment]::GetFolderPath('Desktop')
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut((Join-Path $desktop "$Name.lnk"))
     $shortcut.TargetPath = 'powershell.exe'
-    $shortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot $ScriptName)`""
+    $arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot $ScriptName)`""
+    if ($ExtraArgs) { $arguments = "$arguments $ExtraArgs" }
+    $shortcut.Arguments = $arguments
     $shortcut.WorkingDirectory = $PSScriptRoot
     $shortcut.WindowStyle = 1
     $shortcut.Description = $Name
@@ -382,6 +385,8 @@ if ($client) { $icon = $client }
 Install-U4Shortcut -Name 'UT2004 Server' -ScriptName 'start-server.ps1' -IconPath $icon
 Install-U4Shortcut -Name 'Stop UT2004' -ScriptName 'stop-server.ps1' -IconPath $icon
 Install-U4Shortcut -Name 'Join UT2004' -ScriptName 'join-server.ps1' -IconPath $icon
+Install-U4Shortcut -Name 'UT2004 Space Hulk Invasion' -ScriptName 'start-server.ps1' -IconPath $icon -ExtraArgs '-Preset space-hulk-invasion'
+Install-U4Shortcut -Name 'UT2004 Space Hulk Assault' -ScriptName 'start-server.ps1' -IconPath $icon -ExtraArgs '-Preset space-hulk-assault'
 
 if ($ShowPasswords -or (Get-U4LocalValue 'PASSWORDS_SHOWN') -ne '1') {
     Write-U4PasswordBanner -Where $envFile
@@ -392,9 +397,11 @@ if ($ShowPasswords -or (Get-U4LocalValue 'PASSWORDS_SHOWN') -ne '1') {
 Write-Host @"
 
 Desktop icons:
-  UT2004 Server   starts the dedicated server. Leave that window open.
-  Stop UT2004     stops it. Closing the server window also stops it.
-  Join UT2004     starts the game and joins this PC.
+  UT2004 Server                 starts the dedicated server. Leave that window open.
+  UT2004 Space Hulk Invasion    starts the Space Hulk Invasion preset.
+  UT2004 Space Hulk Assault     starts the Space Hulk Assault preset.
+  Stop UT2004                   stops it. Closing the server window also stops it.
+  Join UT2004                   starts the game and joins this PC.
 
 Game folder: $destination
 Settings:    $(Join-Path $configDir 'server.conf')

@@ -112,6 +112,10 @@ require 'bAutoTaunt=True' "$user"
 require 'bNoVoiceTaunts=False' "$user"
 require 'bNoVoiceMessages=False' "$user"
 require 'GameDifficulty=4' "$user"
+require 'Private match. Bots fill in until friends arrive.' "$ini"
+require 'ArenaWeaponClassName=XWeapons.Minigun' "$ini"
+require 'DefaultServerGame=Onslaught.ONSOnslaughtGame' "$ini"
+reject 'mutator=' "$ini"
 
 cat >"$sys/User.ini" <<'EOF'
 [Engine.PlayerController]
@@ -162,9 +166,171 @@ if ( u4_validate >/dev/null 2>&1 ); then
   exit 1
 fi
 
-# Restore onslaught and check random / override start maps.
+# Invasion is a first-class mode and does not change the default Onslaught match.
+# shellcheck disable=SC2034
+SERVER_CONF[game_type]=invasion
+# shellcheck disable=SC2034
+SERVER_CONF[preset]=
+# shellcheck disable=SC2034
+SERVER_CONF[maps]=
+# shellcheck disable=SC2034
+SERVER_CONF[start_map]=DM-Deck17
+# shellcheck disable=SC2034
+SERVER_CONF[mutators]=
+# shellcheck disable=SC2034
+SERVER_CONF[invasion_profile]=stock
+map=$(u4_render_files "$sys" "SDLDrv.SDLClient")
+[[ $map == 'DM-Deck17' ]] || {
+  echo "unexpected invasion start map: $map" >&2
+  exit 1
+}
+require 'DefaultServerGame=SkaarjPack.Invasion' "$ini"
+require 'Maps=DM-Deck17' "$ini"
+require '[SkaarjPack.Invasion]' "$ini"
+require 'WaveMaxMonsters=16' "$ini"
+require 'bWeaponStay=True' "$ini"
+url=$(u4_server_url "$map")
+[[ $url == *'game=SkaarjPack.Invasion'* ]] || {
+  echo "invasion url missing game class: $url" >&2
+  exit 1
+}
+
+# Space Hulk Invasion preset: horde waves, squad size, Arena minigun, industrial maps.
+# shellcheck disable=SC2034
+SERVER_CONF[preset]=space-hulk-invasion
 # shellcheck disable=SC2034
 SERVER_CONF[game_type]=onslaught
+# shellcheck disable=SC2034
+SERVER_CONF[maps]=
+# shellcheck disable=SC2034
+SERVER_CONF[min_players]=16
+# shellcheck disable=SC2034
+SERVER_CONF[max_players]=18
+# shellcheck disable=SC2034
+SERVER_CONF[bot_skill]=4
+# shellcheck disable=SC2034
+SERVER_CONF[time_limit]=20
+# shellcheck disable=SC2034
+SERVER_CONF[server_name]='Home UT2004'
+# shellcheck disable=SC2034
+SERVER_CONF[mutators]=
+# shellcheck disable=SC2034
+SERVER_CONF[start_map]=DM-Corrugation
+map=$(u4_render_files "$sys" "SDLDrv.SDLClient")
+[[ $map == 'DM-Corrugation' ]] || {
+  echo "unexpected space hulk invasion map: $map" >&2
+  exit 1
+}
+require 'DefaultServerGame=SkaarjPack.Invasion' "$ini"
+require 'Maps=DM-Corrugation' "$ini"
+require 'Maps=DM-Deck17' "$ini"
+require 'WaveMaxMonsters=32' "$ini"
+require 'WaveMaxMonsters=24' "$ini"
+require 'MinPlayers=8' "$ini"
+require 'MaxPlayers=10' "$ini"
+require 'GameDifficulty=5' "$ini"
+require 'ServerName=Space Hulk Invasion' "$ini"
+require 'Characters="Malcolm"' "$ini"
+require 'Characters="Riker"' "$ini"
+require 'Space Hulk Invasion. Hold the corridors.' "$ini"
+url=$(u4_server_url "$map")
+[[ $url == *'mutator=XWeapons.MutArena,UnrealGame.MutBerserk,XWeapons.MutNoSuperWeapon'* ]] || {
+  echo "space hulk invasion url missing mutators: $url" >&2
+  exit 1
+}
+[[ $url == *'NumBots=8'* && $url == *'GameDifficulty=5'* ]] || {
+  echo "space hulk invasion url missing squad options: $url" >&2
+  exit 1
+}
+
+# Space Hulk Assault preset keeps Link Gun objectives by leaving Arena off.
+# shellcheck disable=SC2034
+SERVER_CONF[preset]=space-hulk-assault
+# shellcheck disable=SC2034
+SERVER_CONF[maps]=
+# shellcheck disable=SC2034
+SERVER_CONF[min_players]=16
+# shellcheck disable=SC2034
+SERVER_CONF[max_players]=18
+# shellcheck disable=SC2034
+SERVER_CONF[bot_skill]=4
+# shellcheck disable=SC2034
+SERVER_CONF[mutators]=
+# shellcheck disable=SC2034
+SERVER_CONF[server_name]='Home UT2004'
+# shellcheck disable=SC2034
+SERVER_CONF[start_map]=AS-MotherShip
+map=$(u4_render_files "$sys" "WinDrv.WindowsClient")
+[[ $map == 'AS-MotherShip' ]] || {
+  echo "unexpected space hulk assault map: $map" >&2
+  exit 1
+}
+require 'DefaultServerGame=UT2k4Assault.ASGameInfo' "$ini"
+require 'Maps=AS-MotherShip' "$ini"
+require 'Maps=AS-RobotFactory' "$ini"
+require 'Maps=AS-Convoy' "$ini"
+require 'Maps=AS-FallenCity' "$ini"
+require 'RoundTimeLimit=15' "$ini"
+require 'ReinforcementsFreq=8' "$ini"
+require 'MinPlayers=12' "$ini"
+require 'ServerName=Space Hulk Assault' "$ini"
+url=$(u4_server_url "$map")
+[[ $url == *'mutator=UnrealGame.MutBerserk,XWeapons.MutNoSuperWeapon'* ]] || {
+  echo "space hulk assault url missing mutators: $url" >&2
+  exit 1
+}
+[[ $url != *'MutArena'* ]] || {
+  echo "space hulk assault should not load Arena: $url" >&2
+  exit 1
+}
+
+# shellcheck disable=SC2034
+SERVER_CONF[preset]=not-a-preset
+if ( u4_validate >/dev/null 2>&1 ); then
+  echo "bad preset was accepted" >&2
+  exit 1
+fi
+
+# CLI preset overrides an empty server.conf preset for one launch.
+U4_CLI_PRESET=space-hulk-invasion
+# shellcheck disable=SC2034
+SERVER_CONF[preset]=
+# shellcheck disable=SC2034
+SERVER_CONF[maps]=
+# shellcheck disable=SC2034
+SERVER_CONF[min_players]=16
+# shellcheck disable=SC2034
+SERVER_CONF[max_players]=18
+# shellcheck disable=SC2034
+SERVER_CONF[bot_skill]=4
+# shellcheck disable=SC2034
+SERVER_CONF[mutators]=
+# shellcheck disable=SC2034
+SERVER_CONF[start_map]=DM-Deck17
+map=$(u4_render_files "$sys" "SDLDrv.SDLClient")
+require 'DefaultServerGame=SkaarjPack.Invasion' "$ini"
+require 'WaveMaxMonsters=32' "$ini"
+U4_CLI_PRESET=""
+
+# Restore onslaught and check random / override start maps.
+# shellcheck disable=SC2034
+SERVER_CONF[preset]=
+# shellcheck disable=SC2034
+SERVER_CONF[game_type]=onslaught
+# shellcheck disable=SC2034
+SERVER_CONF[maps]=
+# shellcheck disable=SC2034
+SERVER_CONF[min_players]=16
+# shellcheck disable=SC2034
+SERVER_CONF[max_players]=18
+# shellcheck disable=SC2034
+SERVER_CONF[bot_skill]=4
+# shellcheck disable=SC2034
+SERVER_CONF[mutators]=
+# shellcheck disable=SC2034
+SERVER_CONF[invasion_profile]=stock
+# shellcheck disable=SC2034
+SERVER_CONF[server_name]='Home UT2004'
 # shellcheck disable=SC2034
 SERVER_CONF[start_map]=random
 map=$(u4_render_files "$sys" "SDLDrv.SDLClient")

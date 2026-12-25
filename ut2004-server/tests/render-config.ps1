@@ -81,6 +81,8 @@ try {
     if ($user.Contains('bNoVoiceTaunts=False') -eq $false) { throw 'voice taunts stayed off' }
     if ($user.Contains('bNoVoiceMessages=False') -eq $false) { throw 'voice messages stayed off' }
     if ($user.Contains('GameDifficulty=4') -eq $false) { throw 'user skill was not 4' }
+    if ($ini.Contains('Private match. Bots fill in until friends arrive.') -eq $false) { throw 'default motd missing' }
+    if ($ini.Contains('ArenaWeaponClassName=XWeapons.Minigun') -eq $false) { throw 'arena weapon default missing' }
     if ($ini.Contains('ServerActors=SmarterBots.SmarterBots')) { throw 'smarter bots actor should stay off until the package is installed' }
     $url = Get-U4ServerUrl $map
     if ($url.Contains('QuickStart=True') -eq $false -or $url.Contains('NumBots=16') -eq $false) {
@@ -129,7 +131,117 @@ bNoMatureLanguage=True
     try { Test-U4ServerConf } catch { $threw = $true }
     if (-not $threw) { throw 'bad game_type was accepted' }
 
+    $script:ServerConf['game_type'] = 'invasion'
+    $script:ServerConf['preset'] = ''
+    $script:ServerConf['maps'] = ''
+    $script:ServerConf['start_map'] = 'DM-Deck17'
+    $script:ServerConf['mutators'] = ''
+    $script:ServerConf['invasion_profile'] = 'stock'
+    $script:U4CliPreset = ''
+    $map = Write-U4RenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient'
+    if ($map -ne 'DM-Deck17') { throw "unexpected invasion start map: $map" }
+    $ini = Get-Content -Raw -LiteralPath (Join-Path $sys 'HomeServer.ini')
+    if ($ini.Contains('DefaultServerGame=SkaarjPack.Invasion') -eq $false) { throw 'invasion game type missing' }
+    if ($ini.Contains('Maps=DM-Deck17') -eq $false) { throw 'invasion rotation missing' }
+    if ($ini.Contains('WaveMaxMonsters=16') -eq $false) { throw 'stock invasion waves missing' }
+    $url = Get-U4ServerUrl $map
+    if ($url.Contains('game=SkaarjPack.Invasion') -eq $false) { throw "invasion url missing game class: $url" }
+
+    $script:ServerConf['preset'] = 'space-hulk-invasion'
     $script:ServerConf['game_type'] = 'onslaught'
+    $script:ServerConf['maps'] = ''
+    $script:ServerConf['min_players'] = '16'
+    $script:ServerConf['max_players'] = '18'
+    $script:ServerConf['bot_skill'] = '4'
+    $script:ServerConf['time_limit'] = '20'
+    $script:ServerConf['server_name'] = 'Home UT2004'
+    $script:ServerConf['mutators'] = ''
+    $script:ServerConf['start_map'] = 'DM-Corrugation'
+    $map = Write-U4RenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient'
+    if ($map -ne 'DM-Corrugation') { throw "unexpected space hulk invasion map: $map" }
+    $ini = Get-Content -Raw -LiteralPath (Join-Path $sys 'HomeServer.ini')
+    foreach ($needle in @(
+            'DefaultServerGame=SkaarjPack.Invasion'
+            'Maps=DM-Corrugation'
+            'Maps=DM-Deck17'
+            'WaveMaxMonsters=32'
+            'WaveMaxMonsters=24'
+            'MinPlayers=8'
+            'MaxPlayers=10'
+            'GameDifficulty=5'
+            'ServerName=Space Hulk Invasion'
+            'Characters="Malcolm"'
+            'Characters="Riker"'
+            'Space Hulk Invasion. Hold the corridors.'
+        )) {
+        if ($ini.Contains($needle) -eq $false) { throw "space hulk invasion missing $needle" }
+    }
+    $url = Get-U4ServerUrl $map
+    if ($url.Contains('mutator=XWeapons.MutArena,UnrealGame.MutBerserk,XWeapons.MutNoSuperWeapon') -eq $false) {
+        throw "space hulk invasion url missing mutators: $url"
+    }
+    if ($url.Contains('NumBots=8') -eq $false -or $url.Contains('GameDifficulty=5') -eq $false) {
+        throw "space hulk invasion url missing squad options: $url"
+    }
+
+    $script:ServerConf['preset'] = 'space-hulk-assault'
+    $script:ServerConf['maps'] = ''
+    $script:ServerConf['min_players'] = '16'
+    $script:ServerConf['max_players'] = '18'
+    $script:ServerConf['bot_skill'] = '4'
+    $script:ServerConf['mutators'] = ''
+    $script:ServerConf['server_name'] = 'Home UT2004'
+    $script:ServerConf['start_map'] = 'AS-MotherShip'
+    $map = Write-U4RenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient'
+    if ($map -ne 'AS-MotherShip') { throw "unexpected space hulk assault map: $map" }
+    $ini = Get-Content -Raw -LiteralPath (Join-Path $sys 'HomeServer.ini')
+    foreach ($needle in @(
+            'DefaultServerGame=UT2k4Assault.ASGameInfo'
+            'Maps=AS-MotherShip'
+            'Maps=AS-RobotFactory'
+            'Maps=AS-Convoy'
+            'Maps=AS-FallenCity'
+            'RoundTimeLimit=15'
+            'ReinforcementsFreq=8'
+            'MinPlayers=12'
+            'ServerName=Space Hulk Assault'
+        )) {
+        if ($ini.Contains($needle) -eq $false) { throw "space hulk assault missing $needle" }
+    }
+    $url = Get-U4ServerUrl $map
+    if ($url.Contains('mutator=UnrealGame.MutBerserk,XWeapons.MutNoSuperWeapon') -eq $false) {
+        throw "space hulk assault url missing mutators: $url"
+    }
+    if ($url.Contains('MutArena')) { throw "space hulk assault should not load Arena: $url" }
+
+    $script:ServerConf['preset'] = 'not-a-preset'
+    $threw = $false
+    try { Test-U4ServerConf } catch { $threw = $true }
+    if (-not $threw) { throw 'bad preset was accepted' }
+
+    $script:U4CliPreset = 'space-hulk-invasion'
+    $script:ServerConf['preset'] = ''
+    $script:ServerConf['maps'] = ''
+    $script:ServerConf['min_players'] = '16'
+    $script:ServerConf['max_players'] = '18'
+    $script:ServerConf['bot_skill'] = '4'
+    $script:ServerConf['mutators'] = ''
+    $script:ServerConf['start_map'] = 'DM-Deck17'
+    Write-U4RenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient' | Out-Null
+    $ini = Get-Content -Raw -LiteralPath (Join-Path $sys 'HomeServer.ini')
+    if ($ini.Contains('DefaultServerGame=SkaarjPack.Invasion') -eq $false) { throw 'cli preset did not select invasion' }
+    if ($ini.Contains('WaveMaxMonsters=32') -eq $false) { throw 'cli preset did not apply horde waves' }
+    $script:U4CliPreset = ''
+
+    $script:ServerConf['preset'] = ''
+    $script:ServerConf['game_type'] = 'onslaught'
+    $script:ServerConf['maps'] = ''
+    $script:ServerConf['min_players'] = '16'
+    $script:ServerConf['max_players'] = '18'
+    $script:ServerConf['bot_skill'] = '4'
+    $script:ServerConf['mutators'] = ''
+    $script:ServerConf['invasion_profile'] = 'stock'
+    $script:ServerConf['server_name'] = 'Home UT2004'
     $script:ServerConf['start_map'] = 'random'
     $map = Write-U4RenderedFiles -SystemDir $sys -Viewport 'WinDrv.WindowsClient'
     $pool = @((Get-U4MapList (Get-U4DefaultMaps 'onslaught')))

@@ -146,7 +146,7 @@ ShortName=__SERVER_NAME__
 ServerRegion=0
 AdminName=
 AdminEmail=
-MessageOfTheDay=Private match. Bots fill in until friends arrive.
+MessageOfTheDay=__MOTD__
 
 [UWeb.WebServer]
 Applications[0]=xWebAdmin.UTServerAdmin
@@ -218,10 +218,33 @@ TimeLimit=__TIME_LIMIT__
 GoalScore=__GOAL_SCORE__
 bPlayersMustBeReady=False
 bAllowTaunts=True
+bWeaponStay=True
 FriendlyFireScale=__FRIENDLY_FIRE__
 MaxTeamSize=__MAX_PLAYERS__
 MinPlayers=__MIN_PLAYERS__
+RoundLimit=__AS_ROUND_LIMIT__
+RoundTimeLimit=__AS_ROUND_TIME__
+ReinforcementsFreq=__AS_REINFORCEMENTS__
 MapListType=UT2K4Assault.ASMapList
+
+[SkaarjPack.Invasion]
+TimeLimit=0
+GoalScore=0
+bPlayersMustBeReady=False
+bAllowTaunts=True
+bWeaponStay=True
+bForceRespawn=True
+bAdjustSkill=False
+FriendlyFireScale=__FRIENDLY_FIRE__
+MaxTeamSize=__MAX_PLAYERS__
+MinPlayers=__MIN_PLAYERS__
+MaxLives=1
+WaveConfigMenu=GUI2K4.UT2K4InvasionWaveConfig
+FallbackMonsterClass=SkaarjPack.EliteKrall
+InitialWave=__INVASION_INITIAL_WAVE__
+FinalWave=__INVASION_FINAL_WAVE__
+MapListType=SkaarjPack.MapListSkaarjInvasion
+__INVASION_WAVES__
 
 [Onslaught.ONSOnslaughtGame]
 TimeLimit=__TIME_LIMIT__
@@ -232,6 +255,9 @@ FriendlyFireScale=__FRIENDLY_FIRE__
 MaxTeamSize=__MAX_PLAYERS__
 MinPlayers=__MIN_PLAYERS__
 MapListType=Onslaught.ONSMapListOnslaught
+
+[XWeapons.MutArena]
+ArenaWeaponClassName=__ARENA_WEAPON__
 
 [Onslaught.ONSMapListOnslaught]
 __ONS_MAPS__
@@ -245,43 +271,21 @@ __AS_MAPS__
 [XInterface.MapListTeamDeathMatch]
 __TDM_MAPS__
 
+[SkaarjPack.MapListSkaarjInvasion]
+__INV_MAPS__
+
+[SkaarjPack.MapListInvasion]
+__INV_MAPS__
+
 ; Configured bot rosters. The server URL selects these with
 ; RedTeam=XGame.TeamRedConfigured, BlueTeam=XGame.TeamBlueConfigured,
 ; and DMTeam=XGame.DMRosterConfigured. Character names match the stock .upl files.
+; Invasion reads DMRosterConfigured when custom bots are on.
 [XGame.TeamRedConfigured]
-Characters="Gorge"
-Characters="Brock"
-Characters="Kane"
-Characters="Rae"
-Characters="Frostbite"
-Characters="Outlaw"
-Characters="Drekorig"
-Characters="Axon"
+__RED_CHARACTERS__
 
 [XGame.TeamBlueConfigured]
-Characters="Malcolm"
-Characters="Jakob"
-Characters="Xan"
-Characters="Tamika"
-Characters="Sapphire"
-Characters="ClanLord"
-Characters="Othello"
-Characters="Enigma"
+__BLUE_CHARACTERS__
 
 [XGame.DMRosterConfigured]
-Characters="Gorge"
-Characters="Malcolm"
-Characters="Jakob"
-Characters="Xan"
-Characters="Brock"
-Characters="Tamika"
-Characters="Sapphire"
-Characters="Kane"
-Characters="Rae"
-Characters="ClanLord"
-Characters="Drekorig"
-Characters="Axon"
-Characters="Othello"
-Characters="Enigma"
-Characters="Frostbite"
-Characters="Outlaw"
+__DM_CHARACTERS__
