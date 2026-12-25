@@ -337,6 +337,95 @@ u4_reject_text() {
   esac
 }
 
+u4_preset_name() {
+  local raw
+  if [[ -n ${U4_CLI_PRESET:-} ]]; then
+    raw=$U4_CLI_PRESET
+  else
+    raw=$(u4_cfg preset "")
+  fi
+  raw=${raw,,}
+  raw=${raw//_/-}
+  case $raw in
+    "" | none | default | off) printf '%s' "" ;;
+    space-hulk-invasion) printf '%s' "space-hulk-invasion" ;;
+    space-hulk-assault) printf '%s' "space-hulk-assault" ;;
+    *) u4_die "preset must be empty, space-hulk-invasion, or space-hulk-assault." ;;
+  esac
+}
+
+u4_preset_file() {
+  local name=$1
+  local config_dir root
+  config_dir=$(u4_config_dir)
+  if [[ -f $config_dir/presets/$name.conf ]]; then
+    printf '%s\n' "$config_dir/presets/$name.conf"
+    return 0
+  fi
+  root=$(u4_project_root)
+  printf '%s\n' "$root/config/presets/$name.conf"
+}
+
+u4_apply_preset() {
+  local name file key line
+  local -A preset_conf=()
+  name=$(u4_preset_name)
+  [[ -n $name ]] || return 0
+  file=$(u4_preset_file "$name")
+  [[ -f $file ]] || u4_die "Preset file is missing: $file"
+  while IFS= read -r line || [[ -n $line ]]; do
+    line=${line%$'\r'}
+    [[ $line =~ ^[[:space:]]*# ]] && continue
+    [[ $line =~ ^[[:space:]]*$ ]] && continue
+    [[ $line == *=* ]] || continue
+    key=${line%%=*}
+    key=${key//[[:space:]]/}
+    preset_conf[$key]=${line#*=}
+  done <"$file"
+  SERVER_CONF[game_type]=${preset_conf[game_type]-}
+  if [[ -z ${SERVER_CONF[maps]//[[:space:]]/} && -n ${preset_conf[maps]-} ]]; then
+    SERVER_CONF[maps]=${preset_conf[maps]}
+  fi
+  if [[ ${SERVER_CONF[min_players]-16} == "16" && -n ${preset_conf[min_players]-} ]]; then
+    SERVER_CONF[min_players]=${preset_conf[min_players]}
+  fi
+  if [[ ${SERVER_CONF[max_players]-18} == "18" && -n ${preset_conf[max_players]-} ]]; then
+    SERVER_CONF[max_players]=${preset_conf[max_players]}
+  fi
+  if [[ ${SERVER_CONF[bot_skill]-4} == "4" && -n ${preset_conf[bot_skill]-} ]]; then
+    SERVER_CONF[bot_skill]=${preset_conf[bot_skill]}
+  fi
+  if [[ ${SERVER_CONF[time_limit]-20} == "20" && -n ${preset_conf[time_limit]-} ]]; then
+    SERVER_CONF[time_limit]=${preset_conf[time_limit]}
+  fi
+  if [[ ${SERVER_CONF[goal_score]-0} == "0" && -n ${preset_conf[goal_score]-} ]]; then
+    SERVER_CONF[goal_score]=${preset_conf[goal_score]}
+  fi
+  if [[ ${SERVER_CONF[server_name]-Home UT2004} == "Home UT2004" && -n ${preset_conf[server_name]-} ]]; then
+    SERVER_CONF[server_name]=${preset_conf[server_name]}
+  fi
+  if [[ -z ${SERVER_CONF[mutators]//[[:space:]]/} && -n ${preset_conf[mutators]-} ]]; then
+    SERVER_CONF[mutators]=${preset_conf[mutators]}
+  fi
+  if [[ -n ${preset_conf[arena_weapon]-} ]]; then
+    if [[ -z ${SERVER_CONF[arena_weapon]-} || ${SERVER_CONF[arena_weapon]} == "XWeapons.Minigun" ]]; then
+      SERVER_CONF[arena_weapon]=${preset_conf[arena_weapon]}
+    fi
+  fi
+  if [[ -n ${preset_conf[invasion_profile]-} ]]; then
+    SERVER_CONF[invasion_profile]=${preset_conf[invasion_profile]}
+  fi
+  if [[ -n ${preset_conf[assault_round_limit]-} ]]; then
+    SERVER_CONF[assault_round_limit]=${preset_conf[assault_round_limit]}
+  fi
+  if [[ -n ${preset_conf[assault_round_time]-} ]]; then
+    SERVER_CONF[assault_round_time]=${preset_conf[assault_round_time]}
+  fi
+  if [[ -n ${preset_conf[assault_reinforcements]-} ]]; then
+    SERVER_CONF[assault_reinforcements]=${preset_conf[assault_reinforcements]}
+  fi
+}
+
 u4_game_type() {
   local raw
   raw=$(u4_cfg game_type onslaught)
@@ -346,7 +435,8 @@ u4_game_type() {
     ctf) printf '%s' "ctf" ;;
     assault | as) printf '%s' "assault" ;;
     tdm | team) printf '%s' "tdm" ;;
-    *) u4_die "game_type must be onslaught, ctf, assault, or tdm." ;;
+    invasion | inv) printf '%s' "invasion" ;;
+    *) u4_die "game_type must be onslaught, ctf, assault, tdm, or invasion." ;;
   esac
 }
 
@@ -356,6 +446,7 @@ u4_game_class() {
     ctf) printf '%s' "XGame.xCTFGame" ;;
     assault) printf '%s' "UT2k4Assault.ASGameInfo" ;;
     tdm) printf '%s' "XGame.xTeamGame" ;;
+    invasion) printf '%s' "SkaarjPack.Invasion" ;;
   esac
 }
 
@@ -365,8 +456,140 @@ u4_default_maps() {
     ctf) printf '%s' "CTF-FaceClassic,CTF-Citadel,CTF-BridgeOfFate,CTF-Magma,CTF-Grassyknoll,CTF-Smote,CTF-AbsoluteZero,CTF-Chrome" ;;
     assault) printf '%s' "AS-Convoy,AS-FallenCity,AS-MotherShip,AS-Glacier,AS-RobotFactory,AS-Junkyard" ;;
     tdm) printf '%s' "DM-Rankin,DM-Deck17,DM-Antalus,DM-Corrugation,DM-Gestalt,DM-Curse4,DM-Asbestos,DM-Metallurgy" ;;
+    invasion) printf '%s' "DM-Deck17,DM-Corrugation,DM-Metallurgy,DM-Asbestos,DM-Rankin,DM-Rrajigar,DM-IronDeity,DM-Antalus" ;;
     *) u4_die "No default maps for $1." ;;
   esac
+}
+
+u4_character_block() {
+  local csv=$1
+  local raw name
+  local IFS=','
+  # shellcheck disable=SC2086
+  for raw in $csv; do
+    name=$(u4_trim "$raw")
+    [[ -n $name ]] || continue
+    printf 'Characters="%s"\n' "$name"
+  done
+}
+
+u4_red_characters() {
+  case $(u4_preset_name) in
+    space-hulk-invasion | space-hulk-assault)
+      printf '%s' "Malcolm,Jakob,Othello,Brock,Kane,Frostbite,Riker,Cannonball"
+      ;;
+    *)
+      printf '%s' "Gorge,Brock,Kane,Rae,Frostbite,Outlaw,Drekorig,Axon"
+      ;;
+  esac
+}
+
+u4_blue_characters() {
+  case $(u4_preset_name) in
+    space-hulk-assault)
+      printf '%s' "ClanLord,Xan,Drekorig,Sapphire,Tamika,Rae,Annika,BlackJack"
+      ;;
+    *)
+      printf '%s' "Malcolm,Jakob,Xan,Tamika,Sapphire,ClanLord,Othello,Enigma"
+      ;;
+  esac
+}
+
+u4_dm_characters() {
+  case $(u4_preset_name) in
+    space-hulk-invasion)
+      printf '%s' "Malcolm,Jakob,Othello,Brock,Kane,Frostbite,Riker,Cannonball,Axon,Enigma,Gorge,Outlaw"
+      ;;
+    space-hulk-assault)
+      printf '%s' "Malcolm,Jakob,Othello,Brock,Kane,Frostbite,Riker,Cannonball,ClanLord,Xan,Drekorig,Sapphire"
+      ;;
+    *)
+      printf '%s' "Gorge,Malcolm,Jakob,Xan,Brock,Tamika,Sapphire,Kane,Rae,ClanLord,Drekorig,Axon,Othello,Enigma,Frostbite,Outlaw"
+      ;;
+  esac
+}
+
+u4_motd() {
+  case $(u4_preset_name) in
+    space-hulk-invasion) printf '%s' "Space Hulk Invasion. Hold the corridors. Cover, hold, and follow orders." ;;
+    space-hulk-assault) printf '%s' "Space Hulk Assault. Clear each objective with the squad." ;;
+    *) printf '%s' "Private match. Bots fill in until friends arrive." ;;
+  esac
+}
+
+u4_invasion_waves() {
+  if [[ $(u4_cfg invasion_profile stock) == "space-hulk" ]]; then
+    cat <<'EOF'
+Waves[0]=(WaveMask=20491,WaveMaxMonsters=24,WaveDuration=100,WaveDifficulty=0.000000)
+Waves[1]=(WaveMask=60,WaveMaxMonsters=24,WaveDuration=110,WaveDifficulty=0.250000)
+Waves[2]=(WaveMask=105,WaveMaxMonsters=26,WaveDuration=120,WaveDifficulty=0.500000)
+Waves[3]=(WaveMask=186,WaveMaxMonsters=26,WaveDuration=120,WaveDifficulty=0.750000)
+Waves[4]=(WaveMask=225,WaveMaxMonsters=28,WaveDuration=130,WaveDifficulty=1.000000)
+Waves[5]=(WaveMask=966,WaveMaxMonsters=28,WaveDuration=140,WaveDifficulty=1.000000)
+Waves[6]=(WaveMask=4771,WaveMaxMonsters=28,WaveDuration=150,WaveDifficulty=1.250000)
+Waves[7]=(WaveMask=917,WaveMaxMonsters=30,WaveDuration=150,WaveDifficulty=1.500000)
+Waves[8]=(WaveMask=1689,WaveMaxMonsters=30,WaveDuration=160,WaveDifficulty=1.500000)
+Waves[9]=(WaveMask=18260,WaveMaxMonsters=30,WaveDuration=170,WaveDifficulty=1.750000)
+Waves[10]=(WaveMask=14340,WaveMaxMonsters=32,WaveDuration=180,WaveDifficulty=2.000000)
+Waves[11]=(WaveMask=4021,WaveMaxMonsters=32,WaveDuration=190,WaveDifficulty=2.000000)
+Waves[12]=(WaveMask=3729,WaveMaxMonsters=32,WaveDuration=200,WaveDifficulty=2.250000)
+Waves[13]=(WaveMask=3972,WaveMaxMonsters=32,WaveDuration=210,WaveDifficulty=2.500000)
+Waves[14]=(WaveMask=3712,WaveMaxMonsters=32,WaveDuration=220,WaveDifficulty=2.750000)
+Waves[15]=(WaveMask=2048,WaveMaxMonsters=20,WaveDuration=255,WaveDifficulty=3.000000)
+EOF
+  else
+    cat <<'EOF'
+Waves[0]=(WaveMask=20491,WaveMaxMonsters=16,WaveDuration=90,WaveDifficulty=0.000000)
+Waves[1]=(WaveMask=60,WaveMaxMonsters=12,WaveDuration=90,WaveDifficulty=0.000000)
+Waves[2]=(WaveMask=105,WaveMaxMonsters=12,WaveDuration=90,WaveDifficulty=0.000000)
+Waves[3]=(WaveMask=186,WaveMaxMonsters=12,WaveDuration=90,WaveDifficulty=0.500000)
+Waves[4]=(WaveMask=225,WaveMaxMonsters=12,WaveDuration=90,WaveDifficulty=0.500000)
+Waves[5]=(WaveMask=966,WaveMaxMonsters=12,WaveDuration=90,WaveDifficulty=0.500000)
+Waves[6]=(WaveMask=4771,WaveMaxMonsters=12,WaveDuration=120,WaveDifficulty=1.000000)
+Waves[7]=(WaveMask=917,WaveMaxMonsters=12,WaveDuration=120,WaveDifficulty=1.000000)
+Waves[8]=(WaveMask=1689,WaveMaxMonsters=12,WaveDuration=120,WaveDifficulty=1.000000)
+Waves[9]=(WaveMask=18260,WaveMaxMonsters=12,WaveDuration=120,WaveDifficulty=1.000000)
+Waves[10]=(WaveMask=14340,WaveMaxMonsters=12,WaveDuration=180,WaveDifficulty=1.500000)
+Waves[11]=(WaveMask=4021,WaveMaxMonsters=12,WaveDuration=180,WaveDifficulty=1.500000)
+Waves[12]=(WaveMask=3729,WaveMaxMonsters=12,WaveDuration=180,WaveDifficulty=1.500000)
+Waves[13]=(WaveMask=3972,WaveMaxMonsters=12,WaveDuration=180,WaveDifficulty=2.000000)
+Waves[14]=(WaveMask=3712,WaveMaxMonsters=12,WaveDuration=180,WaveDifficulty=2.000000)
+Waves[15]=(WaveMask=2048,WaveMaxMonsters=8,WaveDuration=255,WaveDifficulty=2.000000)
+EOF
+  fi
+}
+
+u4_mutators() {
+  local raw part
+  local IFS=','
+  raw=$(u4_cfg mutators "")
+  raw=${raw//[[:space:]]/}
+  [[ -n $raw ]] || return 0
+  # shellcheck disable=SC2086
+  for part in $raw; do
+    [[ $part =~ ^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$ ]] || u4_die "mutators must be Package.Class names separated by commas."
+    printf '%s\n' "$part"
+  done
+}
+
+u4_mutator_csv() {
+  local first=1 part
+  while IFS= read -r part; do
+    [[ -n $part ]] || continue
+    if ((first)); then
+      printf '%s' "$part"
+      first=0
+    else
+      printf ',%s' "$part"
+    fi
+  done < <(u4_mutators)
+}
+
+u4_arena_weapon() {
+  local weapon
+  weapon=$(u4_cfg arena_weapon "XWeapons.Minigun")
+  [[ $weapon =~ ^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$ ]] || u4_die "arena_weapon must be a Package.Class name."
+  printf '%s' "$weapon"
 }
 
 u4_default_goal() {
@@ -523,6 +746,7 @@ u4_map_entries() {
 
 u4_validate() {
   local port skill minp maxp time goal friendly name host advertise maps
+  u4_apply_preset
   u4_reset_start_map
   port=$(u4_cfg port 7777)
   skill=$(u4_cfg bot_skill 4)
@@ -561,6 +785,9 @@ u4_validate() {
   maps=$(u4_active_maps)
   [[ -n $(u4_first_map "$maps") ]] || u4_die "maps is empty."
   u4_map_entries "$maps" 0 >/dev/null
+  u4_mutators >/dev/null
+  u4_arena_weapon >/dev/null
+  u4_preset_name >/dev/null
 }
 
 u4_template() {
@@ -586,8 +813,9 @@ u4_fill_template() {
   local viewport=$2
   local sysdir=${3:-}
   local text game_type maps first web_actor web_enabled smarter_actor
+  u4_apply_preset
   u4_start_map "$(u4_active_maps)" >/dev/null
-  local ons_maps ctf_maps as_maps tdm_maps
+  local ons_maps ctf_maps as_maps tdm_maps inv_maps
   text=$(<"$template")
   game_type=$(u4_game_type)
   maps=$(u4_active_maps)
@@ -604,11 +832,13 @@ u4_fill_template() {
   ctf_maps=$(u4_default_maps ctf)
   as_maps=$(u4_default_maps assault)
   tdm_maps=$(u4_default_maps tdm)
+  inv_maps=$(u4_default_maps invasion)
   case $game_type in
     onslaught) ons_maps=$maps ;;
     ctf) ctf_maps=$maps ;;
     assault) as_maps=$maps ;;
     tdm) tdm_maps=$maps ;;
+    invasion) inv_maps=$maps ;;
   esac
   text=${text//__SERVER_NAME__/$(u4_cfg server_name "Home UT2004")}
   text=${text//__PORT__/$(u4_cfg port 7777)}
@@ -638,6 +868,18 @@ u4_fill_template() {
   text=${text//__CTF_MAPS__/$(u4_map_entries "$ctf_maps" 0)}
   text=${text//__AS_MAPS__/$(u4_map_entries "$as_maps" 0)}
   text=${text//__TDM_MAPS__/$(u4_map_entries "$tdm_maps" 0)}
+  text=${text//__INV_MAPS__/$(u4_map_entries "$inv_maps" 0)}
+  text=${text//__INVASION_INITIAL_WAVE__/0}
+  text=${text//__INVASION_FINAL_WAVE__/16}
+  text=${text//__INVASION_WAVES__/$(u4_invasion_waves)}
+  text=${text//__ARENA_WEAPON__/$(u4_arena_weapon)}
+  text=${text//__AS_ROUND_LIMIT__/$(u4_cfg assault_round_limit 1)}
+  text=${text//__AS_ROUND_TIME__/$(u4_cfg assault_round_time 10)}
+  text=${text//__AS_REINFORCEMENTS__/$(u4_cfg assault_reinforcements 7)}
+  text=${text//__RED_CHARACTERS__/$(u4_character_block "$(u4_red_characters)")}
+  text=${text//__BLUE_CHARACTERS__/$(u4_character_block "$(u4_blue_characters)")}
+  text=${text//__DM_CHARACTERS__/$(u4_character_block "$(u4_dm_characters)")}
+  text=${text//__MOTD__/$(u4_motd)}
   if [[ $text == *"__"* ]]; then
     u4_die "A generated file still has an unfilled placeholder."
   fi
@@ -648,6 +890,7 @@ u4_render_files() {
   local sysdir=$1
   local viewport=$2
   local template user_template
+  u4_apply_preset
   u4_reset_start_map
   u4_validate
   u4_reject_text "admin password" "$(u4_local ADMIN_PASSWORD)"
@@ -801,10 +1044,47 @@ u4_mark_patch() {
 
 u4_server_url() {
   local map=$1
+  local mutators url
+  u4_apply_preset
   # QuickStart lets bots start the match when nobody is connected yet.
   # NumBots is the initial fill, up to MinPlayers. Both are UnrealAdmin command-line options.
-  printf '%s?game=%s?MinPlayers=%s?NumBots=%s?GameDifficulty=%s?MaxPlayers=%s?QuickStart=True?RedTeam=XGame.TeamRedConfigured?BlueTeam=XGame.TeamBlueConfigured?DMTeam=XGame.DMRosterConfigured' \
-    "$map" "$(u4_game_class)" "$(u4_cfg min_players 16)" "$(u4_cfg min_players 16)" "$(u4_cfg bot_skill 4)" "$(u4_cfg max_players 18)"
+  url=$(printf '%s?game=%s?MinPlayers=%s?NumBots=%s?GameDifficulty=%s?MaxPlayers=%s?QuickStart=True?RedTeam=XGame.TeamRedConfigured?BlueTeam=XGame.TeamBlueConfigured?DMTeam=XGame.DMRosterConfigured' \
+    "$map" "$(u4_game_class)" "$(u4_cfg min_players 16)" "$(u4_cfg min_players 16)" "$(u4_cfg bot_skill 4)" "$(u4_cfg max_players 18)")
+  mutators=$(u4_mutator_csv)
+  if [[ -n $mutators ]]; then
+    url="${url}?mutator=${mutators}"
+  fi
+  printf '%s' "$url"
+}
+
+u4_parse_start_args() {
+  U4_CLI_MAP=""
+  U4_CLI_PRESET=""
+  while (($#)); do
+    case $1 in
+      --preset)
+        U4_CLI_PRESET=${2:-}
+        [[ -n $U4_CLI_PRESET ]] || u4_die "Pass a preset name after --preset."
+        shift 2
+        ;;
+      --map)
+        U4_CLI_MAP=${2:-}
+        [[ -n $U4_CLI_MAP ]] || u4_die "Pass a map name after --map."
+        shift 2
+        ;;
+      --help | -h)
+        U4_CLI_HELP=1
+        shift
+        ;;
+      --*)
+        u4_die "Unknown option: $1"
+        ;;
+      *)
+        U4_CLI_MAP=$1
+        shift
+        ;;
+    esac
+  done
 }
 
 # Wormbo Smarter Bots. Zip SHA-256 checked on 24 December 2026.
@@ -955,4 +1235,5 @@ u4_read_server_config() {
   envf="$(u4_config_dir)/local.env"
   [[ -f $envf ]] || u4_die "No local.env yet. Run setup first."
   u4_load_conf_file "$envf" local
+  u4_apply_preset
 }

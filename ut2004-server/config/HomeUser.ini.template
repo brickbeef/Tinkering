@@ -29,3 +29,7 @@ AnnouncerLevel=2
 
 [Engine.VoiceChatReplicationInfo]
 bEnableVoiceChat=True
+
+; Squad orders. V opens the speech menu. Cover Me is the Follow order.
+; speech order 0 Defend, 1 Hold, 2 Attack, 3 Cover Me / Follow, 4 Freelance.
+; Join does not rewrite User.ini binds.

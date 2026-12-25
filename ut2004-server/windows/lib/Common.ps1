@@ -4,6 +4,7 @@
 Set-StrictMode -Version 3.0
 $script:U4ChosenStartMap = ''
 $script:U4CliMap = ''
+$script:U4CliPreset = ''
 
 # Official UT2004 ECE disc image from OldUnreal's full-game installer.
 # Size and MD5 are from Windows/Installer/install.php.
@@ -178,6 +179,64 @@ function Test-U4Text {
     }
 }
 
+function Get-U4PresetName {
+    $raw = $script:U4CliPreset
+    if (-not $raw) { $raw = Get-U4ServerValue 'preset' '' }
+    $raw = $raw.Trim().ToLowerInvariant().Replace('_', '-')
+    switch ($raw) {
+        '' { return '' }
+        'none' { return '' }
+        'default' { return '' }
+        'off' { return '' }
+        'space-hulk-invasion' { return 'space-hulk-invasion' }
+        'space-hulk-assault' { return 'space-hulk-assault' }
+        default { throw 'preset must be empty, space-hulk-invasion, or space-hulk-assault.' }
+    }
+}
+
+function Get-U4PresetPath {
+    param([string]$Name)
+    $configDir = Get-U4ConfigDir
+    $path = Join-Path $configDir "presets\$Name.conf"
+    if (Test-Path -LiteralPath $path) { return $path }
+    $fallback = Join-Path (Get-U4ProjectRoot) "config\presets\$Name.conf"
+    if (Test-Path -LiteralPath $fallback) { return $fallback }
+    throw "Preset file is missing: $Name"
+}
+
+function Import-U4Preset {
+    $name = Get-U4PresetName
+    if (-not $name) { return }
+    $preset = @{}
+    Read-U4ConfFile -Path (Get-U4PresetPath $name) -Target $preset
+    if ($preset.ContainsKey('game_type')) { $script:ServerConf['game_type'] = [string]$preset['game_type'] }
+    $maps = ''
+    if ($script:ServerConf.ContainsKey('maps')) { $maps = [string]$script:ServerConf['maps'] }
+    if (-not $maps.Trim() -and $preset.ContainsKey('maps')) { $script:ServerConf['maps'] = [string]$preset['maps'] }
+    $minPlayers = Get-U4ServerValue 'min_players' '16'
+    if ($minPlayers -eq '16' -and $preset.ContainsKey('min_players')) { $script:ServerConf['min_players'] = [string]$preset['min_players'] }
+    $maxPlayers = Get-U4ServerValue 'max_players' '18'
+    if ($maxPlayers -eq '18' -and $preset.ContainsKey('max_players')) { $script:ServerConf['max_players'] = [string]$preset['max_players'] }
+    $skill = Get-U4ServerValue 'bot_skill' '4'
+    if ($skill -eq '4' -and $preset.ContainsKey('bot_skill')) { $script:ServerConf['bot_skill'] = [string]$preset['bot_skill'] }
+    $timeLimit = Get-U4ServerValue 'time_limit' '20'
+    if ($timeLimit -eq '20' -and $preset.ContainsKey('time_limit')) { $script:ServerConf['time_limit'] = [string]$preset['time_limit'] }
+    $goal = Get-U4ServerValue 'goal_score' '0'
+    if ($goal -eq '0' -and $preset.ContainsKey('goal_score')) { $script:ServerConf['goal_score'] = [string]$preset['goal_score'] }
+    $serverName = Get-U4ServerValue 'server_name' 'Home UT2004'
+    if ($serverName -eq 'Home UT2004' -and $preset.ContainsKey('server_name')) { $script:ServerConf['server_name'] = [string]$preset['server_name'] }
+    $mutators = ''
+    if ($script:ServerConf.ContainsKey('mutators')) { $mutators = [string]$script:ServerConf['mutators'] }
+    if (-not $mutators.Trim() -and $preset.ContainsKey('mutators')) { $script:ServerConf['mutators'] = [string]$preset['mutators'] }
+    $arena = Get-U4ServerValue 'arena_weapon' 'XWeapons.Minigun'
+    if ($preset.ContainsKey('arena_weapon') -and ((-not $arena) -or $arena -eq 'XWeapons.Minigun')) {
+        $script:ServerConf['arena_weapon'] = [string]$preset['arena_weapon']
+    }
+    foreach ($key in @('invasion_profile', 'assault_round_limit', 'assault_round_time', 'assault_reinforcements')) {
+        if ($preset.ContainsKey($key)) { $script:ServerConf[$key] = [string]$preset[$key] }
+    }
+}
+
 function Get-U4GameType {
     $raw = (Get-U4ServerValue 'game_type' 'onslaught').Trim().ToLowerInvariant()
     switch ($raw) {
@@ -188,7 +247,9 @@ function Get-U4GameType {
         'as' { return 'assault' }
         'tdm' { return 'tdm' }
         'team' { return 'tdm' }
-        default { throw 'game_type must be onslaught, ctf, assault, or tdm.' }
+        'invasion' { return 'invasion' }
+        'inv' { return 'invasion' }
+        default { throw 'game_type must be onslaught, ctf, assault, tdm, or invasion.' }
     }
 }
 
@@ -198,6 +259,7 @@ function Get-U4GameClass {
         'ctf' { return 'XGame.xCTFGame' }
         'assault' { return 'UT2k4Assault.ASGameInfo' }
         'tdm' { return 'XGame.xTeamGame' }
+        'invasion' { return 'SkaarjPack.Invasion' }
     }
 }
 
@@ -208,8 +270,119 @@ function Get-U4DefaultMaps {
         'ctf' { return 'CTF-FaceClassic,CTF-Citadel,CTF-BridgeOfFate,CTF-Magma,CTF-Grassyknoll,CTF-Smote,CTF-AbsoluteZero,CTF-Chrome' }
         'assault' { return 'AS-Convoy,AS-FallenCity,AS-MotherShip,AS-Glacier,AS-RobotFactory,AS-Junkyard' }
         'tdm' { return 'DM-Rankin,DM-Deck17,DM-Antalus,DM-Corrugation,DM-Gestalt,DM-Curse4,DM-Asbestos,DM-Metallurgy' }
+        'invasion' { return 'DM-Deck17,DM-Corrugation,DM-Metallurgy,DM-Asbestos,DM-Rankin,DM-Rrajigar,DM-IronDeity,DM-Antalus' }
         default { throw "No default maps for $GameType." }
     }
+}
+
+function Get-U4CharacterBlock {
+    param([string]$Csv)
+    $lines = New-Object System.Collections.Generic.List[string]
+    foreach ($raw in ($Csv -split ',')) {
+        $name = $raw.Trim()
+        if (-not $name) { continue }
+        $lines.Add(('Characters="{0}"' -f $name))
+    }
+    return ($lines -join "`n")
+}
+
+function Get-U4RedCharacters {
+    switch (Get-U4PresetName) {
+        'space-hulk-invasion' { return 'Malcolm,Jakob,Othello,Brock,Kane,Frostbite,Riker,Cannonball' }
+        'space-hulk-assault' { return 'Malcolm,Jakob,Othello,Brock,Kane,Frostbite,Riker,Cannonball' }
+        default { return 'Gorge,Brock,Kane,Rae,Frostbite,Outlaw,Drekorig,Axon' }
+    }
+}
+
+function Get-U4BlueCharacters {
+    if ((Get-U4PresetName) -eq 'space-hulk-assault') {
+        return 'ClanLord,Xan,Drekorig,Sapphire,Tamika,Rae,Annika,BlackJack'
+    }
+    return 'Malcolm,Jakob,Xan,Tamika,Sapphire,ClanLord,Othello,Enigma'
+}
+
+function Get-U4DmCharacters {
+    switch (Get-U4PresetName) {
+        'space-hulk-invasion' { return 'Malcolm,Jakob,Othello,Brock,Kane,Frostbite,Riker,Cannonball,Axon,Enigma,Gorge,Outlaw' }
+        'space-hulk-assault' { return 'Malcolm,Jakob,Othello,Brock,Kane,Frostbite,Riker,Cannonball,ClanLord,Xan,Drekorig,Sapphire' }
+        default { return 'Gorge,Malcolm,Jakob,Xan,Brock,Tamika,Sapphire,Kane,Rae,ClanLord,Drekorig,Axon,Othello,Enigma,Frostbite,Outlaw' }
+    }
+}
+
+function Get-U4Motd {
+    switch (Get-U4PresetName) {
+        'space-hulk-invasion' { return 'Space Hulk Invasion. Hold the corridors. Cover, hold, and follow orders.' }
+        'space-hulk-assault' { return 'Space Hulk Assault. Clear each objective with the squad.' }
+        default { return 'Private match. Bots fill in until friends arrive.' }
+    }
+}
+
+function Get-U4InvasionWaves {
+    if ((Get-U4ServerValue 'invasion_profile' 'stock') -eq 'space-hulk') {
+        return @(
+            'Waves[0]=(WaveMask=20491,WaveMaxMonsters=24,WaveDuration=100,WaveDifficulty=0.000000)'
+            'Waves[1]=(WaveMask=60,WaveMaxMonsters=24,WaveDuration=110,WaveDifficulty=0.250000)'
+            'Waves[2]=(WaveMask=105,WaveMaxMonsters=26,WaveDuration=120,WaveDifficulty=0.500000)'
+            'Waves[3]=(WaveMask=186,WaveMaxMonsters=26,WaveDuration=120,WaveDifficulty=0.750000)'
+            'Waves[4]=(WaveMask=225,WaveMaxMonsters=28,WaveDuration=130,WaveDifficulty=1.000000)'
+            'Waves[5]=(WaveMask=966,WaveMaxMonsters=28,WaveDuration=140,WaveDifficulty=1.000000)'
+            'Waves[6]=(WaveMask=4771,WaveMaxMonsters=28,WaveDuration=150,WaveDifficulty=1.250000)'
+            'Waves[7]=(WaveMask=917,WaveMaxMonsters=30,WaveDuration=150,WaveDifficulty=1.500000)'
+            'Waves[8]=(WaveMask=1689,WaveMaxMonsters=30,WaveDuration=160,WaveDifficulty=1.500000)'
+            'Waves[9]=(WaveMask=18260,WaveMaxMonsters=30,WaveDuration=170,WaveDifficulty=1.750000)'
+            'Waves[10]=(WaveMask=14340,WaveMaxMonsters=32,WaveDuration=180,WaveDifficulty=2.000000)'
+            'Waves[11]=(WaveMask=4021,WaveMaxMonsters=32,WaveDuration=190,WaveDifficulty=2.000000)'
+            'Waves[12]=(WaveMask=3729,WaveMaxMonsters=32,WaveDuration=200,WaveDifficulty=2.250000)'
+            'Waves[13]=(WaveMask=3972,WaveMaxMonsters=32,WaveDuration=210,WaveDifficulty=2.500000)'
+            'Waves[14]=(WaveMask=3712,WaveMaxMonsters=32,WaveDuration=220,WaveDifficulty=2.750000)'
+            'Waves[15]=(WaveMask=2048,WaveMaxMonsters=20,WaveDuration=255,WaveDifficulty=3.000000)'
+        ) -join "`n"
+    }
+    return @(
+        'Waves[0]=(WaveMask=20491,WaveMaxMonsters=16,WaveDuration=90,WaveDifficulty=0.000000)'
+        'Waves[1]=(WaveMask=60,WaveMaxMonsters=12,WaveDuration=90,WaveDifficulty=0.000000)'
+        'Waves[2]=(WaveMask=105,WaveMaxMonsters=12,WaveDuration=90,WaveDifficulty=0.000000)'
+        'Waves[3]=(WaveMask=186,WaveMaxMonsters=12,WaveDuration=90,WaveDifficulty=0.500000)'
+        'Waves[4]=(WaveMask=225,WaveMaxMonsters=12,WaveDuration=90,WaveDifficulty=0.500000)'
+        'Waves[5]=(WaveMask=966,WaveMaxMonsters=12,WaveDuration=90,WaveDifficulty=0.500000)'
+        'Waves[6]=(WaveMask=4771,WaveMaxMonsters=12,WaveDuration=120,WaveDifficulty=1.000000)'
+        'Waves[7]=(WaveMask=917,WaveMaxMonsters=12,WaveDuration=120,WaveDifficulty=1.000000)'
+        'Waves[8]=(WaveMask=1689,WaveMaxMonsters=12,WaveDuration=120,WaveDifficulty=1.000000)'
+        'Waves[9]=(WaveMask=18260,WaveMaxMonsters=12,WaveDuration=120,WaveDifficulty=1.000000)'
+        'Waves[10]=(WaveMask=14340,WaveMaxMonsters=12,WaveDuration=180,WaveDifficulty=1.500000)'
+        'Waves[11]=(WaveMask=4021,WaveMaxMonsters=12,WaveDuration=180,WaveDifficulty=1.500000)'
+        'Waves[12]=(WaveMask=3729,WaveMaxMonsters=12,WaveDuration=180,WaveDifficulty=1.500000)'
+        'Waves[13]=(WaveMask=3972,WaveMaxMonsters=12,WaveDuration=180,WaveDifficulty=2.000000)'
+        'Waves[14]=(WaveMask=3712,WaveMaxMonsters=12,WaveDuration=180,WaveDifficulty=2.000000)'
+        'Waves[15]=(WaveMask=2048,WaveMaxMonsters=8,WaveDuration=255,WaveDifficulty=2.000000)'
+    ) -join "`n"
+}
+
+function Get-U4MutatorList {
+    $raw = (Get-U4ServerValue 'mutators' '').Trim()
+    $list = New-Object System.Collections.Generic.List[string]
+    if (-not $raw) { return $list }
+    foreach ($part in ($raw -split ',')) {
+        $name = $part.Trim()
+        if (-not $name) { continue }
+        if ($name -notmatch '^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$') {
+            throw 'mutators must be Package.Class names separated by commas.'
+        }
+        $list.Add($name)
+    }
+    return $list
+}
+
+function Get-U4MutatorCsv {
+    return ((@(Get-U4MutatorList)) -join ',')
+}
+
+function Get-U4ArenaWeapon {
+    $weapon = (Get-U4ServerValue 'arena_weapon' 'XWeapons.Minigun').Trim()
+    if ($weapon -notmatch '^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$') {
+        throw 'arena_weapon must be a Package.Class name.'
+    }
+    return $weapon
 }
 
 function Get-U4DefaultGoalScore {
@@ -314,6 +487,7 @@ function Get-U4GoalScore {
 }
 
 function Test-U4ServerConf {
+    Import-U4Preset
     $port = 0
     $skill = 0
     $minPlayers = 0
@@ -351,6 +525,9 @@ function Test-U4ServerConf {
     }
     [void](Get-U4GameType)
     [void](Get-U4MapList (Get-U4ActiveMaps))
+    [void](Get-U4MutatorList)
+    [void](Get-U4ArenaWeapon)
+    [void](Get-U4PresetName)
 }
 
 function Get-U4TemplatePath {
@@ -382,9 +559,10 @@ function Write-U4RenderedFiles {
         [string]$Viewport = 'WinDrv.WindowsClient',
         [string]$StartMap = ''
     )
+    $script:U4CliMap = $StartMap
+    Import-U4Preset
     Test-U4ServerConf
     $script:U4ChosenStartMap = ''
-    $script:U4CliMap = $StartMap
     $admin = Get-U4LocalValue 'ADMIN_PASSWORD'
     $gamePass = Get-U4LocalValue 'GAME_PASSWORD'
     Test-U4Text 'admin password' $admin
@@ -404,10 +582,12 @@ function Write-U4RenderedFiles {
     $ctfMaps = Get-U4DefaultMaps 'ctf'
     $asMaps = Get-U4DefaultMaps 'assault'
     $tdmMaps = Get-U4DefaultMaps 'tdm'
+    $invMaps = Get-U4DefaultMaps 'invasion'
     if ($gameType -eq 'onslaught') { $onsMaps = $maps }
     if ($gameType -eq 'ctf') { $ctfMaps = $maps }
     if ($gameType -eq 'assault') { $asMaps = $maps }
     if ($gameType -eq 'tdm') { $tdmMaps = $maps }
+    if ($gameType -eq 'invasion') { $invMaps = $maps }
     $values = @{
         '__SERVER_NAME__'      = (Get-U4ServerValue 'server_name' 'Home UT2004')
         '__PORT__'             = "$port"
@@ -433,6 +613,18 @@ function Write-U4RenderedFiles {
         '__CTF_MAPS__'         = (Get-U4MapEntries -Maps $ctfMaps)
         '__AS_MAPS__'          = (Get-U4MapEntries -Maps $asMaps)
         '__TDM_MAPS__'         = (Get-U4MapEntries -Maps $tdmMaps)
+        '__INV_MAPS__'         = (Get-U4MapEntries -Maps $invMaps)
+        '__INVASION_INITIAL_WAVE__' = '0'
+        '__INVASION_FINAL_WAVE__' = '16'
+        '__INVASION_WAVES__'   = (Get-U4InvasionWaves)
+        '__ARENA_WEAPON__'     = (Get-U4ArenaWeapon)
+        '__AS_ROUND_LIMIT__'   = (Get-U4ServerValue 'assault_round_limit' '1')
+        '__AS_ROUND_TIME__'    = (Get-U4ServerValue 'assault_round_time' '10')
+        '__AS_REINFORCEMENTS__' = (Get-U4ServerValue 'assault_reinforcements' '7')
+        '__RED_CHARACTERS__'   = (Get-U4CharacterBlock (Get-U4RedCharacters))
+        '__BLUE_CHARACTERS__'  = (Get-U4CharacterBlock (Get-U4BlueCharacters))
+        '__DM_CHARACTERS__'    = (Get-U4CharacterBlock (Get-U4DmCharacters))
+        '__MOTD__'             = (Get-U4Motd)
     }
     if (-not (Test-Path -LiteralPath $SystemDir)) {
         New-Item -ItemType Directory -Force -Path $SystemDir | Out-Null
@@ -651,6 +843,7 @@ function Read-U4ServerConfig {
         throw 'No local.env yet. Run windows\setup.ps1 first.'
     }
     Read-U4ConfFile -Path $envFile -Target $script:LocalConf
+    Import-U4Preset
 }
 
 function Get-U4PidFile {
@@ -844,6 +1037,7 @@ function Enable-U4ClientVoice {
 
 function Get-U4ServerUrl {
     param([string]$Map)
+    Import-U4Preset
     $game = Get-U4GameClass
     $minPlayers = Get-U4ServerValue 'min_players' '16'
     $skill = Get-U4ServerValue 'bot_skill' '4'
@@ -851,5 +1045,8 @@ function Get-U4ServerUrl {
     # QuickStart lets bots start the match when nobody is connected yet.
     # NumBots is the initial fill, up to MinPlayers. Both are UnrealAdmin command-line options.
     # The configured roster classes read Characters= from HomeServer.ini.
-    return "${Map}?game=${game}?MinPlayers=${minPlayers}?NumBots=${minPlayers}?GameDifficulty=${skill}?MaxPlayers=${maxPlayers}?QuickStart=True?RedTeam=XGame.TeamRedConfigured?BlueTeam=XGame.TeamBlueConfigured?DMTeam=XGame.DMRosterConfigured"
+    $url = "${Map}?game=${game}?MinPlayers=${minPlayers}?NumBots=${minPlayers}?GameDifficulty=${skill}?MaxPlayers=${maxPlayers}?QuickStart=True?RedTeam=XGame.TeamRedConfigured?BlueTeam=XGame.TeamBlueConfigured?DMTeam=XGame.DMRosterConfigured"
+    $mutators = Get-U4MutatorCsv
+    if ($mutators) { $url = "${url}?mutator=${mutators}" }
+    return $url
 }

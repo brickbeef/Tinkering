@@ -1,13 +1,15 @@
 # Start the dedicated UT2004 server in this window.
 [CmdletBinding()]
 param(
-    [string]$Map
+    [string]$Map,
+    [string]$Preset
 )
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib\Common.ps1')
 
+if ($Preset) { $script:U4CliPreset = $Preset }
 Read-U4ServerConfig
 $install = Get-U4LocalValue 'UT_INSTALL'
 if (-not (Test-U4Install $install)) {

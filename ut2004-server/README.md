@@ -1,6 +1,6 @@
 # UT2004 bot server
 
-A private Unreal Tournament 2004 dedicated server: Onslaught by default, bots on both teams, and the same settings on Windows and Linux. No game files are stored in this folder. Setup downloads them.
+A private Unreal Tournament 2004 dedicated server: Onslaught by default, bots on both teams, and the same settings on Windows and Linux. Space Hulk Invasion and Space Hulk Assault are optional presets on top of that default. No game files are stored in this folder. Setup downloads them.
 
 ## What you need to do
 
@@ -36,7 +36,8 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | What you want | What to change |
 | --- | --- |
 | Server name | `server_name` |
-| Game type | `game_type`: `onslaught`, `ctf`, `assault`, or `tdm`. The default is Onslaught. |
+| Game type | `game_type`: `onslaught`, `ctf`, `assault`, `tdm`, or `invasion`. The default is Onslaught. |
+| Space Hulk | `preset`: leave empty for the default match. `space-hulk-invasion` is squad-vs-horde Invasion. `space-hulk-assault` is multi-stage Assault. See below. |
 | Bots | `min_players` is the number of humans plus bots. `16` fills a full 8v8. When you join a team, a bot leaves. `0` turns bots off. Keep `max_players` higher than `min_players` so someone can join or spectate. The default `max_players` is 18. |
 | Bot skill | `bot_skill` from 0 to 7: Novice, Average, Experienced, Skilled, Adept, Masterful, Inhuman, Godlike. The names are the ones in the 3374 `GUI2K4.int`. `4` is Adept. Target leading unlocks at Adept. |
 | Smarter Bots | `smarter_bots`. `true` is the default. Setup downloads Wormbo's package and the server loads `SmarterBots.SmarterBots` when `SmarterBots.u` is present. `false` leaves the stock controller. |
@@ -47,6 +48,59 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | Show the passwords again | Windows: `setup.ps1 -ShowPasswords`. Linux: `sudo ./linux/setup.sh --show-passwords`. |
 
 Bot voice callouts, team chatter, and auto-taunts are turned on. The 3374 `DefUser.ini` turns voice taunts and auto-taunts off. `TeamVoicePack` reads those flags on the receiving client, where they default to muted. Join writes the unmuted keys into the client's `User.ini` and keeps a one-time backup named `User.ini.ut2004-server.bak`. `HomeUser.ini` is not passed as `userini`, because that file is not a full `User.ini` and would drop binds and video settings.
+
+## Space Hulk presets
+
+The default `server.conf` still starts Onslaught. Space Hulk is two optional presets built on the stock Invasion and Assault game types. They need no extra packages.
+
+| Preset | What it starts |
+| --- | --- |
+| `space-hulk-invasion` | `SkaarjPack.Invasion` horde waves on dark industrial maps: `DM-Deck17`, `DM-Corrugation`, `DM-Metallurgy`, `DM-Asbestos`, `DM-Rankin`, `DM-Rrajigar`, `DM-IronDeity`. Squad of 8, skill 5, weapons stay, bigger escalating waves. Mutators: Arena minigun, Super Berserk, No Superweapons. |
+| `space-hulk-assault` | `UT2k4Assault.ASGameInfo` multi-stage objectives on `AS-MotherShip`, `AS-RobotFactory`, `AS-Convoy`, `AS-FallenCity`, `AS-Junkyard`. Squad of 12, skill 5, 15-minute rounds. Mutators: Super Berserk, No Superweapons. Arena stays off so Assault objectives that need the Link Gun still work. |
+
+Leave `maps` empty to use the preset rotation. A non-empty `maps` list still wins. A preset also fills squad size and skill when those keys are still the stock defaults (`min_players=16`, `max_players=18`, `bot_skill=4`).
+
+Windows, from this folder, after setup:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\start-server.ps1 -Preset space-hulk-invasion
+powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\start-server.ps1 -Preset space-hulk-assault
+```
+
+Or set `preset=space-hulk-invasion` in `config\server.conf` and use the **UT2004 Server** desktop icon as usual. Then **Join UT2004**.
+
+Linux:
+
+```bash
+./linux/start-server.sh --preset space-hulk-invasion
+./linux/start-server.sh --preset space-hulk-assault
+```
+
+Or set `preset=` in `/opt/ut2004/server/config/server.conf` and restart `ut2004.service`. `--preset` on `start-server.sh` overrides `server.conf` for that launch only.
+
+Invasion is one life per wave. If the whole squad is down, the match is lost. Between waves the squad respawns. Weapons stay on the floor.
+
+### Squad orders
+
+The bot squad answers the stock UT2004 orders. Press **V** for the speech menu, then Orders. Cover Me is the Follow order.
+
+| Order | Speech menu | Console / bind |
+| --- | --- | --- |
+| Defend | Defend the base | `speech order 0` |
+| Hold | Hold this position | `speech order 1` |
+| Attack | Assault the base | `speech order 2` |
+| Follow / Cover | Cover me | `speech order 3` |
+| Freelance | Search and destroy | `speech order 4` |
+
+Example binds, typed in the game console:
+
+```
+set input F5 speech order 3
+set input F6 speech order 1
+set input F7 speech order 0
+```
+
+Join does not rewrite those binds. Voice chat, bot taunts, and auto-taunts stay on, so the squad keeps radio chatter.
 
 The dedicated server uses a curated roster: `XGame.TeamRedConfigured`, `XGame.TeamBlueConfigured`, and `XGame.DMRosterConfigured`. The start URL sets `RedTeam`, `BlueTeam`, and `DMTeam` to those classes. Red is Gorge, Brock, Kane, Rae, Frostbite, Outlaw, Drekorig, and Axon. Blue is Malcolm, Jakob, Xan, Tamika, Sapphire, ClanLord, Othello, and Enigma. Deathmatch uses both lists, 16 distinct characters.
 
@@ -154,6 +208,10 @@ Checked on 23 December 2026.
 | Voice flags on the receiving client | `UnrealGame.TeamVoicePack.ClientInitialize` checks `bNoVoiceMessages`, `bNoVoiceTaunts`, and `bNoAutoTaunts` | UT2004 UnrealScript |
 | Configured bot roster | `[XGame.TeamRedConfigured]`, `TeamBlueConfigured`, `DMRosterConfigured`, URL `RedTeam` / `BlueTeam` / `DMTeam` | UnrealAdmin UT2004 server ini reference, `XGame.TeamRedConfigured` |
 | Smarter Bots | Wormbo, March 2016. Zip SHA-256 `de33b52726da113dce4344c89ee2b3e9dc7b409acba4a611fd0aae7bee15d06c`. Actor `SmarterBots.SmarterBots`. Mutator `SmarterBots.MutSmartBots`. | https://unrealarchive.org/unreal-tournament-2004/mutators/S/smarter-bots_72c225f9.html |
+| Invasion class, waves, and map list | `SkaarjPack.Invasion`, `SkaarjPack.MapListSkaarjInvasion` | UT2004 UnrealScript |
+| Assault class | `UT2k4Assault.ASGameInfo` | UnrealAdmin UT2004 server guide |
+| Built-in mutators | `XWeapons.MutArena`, `UnrealGame.MutBerserk`, `XWeapons.MutNoSuperWeapon` | https://wiki.unrealadmin.org/Mutator_List_(UT2004) |
+| Squad orders | `speech order 0`–`4` | UT2004 speech bindings |
 
 The Windows zip for 3374-rc3 is `OldUnreal-UT2004Patch3374-Windows-d906d39a.zip`. Setup reads the SHA-256 digest from the GitHub release at download time and rejects the file if it does not match. The digest published for that zip on 23 December 2026 is `16bd65fcf736163e1f00fbb9404a492489bea6869d87496dcd15c2fed4d96dd2`. The Linux tarball digest checked the same day is `d79eb45fda3ace2b7a68e6a0b9730b7d6602004b111e0b16f3f7cc28f3111572`.
 
@@ -165,4 +223,4 @@ The Linux patch was unpacked onto the extracted game files. `UCC` started a dedi
 
 SmarterBots.zip was downloaded from the Unreal Archive Azure US mirror. Its size and SHA-256 matched the values above. The zip contained `SmarterBots.u`, `SmarterBots.ucl`, and `SmarterBots.txt`. The `.ucl` names the mutator `SmarterBots.MutSmartBots`. The package text names the server actor `SmarterBots.SmarterBots`.
 
-The scripts were checked with shellcheck. PowerShell parsed the scripts and ran the config renderer, including the roster, skill 4, the User.ini unmute and backup, and the Smarter Bots actor once `SmarterBots.u` is present. Windows PowerShell 5.1 was not available. The Windows dedicated server, firewall rule, desktop shortcuts, and graphical client were not exercised. systemd was not running on this machine, so the Linux service itself did not start. A live match with Smarter Bots was not started here.
+The scripts were checked with shellcheck. PowerShell parsed the scripts and ran the config renderer, including the roster, skill 4, the User.ini unmute and backup, the Smarter Bots actor once `SmarterBots.u` is present, stock Invasion, and both Space Hulk presets. Launch-argument tests covered `--preset` / `-Preset` without starting the game. Windows PowerShell 5.1 was not available. The Windows dedicated server, firewall rule, desktop shortcuts, and graphical client were not exercised. systemd was not running on this machine, so the Linux service itself did not start. A live Invasion or Assault match was not started here. A live match with Smarter Bots was not started here.

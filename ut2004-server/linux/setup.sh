@@ -215,12 +215,15 @@ install_runtime() {
   local root
   root=$(u4_project_root)
   cp -f -- "$root/config/HomeServer.ini.template" "$root/config/HomeUser.ini.template" "$runtime/config/"
+  mkdir -p -- "$runtime/config/presets"
+  cp -f -- "$root/config/presets/"*.conf "$runtime/config/presets/"
   if [[ ! -f $runtime/config/server.conf ]]; then
     cp -f -- "$root/config/server.conf" "$runtime/config/server.conf"
   fi
   chown -R root:"$service_group" "$runtime"
   chmod 750 "$runtime" "$runtime/linux" "$runtime/config" "$runtime/linux/lib"
-  chmod 640 "$runtime/config/server.conf" "$runtime/config/"*.template
+  chmod 640 "$runtime/config/server.conf" "$runtime/config/"*.template "$runtime/config/presets/"*.conf
+  chmod 750 "$runtime/config/presets"
   chmod 750 "$runtime/linux/"*.sh
   if [[ ! -f $runtime/config/local.env ]]; then
     umask 077
