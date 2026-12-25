@@ -11,6 +11,17 @@ $params = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.U
 if ($params -notcontains 'Map') { throw 'start-server.ps1 is missing -Map' }
 if ($params -notcontains 'Preset') { throw 'start-server.ps1 is missing -Preset' }
 
+$setup = Get-Content -Raw -LiteralPath (Join-Path $root 'windows\setup.ps1')
+foreach ($needle in @(
+        "Install-U4Shortcut -Name 'UT2004 Server' -ScriptName 'start-server.ps1'"
+        "Install-U4Shortcut -Name 'UT2004 Space Hulk Invasion' -ScriptName 'start-server.ps1' -IconPath `$icon -ExtraArgs '-Preset space-hulk-invasion'"
+        "Install-U4Shortcut -Name 'UT2004 Space Hulk Assault' -ScriptName 'start-server.ps1' -IconPath `$icon -ExtraArgs '-Preset space-hulk-assault'"
+        'UT2004 Space Hulk Invasion    starts the Space Hulk Invasion preset.'
+        'UT2004 Space Hulk Assault     starts the Space Hulk Assault preset.'
+    )) {
+    if ($setup.Contains($needle) -eq $false) { throw "setup.ps1 is missing $needle" }
+}
+
 . (Join-Path $root 'windows\lib\Common.ps1')
 $script:U4CliPreset = 'space-hulk-invasion'
 $script:ServerConf = @{

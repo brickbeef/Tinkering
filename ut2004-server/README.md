@@ -9,10 +9,10 @@ On the Windows PC:
 1. Install [7-Zip](https://www.7-zip.org) if it is not already there. Setup uses it to unpack the official installer tools and the disc image.
 2. Run setup once as Administrator. Double-click `windows\setup.cmd` and approve the prompt, or open Terminal (Admin) and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\setup.ps1` from this folder. Type `YES` when it asks you to accept the Epic Games terms. The disc image is about 2.8 GB. Setup extracts the game into `ut2004-server\game`. It does not search the rest of the PC. The window stays open until you press a key. If setup fails, the message names `%LOCALAPPDATA%\ut2004-server\setup.log`.
 3. Save the printed passwords. The admin password is for controlling the server. The game password is what players type to join. They are not shown again.
-4. Double-click **UT2004 Server** on the desktop. Leave that window open while you play.
+4. Double-click **UT2004 Server** on the desktop. Leave that window open while you play. For a Space Hulk match, double-click **UT2004 Space Hulk Invasion** or **UT2004 Space Hulk Assault** instead.
 5. Double-click **Join UT2004** to play on this PC. A friend on the same home network opens Unreal Tournament 2004 and enters your PC's address (for example `192.168.1.20:7777`) plus the game password.
 
-**Stop UT2004** on the desktop stops the server. Closing the server window does the same.
+**Stop UT2004** on the desktop stops the server. Closing the server window does the same. Re-run setup after an update if the Space Hulk desktop icons are missing.
 
 Pass `-InstallPath "D:\Games\UT2004"` only when the game should live somewhere other than `ut2004-server\game`. That is the only override.
 
@@ -60,14 +60,19 @@ The default `server.conf` still starts Onslaught. Space Hulk is two optional pre
 
 Leave `maps` empty to use the preset rotation. A non-empty `maps` list still wins. A preset also fills squad size and skill when those keys are still the stock defaults (`min_players=16`, `max_players=18`, `bot_skill=4`).
 
-Windows, from this folder, after setup:
+Windows setup puts two extra desktop icons next to **UT2004 Server**:
+
+- **UT2004 Space Hulk Invasion** runs `windows\start-server.ps1 -Preset space-hulk-invasion`
+- **UT2004 Space Hulk Assault** runs `windows\start-server.ps1 -Preset space-hulk-assault`
+
+Leave that server window open, then double-click **Join UT2004**. The same launches from this folder are:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\start-server.ps1 -Preset space-hulk-invasion
 powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\start-server.ps1 -Preset space-hulk-assault
 ```
 
-Or set `preset=space-hulk-invasion` in `config\server.conf` and use the **UT2004 Server** desktop icon as usual. Then **Join UT2004**.
+Or set `preset=space-hulk-invasion` in `config\server.conf` and use the **UT2004 Server** desktop icon as usual.
 
 Linux:
 
@@ -223,4 +228,4 @@ The Linux patch was unpacked onto the extracted game files. `UCC` started a dedi
 
 SmarterBots.zip was downloaded from the Unreal Archive Azure US mirror. Its size and SHA-256 matched the values above. The zip contained `SmarterBots.u`, `SmarterBots.ucl`, and `SmarterBots.txt`. The `.ucl` names the mutator `SmarterBots.MutSmartBots`. The package text names the server actor `SmarterBots.SmarterBots`.
 
-The scripts were checked with shellcheck. PowerShell parsed the scripts and ran the config renderer, including the roster, skill 4, the User.ini unmute and backup, the Smarter Bots actor once `SmarterBots.u` is present, stock Invasion, and both Space Hulk presets. Launch-argument tests covered `--preset` / `-Preset` without starting the game. Windows PowerShell 5.1 was not available. The Windows dedicated server, firewall rule, desktop shortcuts, and graphical client were not exercised. systemd was not running on this machine, so the Linux service itself did not start. A live Invasion or Assault match was not started here. A live match with Smarter Bots was not started here.
+The scripts were checked with shellcheck. PowerShell parsed the scripts and ran the config renderer, including the roster, skill 4, the User.ini unmute and backup, the Smarter Bots actor once `SmarterBots.u` is present, stock Invasion, and both Space Hulk presets. Launch-argument tests covered `--preset` / `-Preset` without starting the game, and checked that Windows setup writes the Space Hulk desktop shortcut lines. Windows PowerShell 5.1 was not available. The Windows dedicated server, firewall rule, live desktop shortcut creation, and graphical client were not exercised. systemd was not running on this machine, so the Linux service itself did not start. A live Invasion or Assault match was not started here. A live match with Smarter Bots was not started here.
