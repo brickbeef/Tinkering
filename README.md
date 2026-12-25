@@ -13,3 +13,4 @@ Small experiments and home projects.
 - [ut2004-server](ut2004-server/README.md) — Unreal Tournament 2004 Onslaught server with bots, plus optional Space Hulk Invasion and Assault presets, for a Windows PC now and a Linux home server later.
 - [xonotic-server](xonotic-server/README.md) — Xonotic server with bots, for a Windows PC now and a Linux home server later.
 - [alien-swarm-super-bots](alien-swarm-super-bots/README.md) — Alien Swarm: Reactive Drop challenge addon that fills a bot squad and can run mission objectives.
+- [gzdoom-aliens-spacehulk](gzdoom-aliens-spacehulk/README.md) — GZDoom with Freedoom Phase 2, Aliens: Eradication TC, Space Hulk: Deathwing TC, and extra Doom II map packs.
