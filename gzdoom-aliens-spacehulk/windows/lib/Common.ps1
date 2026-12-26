@@ -58,6 +58,13 @@ $script:GzdShThread = 'https://forum.zdoom.org/viewtopic.php?t=73447'
 $script:GzdSquadAiPk3Name = 'spacehulk_squad_ai.pk3'
 $script:GzdSquadAiSourceName = 'spacehulk_squad_ai'
 
+# Official Obsidian v20 Windows build, checked 26 December 2026.
+$script:GzdObsidianUrl = 'https://github.com/obsidian-level-maker/Obsidian/releases/download/Obsidian-v20-20250522/obsidian-v20-win64.zip'
+$script:GzdObsidianSha256 = 'a79bbf0f8c1080865dee6ee0d84d06ae043b23caa9636d2e6088ffa3b6842378'
+$script:GzdObsidianZipName = 'obsidian-v20-win64.zip'
+$script:GzdObsidianZipSize = [int64]51798145
+$script:GzdGeneratedWadName = 'spacehulk_run.wad'
+
 $script:GzdNashZipName = 'nashgore_next.zip'
 $script:GzdNashZipSize = [int64]863200
 $script:GzdNashZipMd5 = '192990ab3d7c34f5b17e5d769e2758a6'
@@ -627,7 +634,7 @@ function Test-GzdSquadAiPk3Layout {
             if ($name.StartsWith("$($script:GzdSquadAiSourceName)/")) { return $false }
             $names.Add($name)
         }
-        foreach ($need in @('zscript.txt', 'mapinfo.txt', 'keyconf.txt', 'cvarinfo.txt', 'zscript/squad_ai.zs')) {
+        foreach ($need in @('zscript.txt', 'mapinfo.txt', 'keyconf.txt', 'cvarinfo.txt', 'SNDINFO', 'zscript/squad_ai.zs', 'zscript/hud.zs', 'zscript/mission.zs', 'sounds/vox/syl_a.wav')) {
             if (-not ($names -contains $need)) { return $false }
         }
         return $true
@@ -735,6 +742,12 @@ function Get-GzdLaunchFiles {
         elseif ($MapPack -eq 'freedoom2') {
             $warp = 'MAP01'
         }
+        elseif ($MapPack -eq 'generated') {
+            $wad = Join-Path (Join-Path (Join-Path $GameDir 'maps') 'generated') $script:GzdGeneratedWadName
+            if (-not (Test-Path -LiteralPath $wad)) { throw "Generated Space Hulk map is missing. Run launch-spacehulk.ps1 -GenerateHulk." }
+            $files.Add($wad)
+            $warp = 'MAP01'
+        }
         else {
             if (-not $script:GzdMapPacks.ContainsKey($MapPack)) { throw "Unknown map pack: $MapPack" }
             $pack = $script:GzdMapPacks[$MapPack]
@@ -787,4 +800,93 @@ function Get-GzdLaunchArgs {
         $args.Add($plan.Warp)
     }
     return @($args)
+}
+
+function Get-GzdObsidianDir {
+    param([string]$GameDir)
+    if (-not $GameDir) { $GameDir = Get-GzdDefaultGameDir }
+    return (Join-Path (Join-Path $GameDir 'tools') 'obsidian')
+}
+
+function Get-GzdObsidianExe {
+    param([string]$GameDir)
+    $exe = Join-Path (Get-GzdObsidianDir $GameDir) 'obsidian.exe'
+    if (Test-Path -LiteralPath $exe) { return $exe }
+    return $null
+}
+
+function Get-GzdObsidianConfigPath {
+    return (Join-Path (Get-GzdConfigDir) 'obsidian-spacehulk.txt')
+}
+
+function Get-GzdGeneratedWadPath {
+    param([string]$GameDir)
+    if (-not $GameDir) { $GameDir = Get-GzdDefaultGameDir }
+    return (Join-Path (Join-Path (Join-Path $GameDir 'maps') 'generated') $script:GzdGeneratedWadName)
+}
+
+function Install-GzdObsidian {
+    param([string]$GameDir)
+    $dest = Get-GzdObsidianDir $GameDir
+    $exe = Join-Path $dest 'obsidian.exe'
+    if (Test-Path -LiteralPath $exe) {
+        Write-GzdLog 'Obsidian v20 is already installed.'
+        return $exe
+    }
+    $cache = Get-GzdCacheDir
+    $zip = Join-Path $cache $script:GzdObsidianZipName
+    Get-GzdVerifiedFile -Destination $zip -Size $script:GzdObsidianZipSize -Sha256 $script:GzdObsidianSha256 -Urls @($script:GzdObsidianUrl)
+    if (Test-Path -LiteralPath $dest) {
+        Remove-Item -LiteralPath $dest -Recurse -Force
+    }
+    New-Item -ItemType Directory -Force -Path $dest | Out-Null
+    Expand-GzdZip -Zip $zip -Destination $dest
+    if (-not (Test-Path -LiteralPath $exe)) {
+        $found = Find-GzdFile -Root $dest -FileName 'obsidian.exe'
+        if ($found) {
+            $exe = $found
+        }
+    }
+    if (-not (Test-Path -LiteralPath $exe)) {
+        throw 'The Obsidian zip did not contain obsidian.exe.'
+    }
+    Write-GzdLog "Extracted Obsidian into $dest"
+    return $exe
+}
+
+function Invoke-GzdGenerateHulk {
+    param(
+        [string]$GameDir,
+        [string]$Seed = ''
+    )
+    $exe = Get-GzdObsidianExe $GameDir
+    if (-not $exe) {
+        $exe = Install-GzdObsidian -GameDir $GameDir
+    }
+    $config = Get-GzdObsidianConfigPath
+    if (-not (Test-Path -LiteralPath $config)) {
+        throw "Obsidian config is missing: $config"
+    }
+    $wad = Get-GzdGeneratedWadPath $GameDir
+    $wadDir = Split-Path -Parent $wad
+    if (-not (Test-Path -LiteralPath $wadDir)) {
+        New-Item -ItemType Directory -Force -Path $wadDir | Out-Null
+    }
+    if (Test-Path -LiteralPath $wad) {
+        Remove-Item -LiteralPath $wad -Force
+    }
+    $obsidianArgs = @('--batch', $wad, '--load', $config)
+    if ($Seed -ne '') {
+        $obsidianArgs += ('seed={0}' -f $Seed)
+    }
+    Write-GzdLog "Generating Space Hulk map with Obsidian v20"
+    $work = Split-Path -Parent $exe
+    $proc = Start-Process -FilePath $exe -WorkingDirectory $work -ArgumentList $obsidianArgs -Wait -PassThru -NoNewWindow
+    if ($proc.ExitCode -ne 0) {
+        throw "Obsidian batch generation failed with exit code $($proc.ExitCode)."
+    }
+    if (-not (Test-Path -LiteralPath $wad)) {
+        throw "Obsidian did not write $wad"
+    }
+    return $wad
 }

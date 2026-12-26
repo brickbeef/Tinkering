@@ -79,13 +79,17 @@ function Install-GzdShortcut {
     param(
         [string]$Name,
         [string]$ScriptName,
-        [string]$IconPath
+        [string]$IconPath,
+        [string]$ExtraArgs = ''
     )
     $desktop = [Environment]::GetFolderPath('Desktop')
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut((Join-Path $desktop "$Name.lnk"))
     $shortcut.TargetPath = 'powershell.exe'
     $shortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot $ScriptName)`""
+    if ($ExtraArgs) {
+        $shortcut.Arguments = $shortcut.Arguments + ' ' + $ExtraArgs
+    }
     $shortcut.WorkingDirectory = $PSScriptRoot
     $shortcut.WindowStyle = 1
     $shortcut.Description = $Name
@@ -359,6 +363,7 @@ else {
 Install-GzdAliens -GameDir $destination -LocalZip $AliensZip
 Install-GzdSpaceHulk -GameDir $destination -LocalDir $SpaceHulkDir
 Install-GzdSquadAi -GameDir $destination | Out-Null
+Install-GzdObsidian -GameDir $destination | Out-Null
 Install-GzdNashGore -GameDir $destination -LocalPath $NashGoreZip
 Install-GzdDarkDoomZ -GameDir $destination
 
@@ -374,12 +379,14 @@ Write-GzdLocalEnv -Path $envFile
 $exe = Get-GzdEngineExe $destination
 Install-GzdShortcut -Name 'Aliens Eradication' -ScriptName 'launch-aliens.ps1' -IconPath $exe
 Install-GzdShortcut -Name 'Space Hulk Deathwing TC' -ScriptName 'launch-spacehulk.ps1' -IconPath $exe
+Install-GzdShortcut -Name 'Space Hulk - Random Mission' -ScriptName 'launch-spacehulk.ps1' -IconPath $exe -ExtraArgs '-GenerateHulk'
 
 Write-Host @"
 
 Desktop icons:
   Aliens Eradication         starts the Eradication campaign on Freedoom Phase 2.
-  Space Hulk Deathwing TC    starts MAP03 with NashGore NEXT when that pk3 is present.
+  Space Hulk Deathwing TC    opens on the main menu so you can pick a Terminator class.
+  Space Hulk - Random Mission  generates a new Obsidian map and warps to MAP01.
 
 Extra maps:
   launch-aliens.ps1 -MapPack oatb

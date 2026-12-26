@@ -1,0 +1,35 @@
+-- Space Hulk procedural run for Obsidian v20.
+-- Doom II / Freedoom Phase 2, ZDoom port, techbase corridors.
+-- Small indoor map, cramped hallways, no outdoors, good monster density.
+-- Batch: obsidian.exe --batch spacehulk_run.wad --load obsidian-spacehulk.txt
+-- Optional seed: append seed=<int> on the command line. Config seeds need --keep.
+
+engine = idtech_1
+game = doom2
+port = zdoom
+theme = tech
+length = single
+float_size = 30
+float_mons = 2.0
+health = normal
+ammo = more
+weapons = normal
+items = normal
+outdoors = none
+caves = none
+liquids = none
+hallways = heaps
+big_rooms = few
+parks = none
+teleporters = none
+traps = few
+cages = few
+secrets = few
+ambushes = some
+doors = some
+windows = few
+switches = some
+keys = few
+darkness = none
+float_minimum_brightness = 0
+float_maximum_brightness = 144

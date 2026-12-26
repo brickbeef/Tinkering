@@ -92,6 +92,11 @@ class SpaceHulkSquadHandler : EventHandler
 	Array<SpaceHulkSquadTrack> tracked;
 	Array<SpaceHulkEnemyTrack> enemies;
 
+	SpaceHulkVox vox;
+	string feedText[3];
+	int feedTic[3];
+	bool playerDownHandled;
+
 	override void WorldLoaded(WorldEvent e)
 	{
 		squadOrder = ORDER_FOLLOW;
@@ -108,6 +113,18 @@ class SpaceHulkSquadHandler : EventHandler
 		lastBark = "";
 		tracked.Clear();
 		enemies.Clear();
+		playerDownHandled = false;
+		if (!vox)
+		{
+			vox = new("SpaceHulkVox");
+		}
+		vox.busyUntil = 0;
+		vox.lastStartTic = -1000;
+		for (int f = 0; f < 3; f++)
+		{
+			feedText[f] = "";
+			feedTic[f] = -1000;
+		}
 		for (int i = 0; i < CAT_COUNT; i++)
 		{
 			catLastTic[i] = -1000;
@@ -115,8 +132,42 @@ class SpaceHulkSquadHandler : EventHandler
 		TryDeploySquad();
 	}
 
+	override void CheckReplacement(ReplaceEvent e)
+	{
+		if (!e.Replacee)
+		{
+			return;
+		}
+		Name cls = e.Replacee.GetClassName();
+		if (cls != 'Genestealer1' && cls != 'Genestealer2')
+		{
+			return;
+		}
+		int chance = GetSpitterChance();
+		if (chance >= 100)
+		{
+			return;
+		}
+		if (chance > 0 && random(1, 100) <= chance)
+		{
+			return;
+		}
+		if (cls == 'Genestealer1')
+		{
+			e.Replacement = 'SpaceHulkMeleeGenestealer1';
+		}
+		else
+		{
+			e.Replacement = 'SpaceHulkMeleeGenestealer2';
+		}
+	}
+
 	override void NetworkProcess(ConsoleEvent e)
 	{
+		if (IsPlayerDown())
+		{
+			return;
+		}
 		if (e.Name ~== "sh_squad_follow")
 		{
 			squadOrder = ORDER_FOLLOW;
@@ -140,15 +191,24 @@ class SpaceHulkSquadHandler : EventHandler
 
 	override void WorldThingDamaged(WorldEvent e)
 	{
-		if (!e.Thing)
+		if (!e.Thing || e.Thing.bDestroyed)
 		{
 			return;
 		}
 
 		Actor source = e.DamageSource;
-		if (source && IsFriendlyActor(source) && IsFriendlyActor(e.Thing) && source != e.Thing)
+		if (!source && e.Inflictor)
+		{
+			source = e.Inflictor;
+		}
+		if (source && !source.bDestroyed && IsFriendlyActor(source) && IsFriendlyActor(e.Thing) && source != e.Thing)
 		{
 			e.NewDamage = 0;
+			return;
+		}
+
+		if (IsPlayerDown())
+		{
 			return;
 		}
 
@@ -158,7 +218,7 @@ class SpaceHulkSquadHandler : EventHandler
 			{
 				AlertPack(e.Thing, source);
 			}
-			else if (e.Thing.target && IsFriendlyActor(e.Thing.target))
+			else if (e.Thing.target && !e.Thing.target.bDestroyed && IsFriendlyActor(e.Thing.target))
 			{
 				AlertPack(e.Thing, e.Thing.target);
 			}
@@ -185,6 +245,17 @@ class SpaceHulkSquadHandler : EventHandler
 			return;
 		}
 
+		if (e.Thing is "PlayerPawn")
+		{
+			HandlePlayerDown(e.Thing);
+			return;
+		}
+
+		if (IsPlayerDown())
+		{
+			return;
+		}
+
 		if (IsSquadMateCorpse(e.Thing))
 		{
 			BarkBrotherDown(e.Thing);
@@ -197,11 +268,15 @@ class SpaceHulkSquadHandler : EventHandler
 		}
 
 		Actor killer = e.Thing.target;
-		if (e.DamageSource)
+		if (e.DamageSource && !e.DamageSource.bDestroyed)
 		{
 			killer = e.DamageSource;
 		}
-		if (killer && (IsSquadMate(killer) || killer is "PlayerPawn"))
+		else if (e.Inflictor && !e.Inflictor.bDestroyed)
+		{
+			killer = e.Inflictor;
+		}
+		if (killer && !killer.bDestroyed && (IsSquadMate(killer) || killer is "PlayerPawn"))
 		{
 			NoteCombat();
 			BarkKill(killer, e.Thing);
@@ -218,6 +293,12 @@ class SpaceHulkSquadHandler : EventHandler
 		PlayerPawn player = GetPlayer1();
 		if (!player)
 		{
+			return;
+		}
+
+		if (IsPlayerDown())
+		{
+			HandlePlayerDown(player);
 			return;
 		}
 
@@ -260,7 +341,7 @@ class SpaceHulkSquadHandler : EventHandler
 
 	void TryDeploySquad()
 	{
-		PlayerPawn player = GetPlayer1();
+		PlayerPawn player = GetLivePlayer();
 		if (!player)
 		{
 			spawnPending = true;
@@ -800,11 +881,111 @@ class SpaceHulkSquadHandler : EventHandler
 
 	PlayerPawn GetPlayer1()
 	{
-		if (players[0].mo)
+		if (players[0].mo && !players[0].mo.bDestroyed)
 		{
 			return players[0].mo;
 		}
 		return null;
+	}
+
+	PlayerPawn GetLivePlayer()
+	{
+		PlayerPawn player = GetPlayer1();
+		if (!player || player.health <= 0)
+		{
+			return null;
+		}
+		if (player.player && player.player.playerstate == PST_DEAD)
+		{
+			return null;
+		}
+		return player;
+	}
+
+	bool IsPlayerDown()
+	{
+		PlayerPawn player = GetPlayer1();
+		if (!player)
+		{
+			return true;
+		}
+		if (player.health <= 0)
+		{
+			return true;
+		}
+		if (player.player && player.player.playerstate == PST_DEAD)
+		{
+			return true;
+		}
+		return false;
+	}
+
+	void SilenceDeathOverlay(Actor mo)
+	{
+		if (!mo || !mo.player)
+		{
+			return;
+		}
+		PSprite sec = mo.player.FindPSprite(-10);
+		if (sec)
+		{
+			sec.SetState(null);
+		}
+	}
+
+	void StandDownSquad()
+	{
+		ThinkerIterator it = ThinkerIterator.Create("TerminatorBase");
+		Actor mate;
+		while (mate = Actor(it.Next()))
+		{
+			if (!mate || mate is "PlayerPawn" || mate.health <= 0 || mate.bDestroyed)
+			{
+				continue;
+			}
+			mate.target = null;
+			mate.Die(players[0].mo, players[0].mo);
+		}
+	}
+
+	void HandlePlayerDown(Actor corpse)
+	{
+		SilenceDeathOverlay(corpse);
+		if (!playerDownHandled)
+		{
+			playerDownHandled = true;
+			StandDownSquad();
+			PushFeed("[Squad] TERMINATOR DOWN");
+			if (vox)
+			{
+				vox.PlayBurst("sergeant", 3);
+			}
+		}
+	}
+
+	void PushFeed(string msg)
+	{
+		if (!msg)
+		{
+			return;
+		}
+		feedText[2] = feedText[1];
+		feedTic[2] = feedTic[1];
+		feedText[1] = feedText[0];
+		feedTic[1] = feedTic[0];
+		feedText[0] = msg;
+		feedTic[0] = level.time;
+	}
+
+	int GetSpitterChance()
+	{
+		CVar cv = CVar.FindCVar("sh_spitter_chance");
+		int n = 15;
+		if (cv)
+		{
+			n = cv.GetInt();
+		}
+		return clamp(n, 0, 100);
 	}
 
 	int GetSquadSize()
@@ -1852,7 +2033,18 @@ class SpaceHulkSquadHandler : EventHandler
 		lastChatterTic = level.time;
 		lastBark = msg;
 		Console.Printf("%s", msg);
-		PlayerPawn player = GetPlayer1();
+		PushFeed(msg);
+		if (vox)
+		{
+			string role = "bolter";
+			if (msg.IndexOf("Sgt. Gideon") >= 0) role = "sergeant";
+			else if (msg.IndexOf("Barachiel") >= 0) role = "cannon";
+			else if (msg.IndexOf("Nahaman") >= 0) role = "flamer";
+			else if (msg.IndexOf("Claudio") >= 0) role = "bolter";
+			else if (msg.IndexOf("Leon") >= 0) role = "hammer";
+			vox.PlayBurst(role, 3);
+		}
+		PlayerPawn player = GetLivePlayer();
 		if (player)
 		{
 			player.A_Print(msg, 2.5);

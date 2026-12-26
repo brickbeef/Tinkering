@@ -1,4 +1,4 @@
 GameInfo
 {
-	AddEventHandlers = "SpaceHulkSquadHandler"
+	AddEventHandlers = "SpaceHulkSquadHandler", "SpaceHulkMissionHandler", "SpaceHulkHudHandler"
 }

@@ -1,3 +1,7 @@
 version "4.14.2"
 
+#include "zscript/spitter.zs"
+#include "zscript/vox.zs"
 #include "zscript/squad_ai.zs"
+#include "zscript/mission.zs"
+#include "zscript/hud.zs"

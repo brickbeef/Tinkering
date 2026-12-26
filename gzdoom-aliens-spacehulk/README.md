@@ -10,6 +10,7 @@ Then use the desktop icons:
 
 - **Aliens Eradication** starts the eight-map Eradication campaign.
 - **Space Hulk Deathwing TC** opens on the main menu so you can pick a Terminator class with New Game. NashGore NEXT loads when that file is installed. Pass `-Warp` to jump straight to MAP03, Suicide Mission.
+- **Space Hulk - Random Mission** runs Obsidian v20 in batch mode, writes `game/maps/generated/spacehulk_run.wad`, and warps to MAP01. Pass `-Seed 12345` to `launch-spacehulk.ps1 -GenerateHulk` to repeat a layout.
 
 Pass `-InstallPath "D:\Games\GZDoomAliens"` to install somewhere other than `gzdoom-aliens-spacehulk\game`. That is the only install-path override.
 
@@ -109,12 +110,24 @@ The squad AI addon fills a Deathwing squad on every map, including the extra pac
 | `sh_squad_regen` | true | Slow armor repair after 9 seconds out of combat |
 | `sh_squad_chatter` | true | Named squad radio callouts with per-category throttling |
 | `sh_enemy_ai` | true | Hostile monsters hunt the player and the Terminator squad |
+| `sh_spitter_chance` | 15 | Percent chance a Genestealer keeps its spit attack, 0-100 |
+| `sh_squad_hud` | true | Tactical overlay: objective compass, squad bars, motion tracker, vox feed |
+| `sh_mission_director` | true | Purge quota, then extraction, on any loaded map |
+| `sh_squad_vox` | true | Radio-filtered mumble syllables for squad and mission callouts |
 
 Stuck Terminators, or Terminators left behind a door or lift, relocate to a clear spot near Player 1. Close visible hostiles, especially Genestealers, take targeting priority. Friendly fire between the player and the squad is blocked. Pass `-NoSquadAI` to launch without the addon.
 
 When `sh_enemy_ai` is on, hostile monsters evaluate both Player 1 and friendly `TerminatorBase` squadmates. They pick the closest visible threat, switch to a Terminator who engages at close range, and leave a blocked target when another brother is in sight. A hostile that spots the squad or takes fire alerts unalerted hostiles within 512 units so Genestealers rush as a pack. If a hostile stalls or loses line of sight for several seconds while another squad member is closer and visible, it retargets that active threat.
 
 Each tracked Terminator keeps a callsign and role: Sgt. Gideon (Sergeant, storm bolter and force sword), Bro. Barachiel (assault cannon), Bro. Nahaman (heavy flamer), Bro. Claudio (storm bolter), and Bro. Leon (thunder hammer). With `sh_squad_chatter` on, those brothers call rear and flank contact, role-flavored combat barks, kill and player-assist lines, heavy damage or armor below 40 percent, armor-seal recovery, a brother down, G/H/J order acknowledgements, and a short all-clear after a real skirmish. Global and per-category cooldowns keep the radio lively without flooding the screen.
+
+If Player 1 dies, the addon keeps the secondary weapon overlay from reading a missing weapon sprite, stands the Terminators down, and leaves the death view up with `TERMINATOR DOWN — PRESS USE (E/SPACE) TO RESTART OR ESC FOR MENU`. Space Hulk has no separate spitter class: `Genestealer1` and `Genestealer2` both inherit `GenestealerBase` and can spit. `sh_spitter_chance` keeps that spit on the given percent of spawns and otherwise replaces the actor with a melee variant.
+
+The tactical HUD shows the current purge or extraction objective, a compass arrow and distance, squad order and health bars, a motion tracker, and the last radio lines. The mission director works on TC maps, extra packs, and Obsidian maps. Phase 1 counts brood targets, or seeds a short wave if the map starts sparse. Phase 2 points at an exit line, or an extraction beacon if the map has none, and sends a last Genestealer rush.
+
+Squad vox uses the public [mumble-speech](https://github.com/basteez/mumble-speech) alphabet model as the reference: Italian vowel formants, a sawtooth source, and a short pitch glide, then a radio squelch. The built-in banks live in `mods/spacehulk_squad_ai/sounds/vox/` and are listed in `SNDINFO`. Sgt. Gideon is pitched lower than the other brothers. Rebuild the clips with `python3 tools/generate_vox_mumble.py`.
+
+Obsidian v20 is downloaded from the official release zip and checked against SHA-256 `a79bbf0f8c1080865dee6ee0d84d06ae043b23caa9636d2e6088ffa3b6842378`. Setup extracts it to `game/tools/obsidian/`. Batch generation uses `obsidian.exe --batch <wad> --load config/obsidian-spacehulk.txt`. A seed is passed as `seed=<int>` on that command line.
 
 The Aliens readme says the flashlight did not work on some 64-bit GZDoom builds. This setup installs the current 64-bit Windows GZDoom. If the flashlight stays dark, use flares.
 
@@ -136,6 +149,7 @@ Checked on 25 December 2026.
 | [d2twid.zip](https://ftp.fu-berlin.de/pc/games/idgames/levels/doom2/megawads/d2twid.zip) | 1964344 | `e5ef240143640e537ab5b47239967ec9e70ba84a314ee40d3a2acb66757aed32` |
 | [d_space_v2.zip](https://ftp.fu-berlin.de/pc/games/idgames/levels/doom2/Ports/d-f/d_space_v2.zip) | 7233028 | `ab50aa5c80c96894a37ed8856f691585e2ac150d5b68d7d06160b58401900b7b` |
 | [sargasso.zip](https://ftp.fu-berlin.de/pc/games/idgames/levels/doom2/Ports/s-u/sargasso.zip) | 6344082 | `3305350dfd5db4187a6188e38fc49fca9aa646d25aeac5b9785c986d0c91c0d1` |
+| [obsidian-v20-win64.zip](https://github.com/obsidian-level-maker/Obsidian/releases/download/Obsidian-v20-20250522/obsidian-v20-win64.zip) | 51798145 | `a79bbf0f8c1080865dee6ee0d84d06ae043b23caa9636d2e6088ffa3b6842378` |
 
 The Freedoom zip SHA-256 matches the official `freedoom-0.13.0-CHECKSUM` file. The Aliens zip MD5 on ModDB is `7bf8b006da143b1f175543f5965c8dca`. The NashGore NEXT zip MD5 on ModDB is `192990ab3d7c34f5b17e5d769e2758a6`. The GitHub Aliens zip contains the same pk3 and wad as the ModDB zip.
 
