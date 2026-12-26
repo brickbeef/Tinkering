@@ -669,7 +669,8 @@ function Test-U4ReleaseCandidate {
 
 function Get-U4ReleaseList {
     if ($env:UT2004_RELEASES_JSON) {
-        return @($env:UT2004_RELEASES_JSON | ConvertFrom-Json)
+        $parsed = $env:UT2004_RELEASES_JSON | ConvertFrom-Json
+        return @($parsed | ForEach-Object { $_ })
     }
     $headers = @{
         Accept       = 'application/vnd.github+json'
@@ -678,7 +679,8 @@ function Get-U4ReleaseList {
     if ($env:GITHUB_TOKEN) {
         $headers['Authorization'] = "Bearer $($env:GITHUB_TOKEN)"
     }
-    return @(Invoke-RestMethod -Headers $headers -Uri $script:U4ReleasesApi)
+    $raw = Invoke-RestMethod -Headers $headers -Uri $script:U4ReleasesApi
+    return @($raw | ForEach-Object { $_ })
 }
 
 function Get-U4StablePatch {
