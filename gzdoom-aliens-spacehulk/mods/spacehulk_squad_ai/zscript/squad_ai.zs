@@ -8,6 +8,24 @@ class SpaceHulkSquadTrack : Object
 	Vector3 holdPos;
 	int stillTics;
 	int lastDamageTic;
+	int lastHealth;
+	int lastArmorBarkTic;
+	bool regenAnnounced;
+	bool lowArmorAnnounced;
+	string callsign;
+	string role;
+}
+
+class SpaceHulkEnemyTrack : Object
+{
+	Actor foe;
+	Actor lastTarget;
+	Vector3 lastPos;
+	int stallTics;
+	int lastSightTic;
+	int lastRetargetTic;
+	int lastHealth;
+	bool alerted;
 }
 
 class SpaceHulkSquadHandler : EventHandler
@@ -21,19 +39,58 @@ class SpaceHulkSquadHandler : EventHandler
 	const STRANDED_DIST = 1024.0;
 	const STUCK_TICS = 140;
 	const REGEN_DELAY = 315;
-	const CHATTER_GAP = 140;
 	const SCAN_INTERVAL = 8;
+
+	const ENEMY_SCAN = 8;
+	const PACK_ALERT_RANGE = 512.0;
+	const CLOSE_ENGAGE = 192.0;
+	const ENEMY_SIGHT_RANGE = 768.0;
+	const STALL_TICS = 105;
+	const RETARGET_GAP = 24;
+
+	const CHAT_GLOBAL = 70;
+	const CHAT_CONTACT = 140;
+	const CHAT_FLANK = 105;
+	const CHAT_KILL = 90;
+	const CHAT_DAMAGE = 175;
+	const CHAT_DOWN = 40;
+	const CHAT_ORDER = 35;
+	const CHAT_CLEAR = 245;
+	const CHAT_REGEN = 210;
+	const CHAT_DEPLOY = 35;
+	const CLEAR_WAIT = 140;
+	const HEAVY_HIT = 36;
+	const LOW_ARMOR_PCT = 40;
+
+	const CAT_CONTACT = 0;
+	const CAT_FLANK = 1;
+	const CAT_KILL = 2;
+	const CAT_DAMAGE = 3;
+	const CAT_DOWN = 4;
+	const CAT_ORDER = 5;
+	const CAT_CLEAR = 6;
+	const CAT_REGEN = 7;
+	const CAT_DEPLOY = 8;
+	const CAT_COUNT = 9;
 
 	int squadOrder;
 	int regroupUntil;
 	int lastChatterTic;
 	int lastContactTic;
 	int lastDownTic;
+	int lastFightTic;
+	int lastClearTic;
 	bool deployedThisMap;
 	bool spawnPending;
+	bool skirmishActive;
+	bool clearAnnounced;
+	string lastBark;
 	Vector3 foundSpot;
 
+	int catLastTic[9];
+
 	Array<SpaceHulkSquadTrack> tracked;
+	Array<SpaceHulkEnemyTrack> enemies;
 
 	override void WorldLoaded(WorldEvent e)
 	{
@@ -42,9 +99,19 @@ class SpaceHulkSquadHandler : EventHandler
 		lastChatterTic = -1;
 		lastContactTic = -1000;
 		lastDownTic = -1000;
+		lastFightTic = -1000;
+		lastClearTic = -1000;
 		deployedThisMap = false;
 		spawnPending = true;
+		skirmishActive = false;
+		clearAnnounced = true;
+		lastBark = "";
 		tracked.Clear();
+		enemies.Clear();
+		for (int i = 0; i < CAT_COUNT; i++)
+		{
+			catLastTic[i] = -1000;
+		}
 		TryDeploySquad();
 	}
 
@@ -54,30 +121,26 @@ class SpaceHulkSquadHandler : EventHandler
 		{
 			squadOrder = ORDER_FOLLOW;
 			regroupUntil = 0;
-			Bark("Squad: advancing. Stay in formation.");
+			BarkOrder("follow");
 		}
 		else if (e.Name ~== "sh_squad_hold")
 		{
 			squadOrder = ORDER_HOLD;
 			regroupUntil = 0;
 			SnapshotHoldPositions();
-			Bark("Squad: holding overwatch.");
+			BarkOrder("hold");
 		}
 		else if (e.Name ~== "sh_squad_regroup")
 		{
 			squadOrder = ORDER_REGROUP;
 			regroupUntil = level.time + 105;
-			Bark("Squad: regrouping on my position.");
+			BarkOrder("regroup");
 		}
 	}
 
 	override void WorldThingDamaged(WorldEvent e)
 	{
 		if (!e.Thing)
-		{
-			return;
-		}
-		if (!IsSquadMate(e.Thing) && !(e.Thing is "PlayerPawn"))
 		{
 			return;
 		}
@@ -89,23 +152,50 @@ class SpaceHulkSquadHandler : EventHandler
 			return;
 		}
 
+		if (IsHostileMonster(e.Thing) && GetEnemyAiEnabled())
+		{
+			if (source && IsFriendlyActor(source))
+			{
+				AlertPack(e.Thing, source);
+			}
+			else if (e.Thing.target && IsFriendlyActor(e.Thing.target))
+			{
+				AlertPack(e.Thing, e.Thing.target);
+			}
+		}
+
 		SpaceHulkSquadTrack rec = FindTracked(e.Thing);
 		if (rec)
 		{
 			rec.lastDamageTic = level.time;
+			rec.regenAnnounced = false;
+			NoteCombat();
+			CheckArmorCallouts(rec, e.Damage);
+		}
+		else if (e.Thing is "PlayerPawn")
+		{
+			NoteCombat();
 		}
 	}
 
 	override void WorldThingDied(WorldEvent e)
 	{
-		if (!e.Thing || !e.Thing.bIsMonster || e.Thing.bFriendly)
+		if (!e.Thing)
 		{
 			return;
 		}
-		if (level.time - lastDownTic < 70)
+
+		if (IsSquadMateCorpse(e.Thing))
+		{
+			BarkBrotherDown(e.Thing);
+			return;
+		}
+
+		if (!e.Thing.bIsMonster || e.Thing.bFriendly)
 		{
 			return;
 		}
+
 		Actor killer = e.Thing.target;
 		if (e.DamageSource)
 		{
@@ -113,8 +203,8 @@ class SpaceHulkSquadHandler : EventHandler
 		}
 		if (killer && (IsSquadMate(killer) || killer is "PlayerPawn"))
 		{
-			lastDownTic = level.time;
-			Bark("Squad: target down.");
+			NoteCombat();
+			BarkKill(killer, e.Thing);
 		}
 	}
 
@@ -140,6 +230,12 @@ class SpaceHulkSquadHandler : EventHandler
 		if (level.time % SCAN_INTERVAL == 0)
 		{
 			ScanClosestThreats(player);
+			ScanFlankContacts(player);
+		}
+
+		if (GetEnemyAiEnabled() && (level.time % ENEMY_SCAN == 0))
+		{
+			UpdateEnemyAi(player);
 		}
 
 		for (int i = 0; i < tracked.Size(); i++)
@@ -153,7 +249,13 @@ class SpaceHulkSquadHandler : EventHandler
 			UpdateAntiStuck(rec, player);
 			UpdateFriendlyFireGuard(rec.mate, player);
 			UpdateRegen(rec);
+			if (HasCombatTarget(rec.mate))
+			{
+				NoteCombat();
+			}
 		}
+
+		UpdateRoomClear();
 	}
 
 	void TryDeploySquad()
@@ -168,11 +270,11 @@ class SpaceHulkSquadHandler : EventHandler
 		int want = GetSquadSize();
 		int have = CountFriendlyTerminators();
 		int spawned = 0;
-		int slot = have;
-		while (have < want && slot < 8)
+		int guard = 0;
+		while (have < want && guard < 8)
 		{
-			string cls = SquadClassForSlot(slot);
-			slot++;
+			guard++;
+			string cls = NextMissingSquadClass(have);
 			Actor mate = SpawnNearPlayer(cls, player, have);
 			if (!mate)
 			{
@@ -187,9 +289,18 @@ class SpaceHulkSquadHandler : EventHandler
 		if (!deployedThisMap && (spawned > 0 || have > 0))
 		{
 			deployedThisMap = true;
+			RefreshTracked();
 			if (spawned > 0)
 			{
-				Bark("Squad: Deathwing deployed.");
+				SpaceHulkSquadTrack lead = FindSergeant();
+				if (lead)
+				{
+					BarkNamed(lead, CAT_DEPLOY, "Deathwing on station. Form on me.");
+				}
+				else
+				{
+					BarkCategory(CAT_DEPLOY, "[Sgt. Gideon] Deathwing on station. Form on me.");
+				}
 			}
 		}
 	}
@@ -214,6 +325,10 @@ class SpaceHulkSquadHandler : EventHandler
 			SpaceHulkSquadTrack old = FindTracked(mate);
 			if (old)
 			{
+				if (!old.callsign)
+				{
+					AssignIdentity(old, i);
+				}
 				nextTracked.Push(old);
 			}
 			else
@@ -224,10 +339,75 @@ class SpaceHulkSquadHandler : EventHandler
 				rec.holdPos = mate.pos;
 				rec.stillTics = 0;
 				rec.lastDamageTic = level.time;
+				rec.lastHealth = mate.health;
+				rec.lastArmorBarkTic = -1000;
+				rec.regenAnnounced = true;
+				rec.lowArmorAnnounced = false;
+				AssignIdentity(rec, i);
 				nextTracked.Push(rec);
 			}
 		}
 		tracked.Move(nextTracked);
+	}
+
+	void AssignIdentity(SpaceHulkSquadTrack rec, int index)
+	{
+		Actor mate = rec.mate;
+		if (mate is "TerminatorSergeant4")
+		{
+			rec.callsign = "Sgt. Gideon";
+			rec.role = "sergeant";
+		}
+		else if (mate is "Terminator3")
+		{
+			rec.callsign = "Bro. Barachiel";
+			rec.role = "cannon";
+		}
+		else if (mate is "Terminator2")
+		{
+			rec.callsign = "Bro. Nahaman";
+			rec.role = "flamer";
+		}
+		else if (mate is "Terminator1")
+		{
+			rec.callsign = "Bro. Claudio";
+			rec.role = "bolter";
+		}
+		else if (mate is "Terminator6")
+		{
+			rec.callsign = "Bro. Leon";
+			rec.role = "hammer";
+		}
+		else if (mate is "Terminator7")
+		{
+			rec.callsign = "Bro. Leon";
+			rec.role = "claws";
+		}
+		else if (index == 0)
+		{
+			rec.callsign = "Sgt. Gideon";
+			rec.role = "sergeant";
+		}
+		else if (index == 1)
+		{
+			rec.callsign = "Bro. Barachiel";
+			rec.role = "cannon";
+		}
+		else if (index == 2)
+		{
+			rec.callsign = "Bro. Nahaman";
+			rec.role = "flamer";
+		}
+		else if (index == 3)
+		{
+			rec.callsign = "Bro. Claudio";
+			rec.role = "bolter";
+		}
+		else
+		{
+			rec.callsign = "Bro. Leon";
+			rec.role = "hammer";
+		}
 	}
 
 	void UpdateMovement(SpaceHulkSquadTrack rec, PlayerPawn player)
@@ -369,6 +549,16 @@ class SpaceHulkSquadHandler : EventHandler
 		if (mate.health > 0 && mate.health < cap && (level.time % 12) == 0)
 		{
 			mate.health += 1;
+			if (!rec.regenAnnounced && mate.health >= rec.lastHealth)
+			{
+				rec.regenAnnounced = true;
+				BarkNamed(rec, CAT_REGEN, PickRegenLine(rec.role));
+			}
+		}
+		rec.lastHealth = mate.health;
+		if (cap > 0 && (mate.health * 100) / cap > LOW_ARMOR_PCT)
+		{
+			rec.lowArmorAnnounced = false;
 		}
 	}
 
@@ -398,14 +588,7 @@ class SpaceHulkSquadHandler : EventHandler
 				if (level.time - lastContactTic >= 175)
 				{
 					lastContactTic = level.time;
-					if (threat is "GenestealerBase")
-					{
-						Bark("Squad: genestealer contact, close!");
-					}
-					else
-					{
-						Bark("Squad: contact.");
-					}
+					BarkContact(rec, threat);
 				}
 			}
 		}
@@ -537,9 +720,51 @@ class SpaceHulkSquadHandler : EventHandler
 		return null;
 	}
 
+	SpaceHulkSquadTrack FindSergeant()
+	{
+		for (int i = 0; i < tracked.Size(); i++)
+		{
+			if (tracked[i] && tracked[i].role == "sergeant" && tracked[i].mate && tracked[i].mate.health > 0)
+			{
+				return tracked[i];
+			}
+		}
+		if (tracked.Size() > 0)
+		{
+			return tracked[0];
+		}
+		return null;
+	}
+
+	SpaceHulkSquadTrack FindClosestMate(Actor origin)
+	{
+		SpaceHulkSquadTrack best = null;
+		double bestDist = 1000000;
+		for (int i = 0; i < tracked.Size(); i++)
+		{
+			SpaceHulkSquadTrack rec = tracked[i];
+			if (!rec || !rec.mate || rec.mate.health <= 0)
+			{
+				continue;
+			}
+			double d = origin ? origin.Distance3D(rec.mate) : 0;
+			if (!best || d < bestDist)
+			{
+				best = rec;
+				bestDist = d;
+			}
+		}
+		return best;
+	}
+
 	bool IsSquadMate(Actor a)
 	{
 		return a && a is "TerminatorBase" && a.bFriendly && a.health > 0 && !(a is "PlayerPawn");
+	}
+
+	bool IsSquadMateCorpse(Actor a)
+	{
+		return a && a is "TerminatorBase" && a.bFriendly && !(a is "PlayerPawn");
 	}
 
 	bool IsFriendlyActor(Actor a)
@@ -553,6 +778,24 @@ class SpaceHulkSquadHandler : EventHandler
 			return true;
 		}
 		return a is "TerminatorBase" && a.bFriendly;
+	}
+
+	bool IsHostileMonster(Actor a)
+	{
+		return a && a.bIsMonster && !a.bFriendly && a.health > 0 && !(a is "PlayerPawn") && !a.bDormant;
+	}
+
+	bool IsSquadThreat(Actor a)
+	{
+		if (!a || a.health <= 0)
+		{
+			return false;
+		}
+		if (a is "PlayerPawn")
+		{
+			return true;
+		}
+		return IsSquadMate(a);
 	}
 
 	PlayerPawn GetPlayer1()
@@ -595,6 +838,16 @@ class SpaceHulkSquadHandler : EventHandler
 		return cv.GetBool();
 	}
 
+	bool GetEnemyAiEnabled()
+	{
+		CVar cv = CVar.FindCVar("sh_enemy_ai");
+		if (!cv)
+		{
+			return true;
+		}
+		return cv.GetBool();
+	}
+
 	string SquadClassForSlot(int slot)
 	{
 		int i = slot % 5;
@@ -603,6 +856,34 @@ class SpaceHulkSquadHandler : EventHandler
 		if (i == 2) return "Terminator2";
 		if (i == 3) return "Terminator1";
 		return "Terminator6";
+	}
+
+	int CountFriendlyClass(string cls)
+	{
+		int n = 0;
+		ThinkerIterator it = ThinkerIterator.Create("TerminatorBase");
+		Actor a;
+		while (a = Actor(it.Next()))
+		{
+			if (IsSquadMate(a) && a.GetClassName() == cls)
+			{
+				n++;
+			}
+		}
+		return n;
+	}
+
+	string NextMissingSquadClass(int have)
+	{
+		for (int slot = 0; slot < 5; slot++)
+		{
+			string cls = SquadClassForSlot(slot);
+			if (CountFriendlyClass(cls) == 0)
+			{
+				return cls;
+			}
+		}
+		return SquadClassForSlot(have);
 	}
 
 	Actor SpawnNearPlayer(string cls, PlayerPawn player, int index)
@@ -694,22 +975,906 @@ class SpaceHulkSquadHandler : EventHandler
 		return true;
 	}
 
-	void Bark(string msg)
+	void UpdateEnemyAi(PlayerPawn player)
+	{
+		RefreshEnemies();
+		for (int i = 0; i < enemies.Size(); i++)
+		{
+			SpaceHulkEnemyTrack rec = enemies[i];
+			if (!rec || !rec.foe || rec.foe.health <= 0)
+			{
+				continue;
+			}
+			UpdateEnemyTargeting(rec, player);
+			UpdateEnemyStall(rec, player);
+			UpdateEnemySightAlert(rec, player);
+		}
+	}
+
+	void RefreshEnemies()
+	{
+		Array<SpaceHulkEnemyTrack> nextEnemies;
+		ThinkerIterator it = ThinkerIterator.Create("Actor");
+		Actor mo;
+		while (mo = Actor(it.Next()))
+		{
+			if (!IsHostileMonster(mo))
+			{
+				continue;
+			}
+			SpaceHulkEnemyTrack old = FindEnemy(mo);
+			if (old)
+			{
+				nextEnemies.Push(old);
+			}
+			else
+			{
+				SpaceHulkEnemyTrack rec = new("SpaceHulkEnemyTrack");
+				rec.foe = mo;
+				rec.lastTarget = mo.target;
+				rec.lastPos = mo.pos;
+				rec.stallTics = 0;
+				rec.lastSightTic = level.time;
+				rec.lastRetargetTic = -1000;
+				rec.lastHealth = mo.health;
+				rec.alerted = IsSquadThreat(mo.target);
+				nextEnemies.Push(rec);
+			}
+		}
+		enemies.Move(nextEnemies);
+	}
+
+	SpaceHulkEnemyTrack FindEnemy(Actor foe)
+	{
+		for (int i = 0; i < enemies.Size(); i++)
+		{
+			if (enemies[i] && enemies[i].foe == foe)
+			{
+				return enemies[i];
+			}
+		}
+		return null;
+	}
+
+	void UpdateEnemyTargeting(SpaceHulkEnemyTrack rec, PlayerPawn player)
+	{
+		Actor foe = rec.foe;
+		Actor current = foe.target;
+		bool currentValid = IsSquadThreat(current);
+		bool currentVisible = currentValid && foe.CheckSight(current);
+		Actor bestVisible = FindClosestSquadThreat(foe, player, true);
+		Actor bestAny = bestVisible;
+		if (!bestAny)
+		{
+			bestAny = FindClosestSquadThreat(foe, player, false);
+		}
+
+		if (currentValid && currentVisible)
+		{
+			rec.lastSightTic = level.time;
+		}
+
+		Actor chosen = currentValid ? current : null;
+		if (!currentValid)
+		{
+			chosen = bestAny;
+		}
+		else if (bestVisible)
+		{
+			double curDist = foe.Distance3D(current);
+			double bestDist = foe.Distance3D(bestVisible);
+			bool terminatorClose = IsSquadMate(bestVisible) && bestDist <= CLOSE_ENGAGE;
+			bool currentBlocked = !currentVisible;
+			bool closerActive = bestDist + 64 < curDist;
+			if (terminatorClose && (currentBlocked || bestVisible != current && bestDist + 24 < curDist))
+			{
+				chosen = bestVisible;
+			}
+			else if (currentBlocked && bestVisible)
+			{
+				chosen = bestVisible;
+			}
+			else if (closerActive && bestVisible != current)
+			{
+				chosen = bestVisible;
+			}
+		}
+
+		if (chosen && chosen != foe.target && level.time - rec.lastRetargetTic >= RETARGET_GAP)
+		{
+			AssignEnemyTarget(rec, chosen);
+		}
+		else if (chosen && !currentValid)
+		{
+			AssignEnemyTarget(rec, chosen);
+		}
+
+		if (IsSquadThreat(foe.target))
+		{
+			rec.alerted = true;
+			NoteCombat();
+		}
+	}
+
+	void UpdateEnemyStall(SpaceHulkEnemyTrack rec, PlayerPawn player)
+	{
+		Actor foe = rec.foe;
+		double moved = (foe.pos.xy - rec.lastPos.xy).Length();
+		if (moved < 2.5)
+		{
+			rec.stallTics = rec.stallTics + ENEMY_SCAN;
+		}
+		else
+		{
+			rec.stallTics = 0;
+			rec.lastPos = foe.pos;
+		}
+
+		if (!IsSquadThreat(foe.target))
+		{
+			return;
+		}
+
+		bool lostSight = (level.time - rec.lastSightTic) >= STALL_TICS;
+		bool stalled = rec.stallTics >= STALL_TICS;
+		if (!lostSight && !stalled)
+		{
+			return;
+		}
+
+		Actor alt = FindCloserVisibleSquadThreat(foe, player, foe.target);
+		if (alt && alt != foe.target)
+		{
+			AssignEnemyTarget(rec, alt);
+			rec.stallTics = 0;
+			rec.lastSightTic = level.time;
+		}
+	}
+
+	void UpdateEnemySightAlert(SpaceHulkEnemyTrack rec, PlayerPawn player)
+	{
+		Actor foe = rec.foe;
+		if (rec.alerted)
+		{
+			return;
+		}
+		Actor seen = FindClosestSquadThreat(foe, player, true);
+		if (!seen)
+		{
+			return;
+		}
+		if (foe.Distance3D(seen) > ENEMY_SIGHT_RANGE)
+		{
+			return;
+		}
+		AlertPack(foe, seen);
+	}
+
+	Actor FindClosestSquadThreat(Actor foe, PlayerPawn player, bool visibleOnly)
+	{
+		Actor best = null;
+		double bestDist = 1000000;
+
+		if (player && player.health > 0)
+		{
+			double d = foe.Distance3D(player);
+			if (d <= ENEMY_SIGHT_RANGE && (!visibleOnly || foe.CheckSight(player)))
+			{
+				best = player;
+				bestDist = d;
+			}
+		}
+
+		for (int i = 0; i < tracked.Size(); i++)
+		{
+			SpaceHulkSquadTrack rec = tracked[i];
+			if (!rec || !rec.mate || rec.mate.health <= 0)
+			{
+				continue;
+			}
+			Actor mate = rec.mate;
+			double d = foe.Distance3D(mate);
+			if (d > ENEMY_SIGHT_RANGE)
+			{
+				continue;
+			}
+			if (visibleOnly && !foe.CheckSight(mate))
+			{
+				continue;
+			}
+			if (IsSquadMate(mate) && d <= CLOSE_ENGAGE)
+			{
+				d -= 36;
+			}
+			if (foe is "GenestealerBase")
+			{
+				d -= 12;
+			}
+			if (d < bestDist)
+			{
+				bestDist = d;
+				best = mate;
+			}
+		}
+		return best;
+	}
+
+	Actor FindCloserVisibleSquadThreat(Actor foe, PlayerPawn player, Actor current)
+	{
+		Actor best = null;
+		double bestDist = 1000000;
+		double curDist = current ? foe.Distance3D(current) : 1000000;
+
+		if (player && player.health > 0 && player != current && foe.CheckSight(player))
+		{
+			double d = foe.Distance3D(player);
+			if (d + 32 < curDist)
+			{
+				best = player;
+				bestDist = d;
+			}
+		}
+
+		for (int i = 0; i < tracked.Size(); i++)
+		{
+			SpaceHulkSquadTrack rec = tracked[i];
+			if (!rec || !rec.mate || rec.mate.health <= 0 || rec.mate == current)
+			{
+				continue;
+			}
+			if (!foe.CheckSight(rec.mate))
+			{
+				continue;
+			}
+			double d = foe.Distance3D(rec.mate);
+			if (d + 32 < curDist && d < bestDist)
+			{
+				best = rec.mate;
+				bestDist = d;
+			}
+		}
+		return best;
+	}
+
+	void AssignEnemyTarget(SpaceHulkEnemyTrack rec, Actor threat)
+	{
+		if (!rec || !rec.foe || !threat || threat.health <= 0)
+		{
+			return;
+		}
+		Actor foe = rec.foe;
+		foe.target = threat;
+		foe.bAmbush = false;
+		foe.reactiontime = 0;
+		foe.threshold = 0;
+		foe.SetStateLabel("See");
+		rec.lastTarget = threat;
+		rec.lastRetargetTic = level.time;
+		rec.alerted = true;
+		rec.lastSightTic = level.time;
+	}
+
+	void AlertPack(Actor source, Actor threat)
+	{
+		if (!GetEnemyAiEnabled() || !source)
+		{
+			return;
+		}
+		if (!threat || threat.health <= 0)
+		{
+			threat = source.target;
+		}
+		if (!IsSquadThreat(threat))
+		{
+			PlayerPawn player = GetPlayer1();
+			threat = FindClosestSquadThreat(source, player, false);
+		}
+		if (!IsSquadThreat(threat))
+		{
+			return;
+		}
+
+		SpaceHulkEnemyTrack srcRec = FindEnemy(source);
+		if (!srcRec)
+		{
+			RefreshEnemies();
+			srcRec = FindEnemy(source);
+		}
+		if (srcRec)
+		{
+			if (!IsSquadThreat(source.target) || source.Distance3D(threat) + 48 < source.Distance3D(source.target))
+			{
+				AssignEnemyTarget(srcRec, threat);
+			}
+			srcRec.alerted = true;
+		}
+		else if (!IsSquadThreat(source.target))
+		{
+			source.target = threat;
+			source.SetStateLabel("See");
+		}
+
+		ThinkerIterator it = ThinkerIterator.Create("Actor");
+		Actor mo;
+		while (mo = Actor(it.Next()))
+		{
+			if (!IsHostileMonster(mo) || mo == source)
+			{
+				continue;
+			}
+			if (source.Distance3D(mo) > PACK_ALERT_RANGE)
+			{
+				continue;
+			}
+			SpaceHulkEnemyTrack rec = FindEnemy(mo);
+			if (rec && rec.alerted && IsSquadThreat(mo.target) && mo.CheckSight(mo.target))
+			{
+				continue;
+			}
+			Actor pick = threat;
+			PlayerPawn player = GetPlayer1();
+			Actor visible = FindClosestSquadThreat(mo, player, true);
+			if (visible)
+			{
+				pick = visible;
+			}
+			if (rec)
+			{
+				AssignEnemyTarget(rec, pick);
+			}
+			else
+			{
+				mo.target = pick;
+				mo.bAmbush = false;
+				mo.SetStateLabel("See");
+			}
+		}
+		NoteCombat();
+	}
+
+	void ScanFlankContacts(PlayerPawn player)
+	{
+		Actor threat = FindRearThreat(player, 360);
+		if (threat)
+		{
+			SpaceHulkSquadTrack speaker = FindClosestMate(player);
+			if (speaker)
+			{
+				BarkNamed(speaker, CAT_FLANK, PickFlankLine(speaker.role, true));
+			}
+			return;
+		}
+
+		for (int i = 0; i < tracked.Size(); i++)
+		{
+			SpaceHulkSquadTrack rec = tracked[i];
+			if (!rec || !rec.mate || rec.mate.health <= 0)
+			{
+				continue;
+			}
+			Actor rear = FindRearThreat(rec.mate, 300);
+			if (rear)
+			{
+				BarkNamed(rec, CAT_FLANK, PickFlankLine(rec.role, false));
+				return;
+			}
+		}
+	}
+
+	Actor FindRearThreat(Actor viewer, double range)
+	{
+		if (!viewer)
+		{
+			return null;
+		}
+		Actor best = null;
+		double bestDist = 1000000;
+		ThinkerIterator it = ThinkerIterator.Create("Actor");
+		Actor mo;
+		while (mo = Actor(it.Next()))
+		{
+			if (!IsHostileMonster(mo))
+			{
+				continue;
+			}
+			double d = viewer.Distance3D(mo);
+			if (d > range || d < 24)
+			{
+				continue;
+			}
+			if (!viewer.CheckSight(mo) && d > 160)
+			{
+				continue;
+			}
+			double ang = abs(Actor.deltaangle(viewer.angle, viewer.AngleTo(mo)));
+			if (ang < 110)
+			{
+				continue;
+			}
+			if (d < bestDist)
+			{
+				bestDist = d;
+				best = mo;
+			}
+		}
+		return best;
+	}
+
+	void CheckArmorCallouts(SpaceHulkSquadTrack rec, int damage)
+	{
+		if (!rec || !rec.mate)
+		{
+			return;
+		}
+		int cap = rec.mate.SpawnHealth();
+		if (cap <= 0)
+		{
+			cap = GetDefaultByType(rec.mate.GetClass()).health;
+		}
+		if (cap <= 0)
+		{
+			cap = 500;
+		}
+		int pct = (rec.mate.health * 100) / cap;
+		bool heavy = damage >= HEAVY_HIT;
+		bool low = pct <= LOW_ARMOR_PCT;
+		if (heavy || (low && !rec.lowArmorAnnounced))
+		{
+			if (low)
+			{
+				rec.lowArmorAnnounced = true;
+			}
+			BarkNamed(rec, CAT_DAMAGE, PickDamageLine(rec.role, low));
+		}
+		rec.lastHealth = rec.mate.health;
+	}
+
+	void NoteCombat()
+	{
+		lastFightTic = level.time;
+		skirmishActive = true;
+		clearAnnounced = false;
+	}
+
+	void UpdateRoomClear()
+	{
+		if (!skirmishActive || clearAnnounced)
+		{
+			return;
+		}
+		if (level.time - lastFightTic < CLEAR_WAIT)
+		{
+			return;
+		}
+		if (SquadInCombat())
+		{
+			lastFightTic = level.time;
+			return;
+		}
+		clearAnnounced = true;
+		skirmishActive = false;
+		lastClearTic = level.time;
+		SpaceHulkSquadTrack lead = FindSergeant();
+		if (lead)
+		{
+			BarkNamed(lead, CAT_CLEAR, PickClearLine(lead.role));
+		}
+	}
+
+	bool SquadInCombat()
+	{
+		PlayerPawn player = GetPlayer1();
+		for (int i = 0; i < tracked.Size(); i++)
+		{
+			if (tracked[i] && tracked[i].mate && HasCombatTarget(tracked[i].mate))
+			{
+				return true;
+			}
+		}
+		for (int j = 0; j < enemies.Size(); j++)
+		{
+			SpaceHulkEnemyTrack rec = enemies[j];
+			if (!rec || !rec.foe || rec.foe.health <= 0)
+			{
+				continue;
+			}
+			if (IsSquadThreat(rec.foe.target) && player && rec.foe.Distance3D(player) < 640)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	void BarkOrder(string order)
+	{
+		SpaceHulkSquadTrack lead = FindSergeant();
+		if (!lead)
+		{
+			RefreshTracked();
+			lead = FindSergeant();
+		}
+		if (!lead)
+		{
+			if (order == "follow")
+			{
+				BarkCategory(CAT_ORDER, "[Sgt. Gideon] Advancing. Stay in formation.");
+			}
+			else if (order == "hold")
+			{
+				BarkCategory(CAT_ORDER, "[Sgt. Gideon] Hold here. Overwatch.");
+			}
+			else
+			{
+				BarkCategory(CAT_ORDER, "[Sgt. Gideon] Regroup on me.");
+			}
+			return;
+		}
+
+		if (order == "follow")
+		{
+			BarkNamed(lead, CAT_ORDER, PickOrderLine(lead.role, "follow"));
+		}
+		else if (order == "hold")
+		{
+			BarkNamed(lead, CAT_ORDER, PickOrderLine(lead.role, "hold"));
+		}
+		else
+		{
+			BarkNamed(lead, CAT_ORDER, PickOrderLine(lead.role, "regroup"));
+		}
+
+		if (tracked.Size() > 1 && random(0, 255) < 140)
+		{
+			SpaceHulkSquadTrack other = tracked[1];
+			if (other && other != lead && other.mate && other.mate.health > 0)
+			{
+				BarkNamed(other, CAT_ORDER, PickOrderAck(other.role, order));
+			}
+		}
+	}
+
+	void BarkContact(SpaceHulkSquadTrack rec, Actor threat)
+	{
+		NoteCombat();
+		bool stealer = threat && threat is "GenestealerBase";
+		BarkNamed(rec, CAT_CONTACT, PickContactLine(rec.role, stealer));
+	}
+
+	void BarkKill(Actor killer, Actor victim)
+	{
+		if (level.time - lastDownTic < 50)
+		{
+			return;
+		}
+		lastDownTic = level.time;
+		if (killer is "PlayerPawn")
+		{
+			SpaceHulkSquadTrack rec = FindClosestMate(victim);
+			if (rec)
+			{
+				BarkNamed(rec, CAT_KILL, PickPlayerAssistLine(rec.role));
+			}
+			return;
+		}
+		SpaceHulkSquadTrack rec = FindTracked(killer);
+		if (rec)
+		{
+			BarkNamed(rec, CAT_KILL, PickKillLine(rec.role));
+		}
+	}
+
+	void BarkBrotherDown(Actor fallen)
+	{
+		string fallenName = "Brother";
+		SpaceHulkSquadTrack old = FindTracked(fallen);
+		if (old && old.callsign)
+		{
+			fallenName = old.callsign;
+		}
+		else if (fallen is "TerminatorSergeant4")
+		{
+			fallenName = "Sgt. Gideon";
+		}
+		else if (fallen is "Terminator3")
+		{
+			fallenName = "Bro. Barachiel";
+		}
+		else if (fallen is "Terminator2")
+		{
+			fallenName = "Bro. Nahaman";
+		}
+		else if (fallen is "Terminator1")
+		{
+			fallenName = "Bro. Claudio";
+		}
+		else if (fallen is "Terminator6" || fallen is "Terminator7")
+		{
+			fallenName = "Bro. Leon";
+		}
+
+		SpaceHulkSquadTrack speaker = null;
+		for (int i = 0; i < tracked.Size(); i++)
+		{
+			if (tracked[i] && tracked[i].mate && tracked[i].mate != fallen && tracked[i].mate.health > 0)
+			{
+				speaker = tracked[i];
+				if (tracked[i].role == "sergeant")
+				{
+					break;
+				}
+			}
+		}
+		string line = fallenName.." is down!";
+		if (speaker)
+		{
+			BarkNamed(speaker, CAT_DOWN, line);
+		}
+		else
+		{
+			BarkCategory(CAT_DOWN, "[Squad] "..line);
+		}
+	}
+
+	string PickContactLine(string role, bool stealer)
+	{
+		int n = random(0, 2);
+		if (role == "sergeant")
+		{
+			if (stealer)
+			{
+				if (n == 0) return "Genestealer contact, close!";
+				if (n == 1) return "Xenos in the corridor—weapons free!";
+				return "Contact front! Hold the line!";
+			}
+			if (n == 0) return "Contact. Engage.";
+			if (n == 1) return "Targets sighted. Fire at will.";
+			return "Hostiles ahead. Tighten formation.";
+		}
+		if (role == "cannon")
+		{
+			if (stealer)
+			{
+				if (n == 0) return "Cannon up—stealers closing!";
+				if (n == 1) return "I have them. Suppressing!";
+				return "Pack contact! Keep them off the Sergeant!";
+			}
+			if (n == 0) return "Assault cannon spinning. Contact.";
+			if (n == 1) return "Laying down fire!";
+			return "Targets in the open. Suppressing.";
+		}
+		if (role == "flamer")
+		{
+			if (stealer)
+			{
+				if (n == 0) return "Flamers ready—burn them out!";
+				if (n == 1) return "Close contact! Stand clear of the cone!";
+				return "Stealers in the pipe. Lighting them up!";
+			}
+			if (n == 0) return "Heavy flamer ready. Contact.";
+			if (n == 1) return "I will wash that corridor.";
+			return "Close targets. Flamer up.";
+		}
+		if (role == "hammer" || role == "claws")
+		{
+			if (stealer)
+			{
+				if (n == 0) return "They want close work. I am ready.";
+				if (n == 1) return "Contact! Let them come to the hammer!";
+				return "Melee range—hold them here!";
+			}
+			if (n == 0) return "Contact. Closing.";
+			if (n == 1) return "I see them. Moving in.";
+			return "Hostiles. Shield up.";
+		}
+		if (stealer)
+		{
+			if (n == 0) return "Genestealers! Storm bolter tracking!";
+			if (n == 1) return "Contact close—cutting them down!";
+			return "Xenos on the rush. Firing!";
+		}
+		if (n == 0) return "Contact. Bolter on target.";
+		if (n == 1) return "I have a shot.";
+		return "Hostile spotted. Engaging.";
+	}
+
+	string PickFlankLine(string role, bool playerRear)
+	{
+		int n = random(0, 2);
+		if (playerRear)
+		{
+			if (n == 0) return "Watch your six—contact behind you!";
+			if (n == 1) return "Brother, they are on your back!";
+			return "Rear contact! Turn around!";
+		}
+		if (role == "cannon")
+		{
+			if (n == 0) return "Flank contact! Swinging the cannon!";
+			if (n == 1) return "They are on my left—covering!";
+			return "Side corridor contact!";
+		}
+		if (n == 0) return "Contact on the flank!";
+		if (n == 1) return "They are coming around us!";
+		return "Watch the side passage!";
+	}
+
+	string PickKillLine(string role)
+	{
+		int n = random(0, 2);
+		if (role == "sergeant")
+		{
+			if (n == 0) return "Target down. Next.";
+			if (n == 1) return "One less xenos.";
+			return "Clean kill. Keep moving.";
+		}
+		if (role == "cannon")
+		{
+			if (n == 0) return "Shredded. Cannon holds.";
+			if (n == 1) return "That one is paste.";
+			return "Suppressed and dropped.";
+		}
+		if (role == "flamer")
+		{
+			if (n == 0) return "Burned out. Next corridor.";
+			if (n == 1) return "Ashes. Moving up.";
+			return "Flamer took that one.";
+		}
+		if (n == 0) return "Target down.";
+		if (n == 1) return "Xenos down, brother.";
+		return "That one is finished.";
+	}
+
+	string PickPlayerAssistLine(string role)
+	{
+		int n = random(0, 2);
+		if (n == 0) return "Good kill, brother!";
+		if (n == 1) return "Fine shot. That one was close.";
+		if (role == "sergeant") return "Well struck. Keep that pace.";
+		return "You saved the line there.";
+	}
+
+	string PickDamageLine(string role, bool low)
+	{
+		int n = random(0, 2);
+		if (low)
+		{
+			if (n == 0) return "Armor is failing—below forty!";
+			if (n == 1) return "I am badly hit. Seals cracking!";
+			return "Need a moment. Armor critical!";
+		}
+		if (role == "flamer")
+		{
+			if (n == 0) return "Heavy hit—still standing!";
+			if (n == 1) return "They tagged the tanks. I am fine.";
+			return "Armor rang. Holding.";
+		}
+		if (n == 0) return "Taking fire! Armor holding.";
+		if (n == 1) return "Heavy impact—still in the fight.";
+		return "Hit hard. I can continue.";
+	}
+
+	string PickRegenLine(string role)
+	{
+		int n = random(0, 1);
+		if (role == "sergeant")
+		{
+			if (n == 0) return "Armor seals reseating. Ready.";
+			return "Plate integrity returning.";
+		}
+		if (n == 0) return "Armor seals repaired.";
+		return "Plate is knitting. Back in it.";
+	}
+
+	string PickClearLine(string role)
+	{
+		int n = random(0, 2);
+		if (n == 0) return "Corridor clear. Status green.";
+		if (n == 1) return "No contacts. Reform on me.";
+		return "Skirmish over. Check your brothers.";
+	}
+
+	string PickOrderLine(string role, string order)
+	{
+		int n = random(0, 1);
+		if (order == "follow")
+		{
+			if (n == 0) return "Advancing. Stay in formation.";
+			return "Move with me. Eyes open.";
+		}
+		if (order == "hold")
+		{
+			if (n == 0) return "Hold here. Overwatch.";
+			return "Anchor this junction. Watch the dark.";
+		}
+		if (n == 0) return "Regroup on my position.";
+		return "Close on me. Now.";
+	}
+
+	string PickOrderAck(string role, string order)
+	{
+		if (order == "follow")
+		{
+			if (role == "cannon") return "Cannon following.";
+			if (role == "flamer") return "Flamer with you.";
+			return "Acknowledged. Moving.";
+		}
+		if (order == "hold")
+		{
+			if (role == "cannon") return "Overwatch set. I have the lane.";
+			if (role == "flamer") return "Holding. Flamer covering the mouth.";
+			return "Holding position.";
+		}
+		if (role == "cannon") return "Collapsing back to you.";
+		return "Coming in.";
+	}
+
+	void BarkNamed(SpaceHulkSquadTrack rec, int category, string line)
+	{
+		if (!rec || !line)
+		{
+			return;
+		}
+		string tag = rec.callsign;
+		if (!tag)
+		{
+			tag = "Squad";
+		}
+		BarkCategory(category, "["..tag.."] "..line);
+	}
+
+	void BarkCategory(int category, string msg)
 	{
 		if (!GetChatterEnabled())
 		{
 			return;
 		}
-		if (lastChatterTic >= 0 && level.time - lastChatterTic < CHATTER_GAP)
+		if (category < 0 || category >= CAT_COUNT)
+		{
+			category = CAT_CONTACT;
+		}
+		int gap = CategoryGap(category);
+		if (catLastTic[category] >= 0 && level.time - catLastTic[category] < gap)
 		{
 			return;
 		}
+		if (lastChatterTic >= 0 && level.time - lastChatterTic < CHAT_GLOBAL)
+		{
+			if (category != CAT_DOWN && category != CAT_ORDER)
+			{
+				return;
+			}
+		}
+		if (msg == lastBark)
+		{
+			return;
+		}
+		catLastTic[category] = level.time;
 		lastChatterTic = level.time;
+		lastBark = msg;
 		Console.Printf("%s", msg);
 		PlayerPawn player = GetPlayer1();
 		if (player)
 		{
 			player.A_Print(msg, 2.5);
 		}
+	}
+
+	int CategoryGap(int category)
+	{
+		if (category == CAT_CONTACT) return CHAT_CONTACT;
+		if (category == CAT_FLANK) return CHAT_FLANK;
+		if (category == CAT_KILL) return CHAT_KILL;
+		if (category == CAT_DAMAGE) return CHAT_DAMAGE;
+		if (category == CAT_DOWN) return CHAT_DOWN;
+		if (category == CAT_ORDER) return CHAT_ORDER;
+		if (category == CAT_CLEAR) return CHAT_CLEAR;
+		if (category == CAT_REGEN) return CHAT_REGEN;
+		if (category == CAT_DEPLOY) return CHAT_DEPLOY;
+		return CHAT_GLOBAL;
+	}
+
+	void Bark(string msg)
+	{
+		BarkCategory(CAT_CONTACT, msg);
 	}
 }
