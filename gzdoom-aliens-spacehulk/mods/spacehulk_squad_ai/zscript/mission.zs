@@ -2,15 +2,22 @@ class SpaceHulkMissionHandler : EventHandler
 {
 	const PHASE_PURGE = 1;
 	const PHASE_EXTRACT = 2;
+	const SCAN_INTERVAL = 6;
+	const EXTRACT_RADIUS = 96.0;
 
 	int phase;
 	int quota;
 	int killed;
 	int startHostileCount;
+	int cachedHostileCount;
+	int lastScanTic;
 	bool waveSpawned;
 	bool extractAnnounced;
 	bool ambushSpawned;
+	bool extractUsesBeacon;
+	bool extractComplete;
 	Actor objective;
+	Actor cachedNearest;
 	double extractX;
 	double extractY;
 	double extractZ;
@@ -27,10 +34,15 @@ class SpaceHulkMissionHandler : EventHandler
 		quota = 0;
 		killed = 0;
 		startHostileCount = 0;
+		cachedHostileCount = 0;
+		lastScanTic = -1000;
 		waveSpawned = false;
 		extractAnnounced = false;
 		ambushSpawned = false;
+		extractUsesBeacon = false;
+		extractComplete = false;
 		objective = null;
+		cachedNearest = null;
 		haveExtract = false;
 		haveObjective = false;
 		beacon = null;
@@ -60,27 +72,18 @@ class SpaceHulkMissionHandler : EventHandler
 		return a && !a.bDestroyed && a.bIsMonster && !a.bFriendly && a.health > 0 && !(a is "PlayerPawn") && !a.bDormant;
 	}
 
-	int CountHostiles()
+	void RefreshHostileCache(PlayerPawn player)
 	{
-		int n = 0;
-		ThinkerIterator it = ThinkerIterator.Create("Actor");
-		Actor mo;
-		while (mo = Actor(it.Next()))
+		if (level.time - lastScanTic < SCAN_INTERVAL && lastScanTic >= 0)
 		{
-			if (IsHostile(mo))
+			if (cachedNearest && (cachedNearest.bDestroyed || cachedNearest.health <= 0))
 			{
-				n++;
+				cachedNearest = null;
 			}
+			return;
 		}
-		return n;
-	}
-
-	Actor NearestHostile(PlayerPawn player)
-	{
-		if (!player)
-		{
-			return null;
-		}
+		lastScanTic = level.time;
+		int n = 0;
 		Actor best = null;
 		double bestDist = 1000000;
 		ThinkerIterator it = ThinkerIterator.Create("Actor");
@@ -88,6 +91,11 @@ class SpaceHulkMissionHandler : EventHandler
 		while (mo = Actor(it.Next()))
 		{
 			if (!IsHostile(mo))
+			{
+				continue;
+			}
+			n++;
+			if (!player)
 			{
 				continue;
 			}
@@ -102,7 +110,22 @@ class SpaceHulkMissionHandler : EventHandler
 				best = mo;
 			}
 		}
-		return best;
+		cachedHostileCount = n;
+		cachedNearest = best;
+	}
+
+	int CountHostiles()
+	{
+		return cachedHostileCount;
+	}
+
+	Actor NearestHostile(PlayerPawn player)
+	{
+		if (!player)
+		{
+			return null;
+		}
+		return cachedNearest;
 	}
 
 	void SpawnWave(PlayerPawn player, int count)
@@ -137,6 +160,7 @@ class SpaceHulkMissionHandler : EventHandler
 		if (spawned > 0)
 		{
 			waveSpawned = true;
+			lastScanTic = -1000;
 		}
 	}
 
@@ -149,6 +173,7 @@ class SpaceHulkMissionHandler : EventHandler
 	void FindExtract(PlayerPawn player)
 	{
 		haveExtract = false;
+		extractUsesBeacon = false;
 		for (int i = 0; i < level.Lines.Size(); i++)
 		{
 			Line ln = level.Lines[i];
@@ -176,12 +201,17 @@ class SpaceHulkMissionHandler : EventHandler
 		spot.y = player.pos.y + sin(player.angle) * 192;
 		spot.z = player.pos.z;
 		beacon = Actor.Spawn("SpaceHulkExtractBeacon", spot);
+		if (beacon && !beacon.TestMobjLocation())
+		{
+			beacon.SetOrigin(player.pos, false);
+		}
 		if (beacon)
 		{
 			extractX = beacon.pos.x;
 			extractY = beacon.pos.y;
 			extractZ = beacon.pos.z;
 			haveExtract = true;
+			extractUsesBeacon = true;
 		}
 	}
 
@@ -212,6 +242,7 @@ class SpaceHulkMissionHandler : EventHandler
 		if (phase == PHASE_PURGE && e.Thing.bIsMonster && !e.Thing.bFriendly)
 		{
 			killed++;
+			lastScanTic = -1000;
 		}
 	}
 
@@ -227,12 +258,15 @@ class SpaceHulkMissionHandler : EventHandler
 			return;
 		}
 
+		RefreshHostileCache(player);
+
 		if (quota <= 0)
 		{
 			startHostileCount = CountHostiles();
 			if (startHostileCount < 4 && !waveSpawned)
 			{
 				SpawnWave(player, 5);
+				RefreshHostileCache(player);
 				startHostileCount = CountHostiles();
 			}
 			quota = startHostileCount;
@@ -240,11 +274,11 @@ class SpaceHulkMissionHandler : EventHandler
 			{
 				quota = 1;
 			}
-			if (quota > 16)
+			if (quota > 32)
 			{
-				quota = 16;
+				quota = 32;
 			}
-			Announce("[Mission] Purge sector. Brood targets remaining.");
+			Announce("[Mission] Purge hostiles. Follow the gold marker to the nearest threat.");
 		}
 
 		haveObjective = false;
@@ -270,7 +304,14 @@ class SpaceHulkMissionHandler : EventHandler
 				if (!extractAnnounced)
 				{
 					extractAnnounced = true;
-					Announce("[Mission] Sector purged. Advance to extraction.");
+					if (extractUsesBeacon)
+					{
+						Announce("[Mission] Sector purged. Follow the gold marker to the extraction beacon.");
+					}
+					else
+					{
+						Announce("[Mission] Sector purged. Follow the gold marker to the exit switch.");
+					}
 				}
 			}
 		}
@@ -281,6 +322,12 @@ class SpaceHulkMissionHandler : EventHandler
 			objectiveY = extractY;
 			objectiveZ = extractZ;
 			haveObjective = true;
+			if (extractUsesBeacon && !extractComplete && (player.pos - (extractX, extractY, extractZ)).Length() <= EXTRACT_RADIUS)
+			{
+				extractComplete = true;
+				Announce("[Mission] Extraction beacon reached. Leaving the sector.");
+				Level.ExitLevel(0, false);
+			}
 		}
 	}
 
@@ -288,18 +335,35 @@ class SpaceHulkMissionHandler : EventHandler
 	{
 		if (!Enabled())
 		{
-			return "FREE HUNT";
+			return "MISSION: FREE HUNT";
 		}
 		if (phase == PHASE_EXTRACT)
 		{
-			return "EXTRACT / ADVANCE";
+			return "MISSION: REACH EXTRACTION";
 		}
-		int left = quota - killed;
-		if (left < 0)
+		return String.Format("MISSION: PURGE HOSTILES (%d / %d KILLED)", killed, quota);
+	}
+
+	string ObjectiveHint()
+	{
+		if (!Enabled())
 		{
-			left = 0;
+			return "Hunt remaining hostiles";
 		}
-		return String.Format("PURGE SECTOR  %d LEFT", left);
+		if (phase == PHASE_EXTRACT)
+		{
+			if (extractUsesBeacon)
+			{
+				return "Follow the GOLD marker to the EXTRACTION BEACON";
+			}
+			return "Follow the GOLD marker to the EXIT SWITCH";
+		}
+		return "Follow the GOLD marker to the nearest threat";
+	}
+
+	int GetPhase()
+	{
+		return phase;
 	}
 
 	bool GetObjectivePos(out Vector3 pos)

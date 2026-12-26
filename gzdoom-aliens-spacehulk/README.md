@@ -10,7 +10,7 @@ Then use the desktop icons:
 
 - **Aliens Eradication** starts the eight-map Eradication campaign.
 - **Space Hulk Deathwing TC** opens on the main menu so you can pick a Terminator class with New Game. NashGore NEXT loads when that file is installed. Pass `-Warp` to jump straight to MAP03, Suicide Mission.
-- **Space Hulk - Random Mission** runs Obsidian v20 in batch mode, writes `game/maps/generated/spacehulk_run.wad`, and warps to MAP01. Pass `-Seed 12345` to `launch-spacehulk.ps1 -GenerateHulk` to repeat a layout.
+- **Space Hulk - Random Mission** runs Obsidian v20 in batch mode, writes `game/maps/generated/spacehulk_run.pk3` (Obsidian v20 packs the ZDoom map that way even when the batch path ends in `.wad`), and warps to MAP01. Launch also accepts `spacehulk_run.wad` if that file is present. Pass `-Seed 12345` to `launch-spacehulk.ps1 -GenerateHulk` to repeat a layout.
 
 Pass `-InstallPath "D:\Games\GZDoomAliens"` to install somewhere other than `gzdoom-aliens-spacehulk\game`. That is the only install-path override.
 
@@ -123,11 +123,13 @@ Each tracked Terminator keeps a callsign and role: Sgt. Gideon (Sergeant, storm 
 
 If Player 1 dies, the addon keeps the secondary weapon overlay from reading a missing weapon sprite, stands the Terminators down, and leaves the death view up with `TERMINATOR DOWN — PRESS USE (E/SPACE) TO RESTART OR ESC FOR MENU`. Space Hulk has no separate spitter class: `Genestealer1` and `Genestealer2` both inherit `GenestealerBase` and can spit. `sh_spitter_chance` keeps that spit on the given percent of spawns and otherwise replaces the actor with a melee variant.
 
-The tactical HUD shows the current purge or extraction objective, a compass arrow and distance, squad order and health bars, a motion tracker, and the last radio lines. The mission director works on TC maps, extra packs, and Obsidian maps. Phase 1 counts brood targets, or seeds a short wave if the map starts sparse. Phase 2 points at an exit line, or an extraction beacon if the map has none, and sends a last Genestealer rush.
+The tactical HUD uses 640x360 virtual coordinates so the text stays readable at 1080p, 1440p, and 4K. The top-center box shows the current mission step, progress, and gold-marker guidance. The top-left squad box shows the current order, key hints, and filled health bars. The bottom-left radio box shows the last named Terminator transmissions. The motion tracker is a framed radar with range rings, a forward cone, bold blips, and a nearest-contact readout. Straight ahead plots at the top of the tracker. Blip and hostile scans refresh every 6 tics.
+
+The mission director works on TC maps, extra packs, and Obsidian maps. Phase 1 reads `MISSION: PURGE HOSTILES (n / quota KILLED)` and points the gold marker at the nearest threat. Phase 2 reads `MISSION: REACH EXTRACTION` and points at an exit switch, or at a visible gold extraction beacon if the map has none. Walking within 96 units of that beacon ends the map. Obsidian and other Doom II maps spawn Zombiemen, Imps, and the other stock monsters; the addon replaces those with Genestealers so the squad is not fighting a Doom II bestiary, and so hitscanners do not drop Player 1 in the opening rooms. Friendly Terminators are spawned as safe subclasses that keep a living target, which stops the TC See/Spawn state loop from overflowing the stack when a fight ends and Player 1 has already moved into the next room.
 
 Squad vox uses the public [mumble-speech](https://github.com/basteez/mumble-speech) alphabet model as the reference: Italian vowel formants, a sawtooth source, and a short pitch glide, then a radio squelch. The built-in banks live in `mods/spacehulk_squad_ai/sounds/vox/` and are listed in `SNDINFO`. Sgt. Gideon is pitched lower than the other brothers. Rebuild the clips with `python3 tools/generate_vox_mumble.py`.
 
-Obsidian v20 is downloaded from the official release zip and checked against SHA-256 `a79bbf0f8c1080865dee6ee0d84d06ae043b23caa9636d2e6088ffa3b6842378`. Setup extracts it to `game/tools/obsidian/`. Batch generation uses `obsidian.exe --batch <wad> --load config/obsidian-spacehulk.txt`. A seed is passed as `seed=<int>` on that command line.
+Obsidian v20 is downloaded from the official release zip and checked against SHA-256 `a79bbf0f8c1080865dee6ee0d84d06ae043b23caa9636d2e6088ffa3b6842378`. Setup extracts it to `game/tools/obsidian/`. Batch generation uses `obsidian.exe --batch <wad> --load config/obsidian-spacehulk.txt`. A seed is passed as `seed=<int>` on that command line. Obsidian v20 writes `spacehulk_run.pk3` for this config; the launcher loads that pk3, or `spacehulk_run.wad` if a wad is present instead.
 
 The Aliens readme says the flashlight did not work on some 64-bit GZDoom builds. This setup installs the current 64-bit Windows GZDoom. If the flashlight stays dark, use flares.
 

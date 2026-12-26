@@ -40,7 +40,7 @@ foreach ($need in @('game = doom2', 'theme = tech', 'float_mons', 'hallways = he
     if (-not $obsidianText.Contains($need)) { throw "Obsidian config is missing $need" }
 }
 $squadSrc = Join-Path $root 'mods\spacehulk_squad_ai'
-foreach ($need in @('zscript.txt', 'mapinfo.txt', 'keyconf.txt', 'cvarinfo.txt', 'menudef.txt', 'SNDINFO', 'zscript\squad_ai.zs', 'zscript\hud.zs', 'zscript\mission.zs', 'sounds\vox\syl_a.wav')) {
+foreach ($need in @('zscript.txt', 'mapinfo.txt', 'keyconf.txt', 'cvarinfo.txt', 'menudef.txt', 'SNDINFO', 'zscript\squad_ai.zs', 'zscript\hud.zs', 'zscript\mission.zs', 'zscript\safe_terminators.zs', 'sounds\vox\syl_a.wav')) {
     if (-not (Test-Path -LiteralPath (Join-Path $squadSrc $need))) { throw "Squad AI source is missing $need" }
 }
 $cvars = [System.IO.File]::ReadAllText((Join-Path $squadSrc 'cvarinfo.txt'))
@@ -112,6 +112,15 @@ try {
     $squadIndex = [array]::IndexOf($hulkGenerated, $squadPk3)
     $genIndex = [array]::IndexOf($hulkGenerated, $generatedWad)
     if ($genIndex -lt $squadIndex) { throw 'Generated wad must load after the squad AI pk3' }
+
+    Remove-Item -LiteralPath $generatedWad -Force
+    $generatedPk3 = Join-Path $generatedDir 'spacehulk_run.pk3'
+    Set-Content -LiteralPath $generatedPk3 -Value 'stub' -Encoding ascii
+    $hulkGeneratedPk3 = Get-GzdLaunchArgs -GameDir $game -Mode spacehulk -MapPack generated
+    if ($hulkGeneratedPk3 -notcontains $generatedPk3) { throw 'Generated launch is missing spacehulk_run.pk3' }
+    if ($hulkGeneratedPk3 -contains $generatedWad) { throw 'Generated pk3 launch still requested the missing wad' }
+    $genPk3Index = [array]::IndexOf($hulkGeneratedPk3, $generatedPk3)
+    if ($genPk3Index -lt $squadIndex) { throw 'Generated pk3 must load after the squad AI pk3' }
 
     if (-not (Get-Command curl.exe -ErrorAction SilentlyContinue) -and -not (Get-Command curl -ErrorAction SilentlyContinue)) {
         throw 'curl is required for the live URL checks.'

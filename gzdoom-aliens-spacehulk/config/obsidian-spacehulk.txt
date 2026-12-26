@@ -2,6 +2,8 @@
 -- Doom II / Freedoom Phase 2, ZDoom port, techbase corridors.
 -- Small indoor map, cramped hallways, no outdoors, good monster density.
 -- Batch: obsidian.exe --batch spacehulk_run.wad --load obsidian-spacehulk.txt
+-- Obsidian v20 writes spacehulk_run.pk3 for this ZDoom Doom II config. Launch
+-- accepts either spacehulk_run.wad or spacehulk_run.pk3.
 -- Optional seed: append seed=<int> on the command line. Config seeds need --keep.
 
 engine = idtech_1
