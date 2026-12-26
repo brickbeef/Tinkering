@@ -1,2 +1,10 @@
 # Local Windows shortcuts created by setup.cmd in the Tinkering folders.
 *.lnk
+
+# Downloaded GZDoom engines, WADs, PK3s, and related game files.
+gzdoom-aliens-spacehulk/cache/
+gzdoom-aliens-spacehulk/game/
+*.wad
+*.pk3
+*.pk7
+*.sav

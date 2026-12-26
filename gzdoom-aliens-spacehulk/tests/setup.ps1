@@ -1,0 +1,119 @@
+# Check zip safety, launch arguments, pinned URLs, and live downloads.
+Set-StrictMode -Version 3.0
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+if (-not (Test-Path -LiteralPath (Join-Path $root 'windows\lib\Common.ps1'))) {
+    $root = Split-Path -Parent $PSScriptRoot
+}
+. (Join-Path $root 'windows\lib\Common.ps1')
+
+if (-not (Test-GzdZipEntryName 'gzdoom.exe')) { throw 'a normal zip path was rejected' }
+if (Test-GzdZipEntryName '../secret') { throw 'a parent path was accepted' }
+if (Test-GzdZipEntryName '/etc/passwd') { throw 'an absolute path was accepted' }
+if (Test-GzdZipEntryName 'game/../../etc/passwd') { throw 'a nested parent path was accepted' }
+
+$readme = [System.IO.File]::ReadAllText((Join-Path $root 'README.md'))
+$common = [System.IO.File]::ReadAllText((Join-Path $root 'windows\lib\Common.ps1'))
+$setup = [System.IO.File]::ReadAllText((Join-Path $root 'windows\setup.ps1'))
+if (-not $common.Contains($script:GzdWindowsUrl)) { throw 'Common.ps1 is missing the GZDoom URL' }
+if (-not $common.Contains($script:GzdWindowsSha256)) { throw 'Common.ps1 is missing the GZDoom SHA-256' }
+if (-not $readme.Contains($script:GzdWindowsUrl)) { throw 'README is missing the GZDoom URL' }
+if (-not $readme.Contains($script:GzdFdUrl)) { throw 'README is missing the Freedoom URL' }
+if (-not $setup.Contains('Aliens Eradication')) { throw 'setup.ps1 does not create the Aliens shortcut' }
+if (-not $setup.Contains('Space Hulk Deathwing TC')) { throw 'setup.ps1 does not create the Space Hulk shortcut' }
+if (-not $setup.Contains('$AliensZip')) { throw 'setup.ps1 is missing -AliensZip' }
+if (-not $setup.Contains('$SpaceHulkDir')) { throw 'setup.ps1 is missing -SpaceHulkDir' }
+
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("gzd-test-" + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+try {
+    $game = Join-Path $tmp 'game'
+    New-Item -ItemType Directory -Force -Path $game | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $game 'maps') | Out-Null
+    Set-Content -LiteralPath (Join-Path $game 'gzdoom.exe') -Value 'stub' -Encoding ascii
+    Set-Content -LiteralPath (Join-Path $game 'freedoom2.wad') -Value 'stub' -Encoding ascii
+    Set-Content -LiteralPath (Join-Path $game $script:GzdAliensPk3Name) -Value 'stub' -Encoding ascii
+    Set-Content -LiteralPath (Join-Path $game $script:GzdAliensWadName) -Value 'stub' -Encoding ascii
+    Set-Content -LiteralPath (Join-Path $game $script:GzdShTestName) -Value 'stub' -Encoding ascii
+    Set-Content -LiteralPath (Join-Path $game $script:GzdShTexName) -Value 'stub' -Encoding ascii
+    Set-Content -LiteralPath (Join-Path $game $script:GzdNashPk3Name) -Value 'stub' -Encoding ascii
+    Set-Content -LiteralPath (Join-Path (Join-Path $game 'maps') 'oatb.wad') -Value 'stub' -Encoding ascii
+    Set-Content -LiteralPath (Join-Path (Join-Path $game 'maps') 'sargasso.wad') -Value 'stub' -Encoding ascii
+
+    $aliens = Get-GzdLaunchArgs -GameDir $game -Mode aliens
+    if ($aliens -notcontains '-iwad') { throw 'Aliens launch is missing -iwad' }
+    if ($aliens -notcontains (Join-Path $game $script:GzdAliensPk3Name)) { throw 'Aliens launch is missing the pk3' }
+    if ($aliens -notcontains (Join-Path $game $script:GzdAliensWadName)) { throw 'Aliens launch is missing the mapset wad' }
+    $pk3Index = [array]::IndexOf($aliens, (Join-Path $game $script:GzdAliensPk3Name))
+    $wadIndex = [array]::IndexOf($aliens, (Join-Path $game $script:GzdAliensWadName))
+    if ($pk3Index -gt $wadIndex) { throw 'Aliens pk3 must load before the mapset wad' }
+
+    $aliensOatb = Get-GzdLaunchArgs -GameDir $game -Mode aliens -MapPack oatb
+    if ($aliensOatb -contains (Join-Path $game $script:GzdAliensWadName)) { throw 'OATB pack launch still loaded the Eradication mapset' }
+    $pk3Index = [array]::IndexOf($aliensOatb, (Join-Path $game $script:GzdAliensPk3Name))
+    $oatbIndex = [array]::IndexOf($aliensOatb, (Join-Path (Join-Path $game 'maps') 'oatb.wad'))
+    if ($pk3Index -gt $oatbIndex) { throw 'Aliens pk3 must load before an extra map wad' }
+
+    $hulk = Get-GzdLaunchArgs -GameDir $game -Mode spacehulk
+    $testIndex = [array]::IndexOf($hulk, (Join-Path $game $script:GzdShTestName))
+    $texIndex = [array]::IndexOf($hulk, (Join-Path $game $script:GzdShTexName))
+    $nashIndex = [array]::IndexOf($hulk, (Join-Path $game $script:GzdNashPk3Name))
+    if ($testIndex -lt 0 -or $texIndex -lt 0 -or $nashIndex -lt 0) { throw 'Space Hulk launch is missing a required file' }
+    if (-not ($testIndex -lt $texIndex -and $texIndex -lt $nashIndex)) { throw 'Space Hulk load order is wrong' }
+    if ($hulk -notcontains 'MAP03') { throw 'Space Hulk default launch does not warp to MAP03' }
+
+    $hulkSargasso = Get-GzdLaunchArgs -GameDir $game -Mode spacehulk -MapPack sargasso
+    $nashIndex = [array]::IndexOf($hulkSargasso, (Join-Path $game $script:GzdNashPk3Name))
+    $wadIndex = [array]::IndexOf($hulkSargasso, (Join-Path (Join-Path $game 'maps') 'sargasso.wad'))
+    if ($wadIndex -lt $nashIndex) { throw 'Space Hulk extra maps must load after NashGore' }
+    if ($hulkSargasso -notcontains 'MAP04') { throw 'Sargasso launch does not warp to MAP04' }
+
+    if (-not (Get-Command curl.exe -ErrorAction SilentlyContinue) -and -not (Get-Command curl -ErrorAction SilentlyContinue)) {
+        throw 'curl is required for the live URL checks.'
+    }
+    $curl = 'curl.exe'
+    if (-not (Get-Command curl.exe -ErrorAction SilentlyContinue)) { $curl = 'curl' }
+
+    Write-Host 'Checking live GZDoom, Freedoom, Drive, and idgames URLs.'
+    $gz = Join-Path $tmp $script:GzdWindowsName
+    & $curl -fL --retry 4 --retry-delay 2 -A 'gzdoom-aliens-spacehulk' -o $gz $script:GzdWindowsUrl
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: $($script:GzdWindowsUrl)" }
+    if (-not (Test-GzdDownload -Path $gz -Size $script:GzdWindowsSize -Sha256 $script:GzdWindowsSha256)) {
+        throw 'GZDoom Windows zip did not match the pinned checksum.'
+    }
+    $fd = Join-Path $tmp $script:GzdFdName
+    & $curl -fL --retry 4 --retry-delay 2 -A 'gzdoom-aliens-spacehulk' -o $fd $script:GzdFdUrl
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: $($script:GzdFdUrl)" }
+    if (-not (Test-GzdDownload -Path $fd -Size $script:GzdFdSize -Sha256 $script:GzdFdSha256)) {
+        throw 'Freedoom zip did not match the pinned checksum.'
+    }
+    $ddz = Join-Path $tmp $script:GzdDarkPk3Name
+    & $curl -fL --retry 4 --retry-delay 2 -A 'gzdoom-aliens-spacehulk' -o $ddz $script:GzdDarkPk3Url
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: $($script:GzdDarkPk3Url)" }
+    if (-not (Test-GzdDownload -Path $ddz -Size $script:GzdDarkPk3Size -Sha256 $script:GzdDarkPk3Sha256)) {
+        throw 'DarkDoomZ pk3 did not match the pinned checksum.'
+    }
+    $sh = Join-Path $tmp $script:GzdShTestName
+    & $curl -fL --retry 4 --retry-delay 2 -A 'Mozilla/5.0' -o $sh (Get-GzdDriveUrl $script:GzdShTestId)
+    if ($LASTEXITCODE -ne 0) { throw 'Download failed: spacehulktest.pk3' }
+    if (-not (Test-GzdDownload -Path $sh -Size $script:GzdShTestSize -Sha256 $script:GzdShTestSha256)) {
+        throw 'spacehulktest.pk3 did not match the pinned checksum.'
+    }
+    $sht = Join-Path $tmp $script:GzdShTexName
+    & $curl -fL --retry 4 --retry-delay 2 -A 'Mozilla/5.0' -o $sht (Get-GzdDriveUrl $script:GzdShTexId)
+    if ($LASTEXITCODE -ne 0) { throw 'Download failed: spacehulktextures.pk3' }
+    if (-not (Test-GzdDownload -Path $sht -Size $script:GzdShTexSize -Sha256 $script:GzdShTexSha256)) {
+        throw 'spacehulktextures.pk3 did not match the pinned checksum.'
+    }
+    $oatb = Join-Path $tmp 'oatb.zip'
+    $oatbUrl = (Get-GzdIdgamesUrls $script:GzdMapPacks.oatb.Path)[0]
+    & $curl -fL --retry 4 --retry-delay 2 -A 'gzdoom-aliens-spacehulk' -o $oatb $oatbUrl
+    if ($LASTEXITCODE -ne 0) { throw "Download failed: $oatbUrl" }
+    if (-not (Test-GzdDownload -Path $oatb -Size $script:GzdMapPacks.oatb.Size -Sha256 $script:GzdMapPacks.oatb.Sha256)) {
+        throw 'oatb.zip did not match the pinned checksum.'
+    }
+    Write-Host 'setup checks passed'
+}
+finally {
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+}

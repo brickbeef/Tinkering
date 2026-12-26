@@ -1,0 +1,129 @@
+# GZDoom Aliens and Space Hulk
+
+A single-player GZDoom install that runs two free total conversions on Freedoom Phase 2: Aliens: Eradication TC and Space Hulk: Deathwing TC. Extra Doom II map packs are downloaded with them. No paid Doom IWAD is required. No game files are stored in this folder. Setup downloads them.
+
+## What you need to do
+
+On Windows, double-click `windows\setup.cmd`. Type `YES` when it asks. Setup does not need Administrator. The window stays open until you press a key. If it fails, the message names `%LOCALAPPDATA%\gzdoom-aliens-spacehulk\setup.log`.
+
+Then use the desktop icons:
+
+- **Aliens Eradication** starts the eight-map Eradication campaign.
+- **Space Hulk Deathwing TC** starts MAP03, Suicide Mission, with NashGore NEXT when that file is installed.
+
+Pass `-InstallPath "D:\Games\GZDoomAliens"` to install somewhere other than `gzdoom-aliens-spacehulk\game`. That is the only install-path override.
+
+## Extra maps and addons
+
+The desktop icons use the dedicated campaigns. Other maps are launch switches.
+
+Aliens: Eradication:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\launch-aliens.ps1 -MapPack oatb
+powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\launch-aliens.ps1 -MapPack d2twid
+powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\launch-aliens.ps1 -MapPack doomedinspace
+powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\launch-aliens.ps1 -MapPack freedoom2
+```
+
+Space Hulk: Deathwing TC:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\launch-spacehulk.ps1 -MapPack sargasso
+powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\launch-spacehulk.ps1 -MapPack oatb
+powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\launch-spacehulk.ps1 -MapPack d2twid
+powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\launch-spacehulk.ps1 -MapPack doomedinspace
+```
+
+| Pack | What it adds | Used with |
+| --- | --- | --- |
+| Eradication mapset | The eight-map Aliens campaign | Aliens, default |
+| Freedoom Phase 2 | The 32 Freedoom maps | either TC |
+| OOPS All TechBase | 32 techbase maps | either TC |
+| Doom II The Way Id Did | 32 classic Doom II style maps | either TC |
+| Doomed in SPACE | Space-station maps | either TC |
+| Sargasso | Space-station episode | Space Hulk |
+| NashGore NEXT | Gore effects recommended by the Space Hulk thread | Space Hulk, default when present |
+| DarkDoomZ | Extra darkness and a flashlight | optional `-DarkDoomZ` |
+
+DarkDoomZ is installed but left off the desktop shortcuts. Aliens: Eradication already has a flashlight, and Space Hulk already uses dark lighting. Add `-DarkDoomZ` only if you want the extra mutator.
+
+Dark Universe Part 1 was left out. A load test with Aliens: Eradication produced duplicate actor-class warnings.
+
+Space Hulk keeps its own MAP01-MAP03 even when an extra wad is loaded after it. Extra Space Hulk launches therefore start on MAP04.
+
+## Load order
+
+Aliens campaign:
+
+```
+-iwad freedoom2.wad -file ALIENS_ERADICATION_TC_2_0.pk3 ERADICATION_MAPSET_2_0.wad
+```
+
+The pk3 loads first. That is the order the mod instructions require.
+
+Aliens with an extra map pack loads the pk3, then the extra wad, and does not load the Eradication mapset.
+
+Space Hulk:
+
+```
+-iwad freedoom2.wad -file spacehulktest.pk3 spacehulktextures.pk3 nashgore.pk3
+```
+
+That is the order named in the ZDoom thread, with NashGore last. Extra map wads load after NashGore. Launchers also set mouselook, dynamic lights, and dark sector lighting.
+
+## Manual downloads
+
+ModDB often blocks scripted downloads. Setup then uses a GitHub zip that contains the same Aliens pk3 and wad. If both automatic paths fail:
+
+1. Download `ALIENS_ERADICATION_TC_2_0.zip` from [ModDB](https://www.moddb.com/mods/aliens-eradication-tc/downloads/aliens-eradication-tc-20) or the [itch.io Fireteam Edition](https://miimoka.itch.io/aliens-eradication-fireteam-edition) page.
+2. Put the zip in `game\downloads` or your Windows Downloads folder, or pass `-AliensZip`.
+3. Run setup again.
+
+If the Space Hulk Drive files fail:
+
+1. Open the [ZDoom thread](https://forum.zdoom.org/viewtopic.php?t=73447).
+2. Download `spacehulktest.pk3` and `spacehulktextures.pk3`.
+3. Put both files in `game\downloads`, or pass `-SpaceHulkDir` with that folder.
+4. Run setup again.
+
+If NashGore NEXT fails, download `nashgore_next.zip` from [ModDB](https://www.moddb.com/mods/nashgore-next/downloads/nashgore-next-v10), put it in `game\downloads`, and run setup again. Space Hulk still starts without it.
+
+## Controls and tips
+
+Aliens: Eradication needs mouselook, jump, and crouch. Open the Aliens options in the controls menu and bind flashlight, flares, turrets, adrenaline, and drones. Freed colonists can be ordered to follow or hold with the use key.
+
+Space Hulk starts on MAP03. Fellow Terminators follow and fight. Genestealers pathfind toward you. The original thread notes that early builds had weak genestealer melee; treat the TC as a proof-of-concept framework with one main test map plus the extra packs.
+
+The Aliens readme says the flashlight did not work on some 64-bit GZDoom builds. This setup installs the current 64-bit Windows GZDoom. If the flashlight stays dark, use flares.
+
+## Where the files come from
+
+Checked on 25 December 2026.
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| [gzdoom-4-14-2-windows.zip](https://github.com/ZDoom/gzdoom/releases/download/g4.14.2/gzdoom-4-14-2-windows.zip) | 21879627 | `6d01c5bb48610cebfa9dfd0b7705a1e20bfd56032a74484ac256d8c4e3c51bee` |
+| [freedoom-0.13.0.zip](https://github.com/freedoom/freedoom/releases/download/v0.13.0/freedoom-0.13.0.zip) | 24143781 | `3f9b264f3e3ce503b4fb7f6bdcb1f419d93c7b546f4df3e874dd878db9688f59` |
+| [ALIENS_ERADICATION_TC_2_0.zip](https://www.moddb.com/mods/aliens-eradication-tc/downloads/aliens-eradication-tc-20) | 184818943 | `e26cdba6690d10c652a87f7dc19c22b46e3e7c8e828e86095244c2c457b81199` |
+| [AliensEradication.zip](https://github.com/scandro1d/AliensEradication/releases/download/v1.0/AliensEradication.zip) | 251213882 | `3abf34e0f805d7e11dbfd3a73ce5e37726f95efef26eac78207267c749efb1c9` |
+| [spacehulktest.pk3](https://drive.google.com/file/d/15svCsEISs7o-ZwT4xg4HpN5oG15WORY8/view) | 92152245 | `185044029ac91c66536e4ef39032835810db32c782c58d614b1150d2d3f08d96` |
+| [spacehulktextures.pk3](https://drive.google.com/file/d/1IJqGA7NSIOfkKzIPKO_0FTTyrnST9NZv/view) | 68292290 | `5b620bdf46c8eb775edeaee2e4b0a834d7f92e2793fcb0ad782e2bd5eb153cf2` |
+| [nashgore_next.zip](https://www.moddb.com/mods/nashgore-next/downloads/nashgore-next-v10) | 863200 | `9cb2199071efa195b8329000018acda3dd408571ea18a9d6234b6b60a5f0ae1e` |
+| [darkdoomz_v1.10.pk3](https://github.com/caligari87/darkdoomz/releases/download/v1.10/darkdoomz_v1.10.pk3) | 57988 | `4d5f1977bba9534e3092e7ab4e20ff4b5b2914c70e96f1fa7113182ef4fa1838` |
+| [oatb.zip](https://ftp.fu-berlin.de/pc/games/idgames/levels/doom2/megawads/oatb.zip) | 4180697 | `331aefca59686da3bc996f88a7f1f302d6cf5dde5a7fec87d365b6122113bba2` |
+| [d2twid.zip](https://ftp.fu-berlin.de/pc/games/idgames/levels/doom2/megawads/d2twid.zip) | 1964344 | `e5ef240143640e537ab5b47239967ec9e70ba84a314ee40d3a2acb66757aed32` |
+| [d_space_v2.zip](https://ftp.fu-berlin.de/pc/games/idgames/levels/doom2/Ports/d-f/d_space_v2.zip) | 7233028 | `ab50aa5c80c96894a37ed8856f691585e2ac150d5b68d7d06160b58401900b7b` |
+| [sargasso.zip](https://ftp.fu-berlin.de/pc/games/idgames/levels/doom2/Ports/s-u/sargasso.zip) | 6344082 | `3305350dfd5db4187a6188e38fc49fca9aa646d25aeac5b9785c986d0c91c0d1` |
+
+The Freedoom zip SHA-256 matches the official `freedoom-0.13.0-CHECKSUM` file. The Aliens zip MD5 on ModDB is `7bf8b006da143b1f175543f5965c8dca`. The NashGore NEXT zip MD5 on ModDB is `192990ab3d7c34f5b17e5d769e2758a6`. The GitHub Aliens zip contains the same pk3 and wad as the ModDB zip.
+
+The old Dropbox links from the Space Hulk thread now show a deleted-file page. The live thread, last edited 23 July 2026, points at the Google Drive files above.
+
+## What was run, and what was not
+
+The GZDoom Windows zip, Freedoom zip, DarkDoomZ pk3, both Space Hulk pk3 files, and the four map-pack zips were downloaded. Each size and SHA-256 matched the table above. The Freedoom checksum file listed the same zip hash. The official Aliens zip and NashGore NEXT zip were downloaded from ModDB in a browser. Their sizes and MD5 values matched the ModDB pages. The Aliens pk3 and wad inside that zip matched the files inside the GitHub zip.
+
+GZDoom 4.14.2 loaded Freedoom Phase 2 with each TC. The Aliens campaign reached MAP01. Space Hulk reached MAP03 with NashGore NEXT. Extra packs reached their maps with the load orders above. Dark Universe produced duplicate-class warnings with Aliens and was not included.
+
+Windows PowerShell 5.1 was not available. PowerShell 7 parsed the scripts and ran the launch-argument tests. The Windows desktop shortcuts were not created. A live ModDB download from `setup.ps1` was not possible here: curl received a Cloudflare 403.

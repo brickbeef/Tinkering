@@ -1,0 +1,18 @@
+# Generated on each machine. The install path only.
+config/local.env
+
+# Downloads and the game itself. Never commit these.
+cache/
+game/
+*.log
+*.zip
+*.7z
+*.exe
+*.dll
+*.wad
+*.pk3
+*.pk7
+*.deh
+*.sav
+*.ini
+*.lnk
