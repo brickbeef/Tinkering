@@ -241,7 +241,7 @@ class SpaceHulkHudHandler : EventHandler
 	string GuidanceText(PlayerPawn player, Vector3 dest, double dist)
 	{
 		int meters = int(dist / UNIT_METERS + 0.5);
-		double worldAng = atan2(dest.y - player.pos.y, dest.x - player.pos.x) * (180.0 / 3.14159265);
+		double worldAng = atan2(dest.y - player.pos.y, dest.x - player.pos.x);
 		double rel = Actor.deltaangle(player.angle, worldAng);
 		if (abs(rel) <= 25) return String.Format("GOLD MARKER  ^  %dm AHEAD", meters);
 		if (abs(rel) >= 140) return String.Format("TURN AROUND  v  %dm", meters);
@@ -406,7 +406,7 @@ class SpaceHulkHudHandler : EventHandler
 			dist = RADAR_RANGE;
 			clamped = true;
 		}
-		double worldAng = atan2(dy, dx) * (180.0 / 3.14159265);
+		double worldAng = atan2(dy, dx);
 		// Doom angles increase counter-clockwise. deltaangle > 0 is to the player's left.
 		double rel = Actor.deltaangle(playerAngle, worldAng);
 		double plot = radar / RADAR_RANGE;
