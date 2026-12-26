@@ -118,8 +118,7 @@ class SpaceHulkSquadHandler : EventHandler
 		{
 			vox = new("SpaceHulkVox");
 		}
-		vox.busyUntil = 0;
-		vox.lastStartTic = -1000;
+		vox.Reset();
 		for (int f = 0; f < 3; f++)
 		{
 			feedText[f] = "";
@@ -333,6 +332,7 @@ class SpaceHulkSquadHandler : EventHandler
 
 	override void WorldTick()
 	{
+		if (vox) { vox.Tick(); }
 		if (spawnPending)
 		{
 			TryDeploySquad();

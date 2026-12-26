@@ -796,6 +796,9 @@ function Get-GzdLaunchArgs {
     $args.Add('+set')
     $args.Add('r_dynlights')
     $args.Add('1')
+    $args.Add('+set')
+    $args.Add('snd_efx')
+    $args.Add('0')
     if ($plan.Warp) {
         $args.Add('+map')
         $args.Add($plan.Warp)

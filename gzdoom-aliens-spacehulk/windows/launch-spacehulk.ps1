@@ -1,7 +1,7 @@
 # Launch Space Hulk: Deathwing TC with Freedoom Phase 2.
 [CmdletBinding()]
 param(
-    [ValidateSet('testhulk', 'freedoom2', 'oatb', 'd2twid', 'doomedinspace', 'sargasso')]
+    [ValidateSet('testhulk', 'generated', 'freedoom2', 'oatb', 'd2twid', 'doomedinspace', 'sargasso')]
     [string]$MapPack = 'testhulk',
     [switch]$NoNashGore,
     [switch]$DarkDoomZ,
