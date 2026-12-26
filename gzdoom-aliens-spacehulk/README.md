@@ -9,7 +9,7 @@ On Windows, double-click `windows\setup.cmd`. Type `YES` when it asks. Setup doe
 Then use the desktop icons:
 
 - **Aliens Eradication** starts the eight-map Eradication campaign.
-- **Space Hulk Deathwing TC** starts MAP03, Suicide Mission, with NashGore NEXT when that file is installed.
+- **Space Hulk Deathwing TC** opens on the main menu so you can pick a Terminator class with New Game. NashGore NEXT loads when that file is installed. Pass `-Warp` to jump straight to MAP03, Suicide Mission.
 
 Pass `-InstallPath "D:\Games\GZDoomAliens"` to install somewhere other than `gzdoom-aliens-spacehulk\game`. That is the only install-path override.
 
@@ -50,7 +50,7 @@ DarkDoomZ is installed but left off the desktop shortcuts. Aliens: Eradication a
 
 Dark Universe Part 1 was left out. A load test with Aliens: Eradication produced duplicate actor-class warnings.
 
-Space Hulk keeps its own MAP01-MAP03 even when an extra wad is loaded after it. Extra Space Hulk launches therefore start on MAP04.
+Space Hulk keeps its own MAP01-MAP03 even when an extra wad is loaded after it. Extra Space Hulk launches with `-Warp` therefore start on MAP04.
 
 ## Load order
 
@@ -93,7 +93,7 @@ If NashGore NEXT fails, download `nashgore_next.zip` from [ModDB](https://www.mo
 
 Aliens: Eradication needs mouselook, jump, and crouch. Open the Aliens options in the controls menu and bind flashlight, flares, turrets, adrenaline, and drones. Freed colonists can be ordered to follow or hold with the use key.
 
-Space Hulk starts on MAP03. Fellow Terminators follow and fight. Genestealers pathfind toward you. The original thread notes that early builds had weak genestealer melee; treat the TC as a proof-of-concept framework with one main test map plus the extra packs.
+The Space Hulk shortcut opens on the main menu so you can pick a Terminator class. Pass `-Warp` to jump straight to MAP03. Fellow Terminators follow and fight. Genestealers pathfind toward you. The original thread notes that early builds had weak genestealer melee; treat the TC as a proof-of-concept framework with one main test map plus the extra packs.
 
 The Aliens readme says the flashlight did not work on some 64-bit GZDoom builds. This setup installs the current 64-bit Windows GZDoom. If the flashlight stays dark, use flares.
 
