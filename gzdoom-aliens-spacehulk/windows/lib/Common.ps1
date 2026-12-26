@@ -64,6 +64,7 @@ $script:GzdObsidianSha256 = 'a79bbf0f8c1080865dee6ee0d84d06ae043b23caa9636d2e608
 $script:GzdObsidianZipName = 'obsidian-v20-win64.zip'
 $script:GzdObsidianZipSize = [int64]51798145
 $script:GzdGeneratedWadName = 'spacehulk_run.wad'
+$script:GzdGeneratedPk3Name = 'spacehulk_run.pk3'
 
 $script:GzdNashZipName = 'nashgore_next.zip'
 $script:GzdNashZipSize = [int64]863200
@@ -634,7 +635,7 @@ function Test-GzdSquadAiPk3Layout {
             if ($name.StartsWith("$($script:GzdSquadAiSourceName)/")) { return $false }
             $names.Add($name)
         }
-        foreach ($need in @('zscript.txt', 'mapinfo.txt', 'keyconf.txt', 'cvarinfo.txt', 'SNDINFO', 'zscript/squad_ai.zs', 'zscript/hud.zs', 'zscript/mission.zs', 'sounds/vox/syl_a.wav')) {
+        foreach ($need in @('zscript.txt', 'mapinfo.txt', 'keyconf.txt', 'cvarinfo.txt', 'SNDINFO', 'zscript/squad_ai.zs', 'zscript/hud.zs', 'zscript/mission.zs', 'zscript/safe_terminators.zs', 'sounds/vox/syl_a.wav')) {
             if (-not ($names -contains $need)) { return $false }
         }
         return $true
@@ -743,8 +744,8 @@ function Get-GzdLaunchFiles {
             $warp = 'MAP01'
         }
         elseif ($MapPack -eq 'generated') {
-            $wad = Join-Path (Join-Path (Join-Path $GameDir 'maps') 'generated') $script:GzdGeneratedWadName
-            if (-not (Test-Path -LiteralPath $wad)) { throw "Generated Space Hulk map is missing. Run launch-spacehulk.ps1 -GenerateHulk." }
+            $wad = Get-GzdGeneratedMapPath $GameDir
+            if (-not $wad) { throw "Generated Space Hulk map is missing. Run launch-spacehulk.ps1 -GenerateHulk." }
             $files.Add($wad)
             $warp = 'MAP01'
         }
@@ -819,10 +820,29 @@ function Get-GzdObsidianConfigPath {
     return (Join-Path (Get-GzdConfigDir) 'obsidian-spacehulk.txt')
 }
 
-function Get-GzdGeneratedWadPath {
+function Get-GzdGeneratedDir {
     param([string]$GameDir)
     if (-not $GameDir) { $GameDir = Get-GzdDefaultGameDir }
-    return (Join-Path (Join-Path (Join-Path $GameDir 'maps') 'generated') $script:GzdGeneratedWadName)
+    return (Join-Path (Join-Path $GameDir 'maps') 'generated')
+}
+
+function Get-GzdGeneratedWadPath {
+    param([string]$GameDir)
+    return (Join-Path (Get-GzdGeneratedDir $GameDir) $script:GzdGeneratedWadName)
+}
+
+function Get-GzdGeneratedPk3Path {
+    param([string]$GameDir)
+    return (Join-Path (Get-GzdGeneratedDir $GameDir) $script:GzdGeneratedPk3Name)
+}
+
+function Get-GzdGeneratedMapPath {
+    param([string]$GameDir)
+    $wad = Get-GzdGeneratedWadPath $GameDir
+    if (Test-Path -LiteralPath $wad) { return $wad }
+    $pk3 = Get-GzdGeneratedPk3Path $GameDir
+    if (Test-Path -LiteralPath $pk3) { return $pk3 }
+    return $null
 }
 
 function Install-GzdObsidian {
@@ -868,6 +888,7 @@ function Invoke-GzdGenerateHulk {
         throw "Obsidian config is missing: $config"
     }
     $wad = Get-GzdGeneratedWadPath $GameDir
+    $pk3 = Get-GzdGeneratedPk3Path $GameDir
     $wadDir = Split-Path -Parent $wad
     if (-not (Test-Path -LiteralPath $wadDir)) {
         New-Item -ItemType Directory -Force -Path $wadDir | Out-Null
@@ -875,6 +896,12 @@ function Invoke-GzdGenerateHulk {
     if (Test-Path -LiteralPath $wad) {
         Remove-Item -LiteralPath $wad -Force
     }
+    if (Test-Path -LiteralPath $pk3) {
+        Remove-Item -LiteralPath $pk3 -Force
+    }
+    # Obsidian v20 --batch still keys off the requested path, but a ZDoom/Doom II
+    # build writes spacehulk_run.pk3 (a zip that contains spacehulk_run.wad)
+    # even when the batch target ends in .wad.
     $obsidianArgs = @('--batch', $wad, '--load', $config)
     if ($Seed -ne '') {
         $obsidianArgs += ('seed={0}' -f $Seed)
@@ -885,8 +912,9 @@ function Invoke-GzdGenerateHulk {
     if ($proc.ExitCode -ne 0) {
         throw "Obsidian batch generation failed with exit code $($proc.ExitCode)."
     }
-    if (-not (Test-Path -LiteralPath $wad)) {
-        throw "Obsidian did not write $wad"
+    $written = Get-GzdGeneratedMapPath $GameDir
+    if (-not $written) {
+        throw "Obsidian did not write $wad or $pk3"
     }
-    return $wad
+    return $written
 }

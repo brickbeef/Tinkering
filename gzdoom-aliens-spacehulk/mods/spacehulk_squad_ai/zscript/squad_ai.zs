@@ -139,27 +139,80 @@ class SpaceHulkSquadHandler : EventHandler
 			return;
 		}
 		Name cls = e.Replacee.GetClassName();
-		if (cls != 'Genestealer1' && cls != 'Genestealer2')
+		Name safeTerm = SafeTerminatorClass(cls);
+		if (safeTerm != 'None')
+		{
+			e.Replacement = safeTerm;
+			return;
+		}
+
+		Name brood = BroodReplacement(cls);
+		if (brood == 'None')
 		{
 			return;
 		}
+		e.Replacement = ApplySpitterPolicy(brood);
+	}
+
+	Name SafeTerminatorClass(Name cls)
+	{
+		if (cls == 'Terminator1') return 'SpaceHulkSafeTerminator1';
+		if (cls == 'Terminator2') return 'SpaceHulkSafeTerminator2';
+		if (cls == 'Terminator3') return 'SpaceHulkSafeTerminator3';
+		if (cls == 'Terminator6') return 'SpaceHulkSafeTerminator6';
+		if (cls == 'Terminator7') return 'SpaceHulkSafeTerminator7';
+		if (cls == 'TerminatorSergeant4') return 'SpaceHulkSafeSergeant4';
+		return 'None';
+	}
+
+	Name BroodReplacement(Name cls)
+	{
+		if (cls == 'Genestealer1' || cls == 'Genestealer2')
+		{
+			return cls;
+		}
+		if (!IsDoom2HostileClass(cls))
+		{
+			return 'None';
+		}
+		if (cls == 'ShotgunGuy' || cls == 'ChaingunGuy' || cls == 'Demon' || cls == 'Spectre' || cls == 'HellKnight' || cls == 'BaronOfHell' || cls == 'Arachnotron' || cls == 'Mancubus' || cls == 'Fatso')
+		{
+			return 'Genestealer2';
+		}
+		return 'Genestealer1';
+	}
+
+	bool IsDoom2HostileClass(Name cls)
+	{
+		return cls == 'DoomImp' || cls == 'ZombieMan' || cls == 'Zombieman' || cls == 'ShotgunGuy'
+			|| cls == 'ChaingunGuy' || cls == 'Demon' || cls == 'Spectre' || cls == 'LostSoul'
+			|| cls == 'Cacodemon' || cls == 'PainElemental' || cls == 'Revenant' || cls == 'Fatso'
+			|| cls == 'Mancubus' || cls == 'Arachnotron' || cls == 'HellKnight' || cls == 'BaronOfHell'
+			|| cls == 'Archvile' || cls == 'Cyberdemon' || cls == 'SpiderMastermind'
+			|| cls == 'WolfensteinSS' || cls == 'WolfensteinSS Nazi' || cls == 'CommanderKeen';
+	}
+
+	Name ApplySpitterPolicy(Name brood)
+	{
 		int chance = GetSpitterChance();
+		bool keepSpit = false;
 		if (chance >= 100)
 		{
-			return;
+			keepSpit = true;
 		}
-		if (chance > 0 && random(1, 100) <= chance)
+		else if (chance > 0 && random(1, 100) <= chance)
 		{
-			return;
+			keepSpit = true;
 		}
-		if (cls == 'Genestealer1')
+		if (keepSpit)
 		{
-			e.Replacement = 'SpaceHulkMeleeGenestealer1';
+			return brood;
 		}
-		else
+		if (brood == 'Genestealer2')
 		{
-			e.Replacement = 'SpaceHulkMeleeGenestealer2';
+			return 'SpaceHulkMeleeGenestealer2';
 		}
+		return 'SpaceHulkMeleeGenestealer1';
 	}
 
 	override void NetworkProcess(ConsoleEvent e)
@@ -308,6 +361,7 @@ class SpaceHulkSquadHandler : EventHandler
 		}
 
 		RefreshTracked();
+		StabilizeSquadTargets(player);
 		if (level.time % SCAN_INTERVAL == 0)
 		{
 			ScanClosestThreats(player);
@@ -488,6 +542,23 @@ class SpaceHulkSquadHandler : EventHandler
 		{
 			rec.callsign = "Bro. Leon";
 			rec.role = "hammer";
+		}
+	}
+
+	void StabilizeSquadTargets(PlayerPawn player)
+	{
+		if (!player || player.health <= 0)
+		{
+			return;
+		}
+		for (int i = 0; i < tracked.Size(); i++)
+		{
+			SpaceHulkSquadTrack rec = tracked[i];
+			if (!rec || !rec.mate || rec.mate.health <= 0)
+			{
+				continue;
+			}
+			SpaceHulkSafeTerminator.Stabilize(rec.mate);
 		}
 	}
 
@@ -1046,12 +1117,27 @@ class SpaceHulkSquadHandler : EventHandler
 		Actor a;
 		while (a = Actor(it.Next()))
 		{
-			if (IsSquadMate(a) && a.GetClassName() == cls)
+			if (IsSquadMate(a) && MateMatchesSquadClass(a, cls))
 			{
 				n++;
 			}
 		}
 		return n;
+	}
+
+	bool MateMatchesSquadClass(Actor a, string cls)
+	{
+		if (!a)
+		{
+			return false;
+		}
+		if (cls == "TerminatorSergeant4") return a is "TerminatorSergeant4";
+		if (cls == "Terminator3") return a is "Terminator3";
+		if (cls == "Terminator2") return a is "Terminator2";
+		if (cls == "Terminator1") return a is "Terminator1";
+		if (cls == "Terminator6") return a is "Terminator6";
+		if (cls == "Terminator7") return a is "Terminator7";
+		return a.GetClassName() == cls;
 	}
 
 	string NextMissingSquadClass(int have)
@@ -1069,7 +1155,12 @@ class SpaceHulkSquadHandler : EventHandler
 
 	Actor SpawnNearPlayer(string cls, PlayerPawn player, int index)
 	{
-		Actor mate = Actor.Spawn(cls, player.pos);
+		Name spawnCls = SafeTerminatorClass(cls);
+		if (spawnCls == 'None')
+		{
+			spawnCls = cls;
+		}
+		Actor mate = Actor.Spawn(spawnCls, player.pos);
 		if (!mate)
 		{
 			return null;
