@@ -24,13 +24,30 @@ if (-not $setup.Contains('Space Hulk Deathwing TC')) { throw 'setup.ps1 does not
 if (-not $setup.Contains('$AliensZip')) { throw 'setup.ps1 is missing -AliensZip' }
 if (-not $setup.Contains('$SpaceHulkDir')) { throw 'setup.ps1 is missing -SpaceHulkDir' }
 if (-not $setup.Contains('Install-GzdSquadAi')) { throw 'setup.ps1 does not pack the squad AI addon' }
+if (-not $setup.Contains('Install-GzdObsidian')) { throw 'setup.ps1 does not install Obsidian' }
+if (-not $setup.Contains('Space Hulk - Random Mission')) { throw 'setup.ps1 does not create the Random Mission shortcut' }
+if (-not $common.Contains($script:GzdObsidianUrl)) { throw 'Common.ps1 is missing the Obsidian URL' }
+if (-not $common.Contains($script:GzdObsidianSha256)) { throw 'Common.ps1 is missing the Obsidian SHA-256' }
 $launch = [System.IO.File]::ReadAllText((Join-Path $root 'windows\launch-spacehulk.ps1'))
 if (-not $launch.Contains('$NoSquadAI')) { throw 'launch-spacehulk.ps1 is missing -NoSquadAI' }
 if (-not $launch.Contains('$Warp')) { throw 'launch-spacehulk.ps1 is missing -Warp' }
+if (-not $launch.Contains('$GenerateHulk')) { throw 'launch-spacehulk.ps1 is missing -GenerateHulk' }
+if (-not $launch.Contains('$Seed')) { throw 'launch-spacehulk.ps1 is missing -Seed' }
+$obsidianCfg = Join-Path $root 'config\obsidian-spacehulk.txt'
+if (-not (Test-Path -LiteralPath $obsidianCfg)) { throw 'obsidian-spacehulk.txt is missing' }
+$obsidianText = [System.IO.File]::ReadAllText($obsidianCfg)
+foreach ($need in @('game = doom2', 'theme = tech', 'float_mons', 'hallways = heaps', 'length = single')) {
+    if (-not $obsidianText.Contains($need)) { throw "Obsidian config is missing $need" }
+}
 $squadSrc = Join-Path $root 'mods\spacehulk_squad_ai'
-foreach ($need in @('zscript.txt', 'mapinfo.txt', 'keyconf.txt', 'cvarinfo.txt', 'menudef.txt', 'zscript\squad_ai.zs')) {
+foreach ($need in @('zscript.txt', 'mapinfo.txt', 'keyconf.txt', 'cvarinfo.txt', 'menudef.txt', 'SNDINFO', 'zscript\squad_ai.zs', 'zscript\hud.zs', 'zscript\mission.zs', 'sounds\vox\syl_a.wav')) {
     if (-not (Test-Path -LiteralPath (Join-Path $squadSrc $need))) { throw "Squad AI source is missing $need" }
 }
+$cvars = [System.IO.File]::ReadAllText((Join-Path $squadSrc 'cvarinfo.txt'))
+foreach ($need in @('sh_spitter_chance', 'sh_squad_hud', 'sh_mission_director', 'sh_squad_vox')) {
+    if (-not $cvars.Contains($need)) { throw "cvarinfo.txt is missing $need" }
+}
+if (-not $readme.Contains('https://github.com/basteez/mumble-speech')) { throw 'README is missing the mumble-speech credit' }
 
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("gzd-test-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
@@ -47,6 +64,9 @@ try {
     Set-Content -LiteralPath (Join-Path $game $script:GzdNashPk3Name) -Value 'stub' -Encoding ascii
     Set-Content -LiteralPath (Join-Path (Join-Path $game 'maps') 'oatb.wad') -Value 'stub' -Encoding ascii
     Set-Content -LiteralPath (Join-Path (Join-Path $game 'maps') 'sargasso.wad') -Value 'stub' -Encoding ascii
+    $generatedDir = Join-Path (Join-Path $game 'maps') 'generated'
+    New-Item -ItemType Directory -Force -Path $generatedDir | Out-Null
+    Set-Content -LiteralPath (Join-Path $generatedDir 'spacehulk_run.wad') -Value 'stub' -Encoding ascii
 
     $aliens = Get-GzdLaunchArgs -GameDir $game -Mode aliens
     if ($aliens -notcontains '-iwad') { throw 'Aliens launch is missing -iwad' }
@@ -84,6 +104,14 @@ try {
     $wadIndex = [array]::IndexOf($hulkSargasso, (Join-Path (Join-Path $game 'maps') 'sargasso.wad'))
     if ($wadIndex -lt $nashIndex) { throw 'Space Hulk extra maps must load after NashGore' }
     if ($hulkSargasso -notcontains 'MAP04') { throw 'Sargasso launch does not warp to MAP04' }
+
+    $hulkGenerated = Get-GzdLaunchArgs -GameDir $game -Mode spacehulk -MapPack generated
+    $generatedWad = Join-Path $generatedDir 'spacehulk_run.wad'
+    if ($hulkGenerated -notcontains $generatedWad) { throw 'Generated launch is missing spacehulk_run.wad' }
+    if ($hulkGenerated -notcontains 'MAP01') { throw 'Generated launch does not warp to MAP01' }
+    $squadIndex = [array]::IndexOf($hulkGenerated, $squadPk3)
+    $genIndex = [array]::IndexOf($hulkGenerated, $generatedWad)
+    if ($genIndex -lt $squadIndex) { throw 'Generated wad must load after the squad AI pk3' }
 
     if (-not (Get-Command curl.exe -ErrorAction SilentlyContinue) -and -not (Get-Command curl -ErrorAction SilentlyContinue)) {
         throw 'curl is required for the live URL checks.'

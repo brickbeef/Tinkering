@@ -6,7 +6,9 @@ param(
     [switch]$NoNashGore,
     [switch]$DarkDoomZ,
     [switch]$Warp,
-    [switch]$NoSquadAI
+    [switch]$NoSquadAI,
+    [switch]$GenerateHulk,
+    [string]$Seed = ''
 )
 
 Set-StrictMode -Version 3.0
@@ -22,6 +24,11 @@ $extras = @()
 if ($NoNashGore) { $extras += 'nonashgore' }
 if ($DarkDoomZ) { $extras += 'darkdoomz' }
 if ($NoSquadAI) { $extras += 'nosquadai' }
+if ($GenerateHulk) {
+    Invoke-GzdGenerateHulk -GameDir $install -Seed $Seed | Out-Null
+    $MapPack = 'generated'
+    $Warp = $true
+}
 $launchArgs = Get-GzdLaunchArgs -GameDir $install -Mode spacehulk -MapPack $MapPack -Extras $extras
 if (-not $Warp) {
     $kept = New-Object System.Collections.Generic.List[string]

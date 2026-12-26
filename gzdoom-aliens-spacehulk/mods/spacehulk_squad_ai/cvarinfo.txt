@@ -2,3 +2,7 @@ server int sh_squad_size = 3;
 server bool sh_squad_regen = true;
 user bool sh_squad_chatter = true;
 server bool sh_enemy_ai = true;
+server int sh_spitter_chance = 15;
+user bool sh_squad_hud = true;
+server bool sh_mission_director = true;
+user bool sh_squad_vox = true;

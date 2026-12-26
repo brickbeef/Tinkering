@@ -1,0 +1,15 @@
+hulk/vox/clickon    sounds/vox/click_on.wav
+hulk/vox/clickoff   sounds/vox/click_off.wav
+hulk/vox/syla       sounds/vox/syl_a.wav
+hulk/vox/syle       sounds/vox/syl_e.wav
+hulk/vox/syli       sounds/vox/syl_i.wav
+hulk/vox/sylo       sounds/vox/syl_o.wav
+hulk/vox/sylu       sounds/vox/syl_u.wav
+
+$volume hulk/vox/clickon 0.55
+$volume hulk/vox/clickoff 0.45
+$volume hulk/vox/syla 0.70
+$volume hulk/vox/syle 0.70
+$volume hulk/vox/syli 0.70
+$volume hulk/vox/sylo 0.70
+$volume hulk/vox/sylu 0.70
