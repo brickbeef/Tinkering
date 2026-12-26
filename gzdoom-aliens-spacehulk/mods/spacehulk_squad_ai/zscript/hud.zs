@@ -3,6 +3,8 @@ class SpaceHulkHudHandler : EventHandler
 	const SCAN_INTERVAL = 6;
 	const RADAR_RANGE = 1024.0;
 	const UNIT_METERS = 32.0;
+	const VW = 1280;
+	const VH = 720;
 
 	bool hudOn;
 	bool playerDown;
@@ -38,7 +40,7 @@ class SpaceHulkHudHandler : EventHandler
 		objectiveText = "MISSION: STANDBY";
 		objectiveHint = "";
 		compassText = "";
-		trackerReadout = "MOTION TRACKER  |  CLEAR";
+		trackerReadout = "TRACKER: CLEAR";
 		squadCount = 0;
 		feedCount = 0;
 		blipCount = 0;
@@ -201,8 +203,6 @@ class SpaceHulkHudHandler : EventHandler
 				continue;
 			}
 			int tint = 0xFF4422;
-			int pulse = 180 + int(70 * abs(sin(level.time * 8 + dist)));
-			if (pulse > 255) pulse = 255;
 			if (dist < 256)
 			{
 				tint = 0xFFAA33;
@@ -217,11 +217,11 @@ class SpaceHulkHudHandler : EventHandler
 
 		if (nearestHostile < 0)
 		{
-			trackerReadout = "TRACKER  |  CLEAR";
+			trackerReadout = "TRACKER: CLEAR";
 		}
 		else
 		{
-			trackerReadout = String.Format("TRACKER  |  NEAREST: %dm", int(nearestHostile / UNIT_METERS + 0.5));
+			trackerReadout = String.Format("TRACKER: %dm", int(nearestHostile / UNIT_METERS + 0.5));
 		}
 	}
 
@@ -243,139 +243,140 @@ class SpaceHulkHudHandler : EventHandler
 		int meters = int(dist / UNIT_METERS + 0.5);
 		double worldAng = atan2(dest.y - player.pos.y, dest.x - player.pos.x) * (180.0 / 3.14159265);
 		double rel = Actor.deltaangle(player.angle, worldAng);
-		if (abs(rel) <= 25) return String.Format("FOLLOW GOLD MARKER   ^   %dm AHEAD", meters);
-		if (abs(rel) >= 140) return String.Format("TURN AROUND   v   %dm", meters);
-		if (rel > 0) return String.Format("TURN LEFT   <   %dm", meters);
-		return String.Format("TURN RIGHT   >   %dm", meters);
+		if (abs(rel) <= 25) return String.Format("GOLD MARKER  ^  %dm AHEAD", meters);
+		if (abs(rel) >= 140) return String.Format("TURN AROUND  v  %dm", meters);
+		if (rel > 0) return String.Format("TURN LEFT  <  %dm", meters);
+		return String.Format("TURN RIGHT  >  %dm", meters);
 	}
 
-	ui double HudScale(out int ox, out int oy)
+	ui void DimBox(int vx, int vy, int vw, int vh, int color, double alpha, double sx, double sy)
 	{
-		int sw = Screen.GetWidth();
-		int sh = Screen.GetHeight();
-		double scaleX = sw / 640.0;
-		double scaleY = sh / 360.0;
-		double scale = scaleX;
-		if (scaleY < scale) scale = scaleY;
-		ox = int((sw - 640.0 * scale) * 0.5);
-		oy = int((sh - 360.0 * scale) * 0.5);
-		return scale;
-	}
-
-	ui void DimBox(int vx, int vy, int vw, int vh, int color, double alpha, double scale, int ox, int oy)
-	{
-		Screen.Dim(color, alpha, ox + int(vx * scale), oy + int(vy * scale), int(vw * scale), int(vh * scale));
+		Screen.Dim(color, alpha, int(vx * sx), int(vy * sy), int(vw * sx), int(vh * sy));
 	}
 
 	ui void DrawHudText(Font fnt, int color, int vx, int vy, string text)
 	{
-		Screen.DrawText(fnt, color, vx, vy, text, DTA_VirtualWidth, 640, DTA_VirtualHeight, 360, DTA_KeepRatio, true);
+		Screen.DrawText(fnt, color, vx, vy, text, DTA_VirtualWidth, VW, DTA_VirtualHeight, VH, DTA_KeepRatio, false);
+	}
+
+	ui void DrawHudTextCentered(Font fnt, int color, int cx, int vy, string text)
+	{
+		int w = fnt.StringWidth(text);
+		DrawHudText(fnt, color, cx - w / 2, vy, text);
 	}
 
 	override void RenderOverlay(RenderEvent e)
 	{
 		Font fnt = Font.GetFont("SmallFont");
-		Font big = Font.GetFont("BigFont");
-		if (!big) big = fnt;
-		int ox;
-		int oy;
-		double scale = HudScale(ox, oy);
-
-		if (playerDown && fnt)
+		if (!fnt)
 		{
-			DimBox(70, 168, 500, 28, 0x000000, 0.72, scale, ox, oy);
-			DrawHudText(fnt, Font.CR_RED, 86, 176, "TERMINATOR DOWN  -  PRESS USE (E/SPACE) TO RESTART OR ESC FOR MENU");
+			return;
 		}
-		if (!hudOn || !fnt)
+		double sx = Screen.GetWidth() / double(VW);
+		double sy = Screen.GetHeight() / double(VH);
+
+		if (playerDown)
+		{
+			DimBox(220, 326, 840, 44, 0x000000, 0.78, sx, sy);
+			DrawHudTextCentered(fnt, Font.CR_RED, 640, 340, "TERMINATOR DOWN  -  PRESS USE (E/SPACE) TO RESTART OR ESC FOR MENU");
+		}
+		if (!hudOn)
 		{
 			return;
 		}
 
-		DimBox(118, 6, 404, 36, 0x000000, 0.70, scale, ox, oy);
-		DimBox(118, 6, 404, 1, 0xC8A020, 0.95, scale, ox, oy);
-		int titleW = big.StringWidth(objectiveText);
-		Screen.DrawText(big, Font.CR_GOLD, 320 - titleW / 2, 8, objectiveText, DTA_VirtualWidth, 640, DTA_VirtualHeight, 360, DTA_KeepRatio, true);
+		// Top-center mission banner (sits cleanly between left squad panel and right tracker).
+		DimBox(424, 16, 588, 66, 0x000000, 0.72, sx, sy);
+		DimBox(424, 16, 588, 2, 0xC8A020, 0.95, sx, sy);
+		DrawHudTextCentered(fnt, Font.CR_GOLD, 718, 24, objectiveText);
 		if (objectiveHint)
 		{
-			int hw = fnt.StringWidth(objectiveHint);
-			DrawHudText(fnt, Font.CR_YELLOW, 320 - hw / 2, 22, objectiveHint);
+			DrawHudTextCentered(fnt, Font.CR_YELLOW, 718, 43, objectiveHint);
 		}
 		if (compassText)
 		{
-			int cw = fnt.StringWidth(compassText);
-			DrawHudText(fnt, Font.CR_GOLD, 320 - cw / 2, 32, compassText);
+			DrawHudTextCentered(fnt, Font.CR_GOLD, 718, 61, compassText);
 		}
 
-		DimBox(6, 6, 248, 28 + squadCount * 16, 0x000000, 0.68, scale, ox, oy);
-		DrawHudText(fnt, Font.CR_GREEN, 10, 10, "SQUAD: "..orderText);
-		DrawHudText(fnt, Font.CR_DARKGREEN, 10, 20, "[G] Follow  [H] Hold  [J] Regroup");
+		// Top-left squad panel.
+		int panelH = 54 + squadCount * 24;
+		DimBox(16, 16, 392, panelH, 0x000000, 0.70, sx, sy);
+		DrawHudText(fnt, Font.CR_GREEN, 26, 24, "SQUAD: "..orderText);
+		DrawHudText(fnt, Font.CR_DARKGREEN, 26, 42, "[G] Follow  [H] Hold  [J] Regroup");
 		for (int i = 0; i < squadCount; i++)
 		{
-			int rowY = 34 + i * 16;
-			DrawHudText(fnt, squadColors[i], 10, rowY, squadLines[i]);
-			int barX = 150;
-			int barY = rowY + 2;
-			DimBox(barX, barY, 76, 7, 0x1A1A1A, 0.90, scale, ox, oy);
+			int rowY = 66 + i * 24;
+			DrawHudText(fnt, squadColors[i], 26, rowY, squadLines[i]);
+			int barX = 296;
+			int barY = rowY + 3;
+			int barW = 98;
+			DimBox(barX, barY, barW, 10, 0x1A1A1A, 0.90, sx, sy);
 			int fill = squadHealth[i];
 			if (fill < 0) fill = 0;
 			if (fill > 100) fill = 100;
-			int fillW = (76 * fill) / 100;
+			int fillW = (barW * fill) / 100;
 			int barColor = 0x33CC55;
 			if (fill <= 40) barColor = 0xCC3333;
 			else if (fill <= 70) barColor = 0xD4B03A;
 			if (fillW > 0)
 			{
-				DimBox(barX, barY, fillW, 7, barColor, 0.95, scale, ox, oy);
+				DimBox(barX, barY, fillW, 10, barColor, 0.95, sx, sy);
 			}
 		}
 
 		if (havePlayer)
 		{
-			DrawTracker(scale, ox, oy, fnt);
+			DrawTracker(sx, sy, fnt);
 		}
 
 		if (feedCount > 0)
 		{
-			DimBox(6, 292, 280, 12 + feedCount * 12, 0x000000, 0.68, scale, ox, oy);
-			int fy = 296;
+			int boxH = 16 + feedCount * 20;
+			int boxY = VH - boxH - 18;
+			DimBox(16, boxY, 720, boxH, 0x000000, 0.70, sx, sy);
+			int fy = boxY + 8;
 			for (int i = feedCount - 1; i >= 0; i--)
 			{
-				DrawHudText(fnt, feedColors[i], 10, fy, feedLines[i]);
-				fy += 12;
+				DrawHudText(fnt, feedColors[i], 26, fy, feedLines[i]);
+				fy += 20;
 			}
 		}
 	}
 
-	ui void DrawTracker(double scale, int ox, int oy, Font fnt)
+	ui void DrawTracker(double sx, double sy, Font fnt)
 	{
-		int radar = 48;
-		int cx = 640 - radar - 18;
-		int cy = 16 + radar;
-		DimBox(cx - radar - 6, cy - radar - 6, radar * 2 + 12, radar * 2 + 30, 0x031003, 0.78, scale, ox, oy);
-		DimBox(cx - radar - 6, cy - radar - 6, radar * 2 + 12, 1, 0x33FF66, 0.95, scale, ox, oy);
-		DimBox(cx - radar - 6, cy + radar + 5, radar * 2 + 12, 1, 0x33FF66, 0.95, scale, ox, oy);
-		DimBox(cx - radar - 6, cy - radar - 6, 1, radar * 2 + 12, 0x33FF66, 0.95, scale, ox, oy);
-		DimBox(cx + radar + 5, cy - radar - 6, 1, radar * 2 + 12, 0x33FF66, 0.95, scale, ox, oy);
+		int radar = 82;
+		int cx = 1156;
+		int cy = 114;
+		int left = cx - radar - 12;
+		int top = cy - radar - 12;
+		int width = radar * 2 + 24;
+		int height = radar * 2 + 52;
+		DimBox(left, top, width, height, 0x031003, 0.80, sx, sy);
+		DimBox(left, top, width, 2, 0x33FF66, 0.95, sx, sy);
+		DimBox(left, top + radar * 2 + 22, width, 2, 0x33FF66, 0.95, sx, sy);
+		DimBox(left, top, 2, radar * 2 + 24, 0x33FF66, 0.95, sx, sy);
+		DimBox(left + width - 2, top, 2, radar * 2 + 24, 0x33FF66, 0.95, sx, sy);
 
-		DrawRing(cx, cy, radar / 2, 0x1E7A33, scale, ox, oy);
-		DrawRing(cx, cy, radar, 0x2FBF55, scale, ox, oy);
-		DrawNativeLine(cx - radar, cy, cx + radar, cy, 0x1A5528, scale, ox, oy);
-		DrawNativeLine(cx, cy - radar, cx, cy + radar, 0x1A5528, scale, ox, oy);
-		DrawNativeLine(cx, cy, cx - int(radar * 0.70), cy - int(radar * 0.70), 0x2A8840, scale, ox, oy);
-		DrawNativeLine(cx, cy, cx + int(radar * 0.70), cy - int(radar * 0.70), 0x2A8840, scale, ox, oy);
+		DrawRing(cx, cy, radar / 2, 0x1E7A33, sx, sy);
+		DrawRing(cx, cy, radar, 0x2FBF55, sx, sy);
+		DrawNativeLine(cx - radar, cy, cx + radar, cy, 0x1A5528, sx, sy);
+		DrawNativeLine(cx, cy - radar, cx, cy + radar, 0x1A5528, sx, sy);
+		DrawNativeLine(cx, cy, cx - int(radar * 0.70), cy - int(radar * 0.70), 0x2A8840, sx, sy);
+		DrawNativeLine(cx, cy, cx + int(radar * 0.70), cy - int(radar * 0.70), 0x2A8840, sx, sy);
 
-		DimBox(cx - 2, cy - 5, 5, 8, 0x66EEFF, 0.95, scale, ox, oy);
-		DimBox(cx - 1, cy - 8, 3, 4, 0xFFFFFF, 0.95, scale, ox, oy);
+		DimBox(cx - 3, cy - 7, 7, 11, 0x66EEFF, 0.95, sx, sy);
+		DimBox(cx - 2, cy - 11, 5, 5, 0xFFFFFF, 0.95, sx, sy);
 
 		for (int b = 0; b < blipCount; b++)
 		{
-			DrawBlip(blipX[b], blipY[b], cx, cy, radar, blipColor[b], blipKind[b], scale, ox, oy);
+			DrawBlip(blipX[b], blipY[b], cx, cy, radar, blipColor[b], blipKind[b], sx, sy);
 		}
 
-		DrawHudText(fnt, Font.CR_GREEN, cx - radar - 4, cy + radar + 8, trackerReadout);
+		DrawHudTextCentered(fnt, Font.CR_GREEN, cx, cy + radar + 18, trackerReadout);
 	}
 
-	ui void DrawRing(int cx, int cy, int radius, int color, double scale, int ox, int oy)
+	ui void DrawRing(int cx, int cy, int radius, int color, double sx, double sy)
 	{
 		int prevX = cx + radius;
 		int prevY = cy;
@@ -383,18 +384,18 @@ class SpaceHulkHudHandler : EventHandler
 		{
 			int nx = cx + int(cos(a) * radius);
 			int ny = cy - int(sin(a) * radius);
-			DrawNativeLine(prevX, prevY, nx, ny, color, scale, ox, oy);
+			DrawNativeLine(prevX, prevY, nx, ny, color, sx, sy);
 			prevX = nx;
 			prevY = ny;
 		}
 	}
 
-	ui void DrawNativeLine(int x1, int y1, int x2, int y2, int color, double scale, int ox, int oy)
+	ui void DrawNativeLine(int x1, int y1, int x2, int y2, int color, double sx, double sy)
 	{
-		Screen.DrawLine(ox + int(x1 * scale), oy + int(y1 * scale), ox + int(x2 * scale), oy + int(y2 * scale), color, 220);
+		Screen.DrawLine(int(x1 * sx), int(y1 * sy), int(x2 * sx), int(y2 * sy), color, 220);
 	}
 
-	ui void DrawBlip(double destX, double destY, int cx, int cy, int radar, int tint, int kind, double scale, int ox, int oy)
+	ui void DrawBlip(double destX, double destY, int cx, int cy, int radar, int tint, int kind, double sx, double sy)
 	{
 		double dx = destX - playerX;
 		double dy = destY - playerY;
@@ -411,22 +412,22 @@ class SpaceHulkHudHandler : EventHandler
 		double plot = radar / RADAR_RANGE;
 		int bx = cx - int(sin(rel) * dist * plot);
 		int by = cy - int(cos(rel) * dist * plot);
-		int size = 5;
-		if (kind == 1 && dist < 256) size = 6;
+		int size = 8;
+		if (kind == 1 && dist < 256) size = 10;
 		if (kind == 2)
 		{
-			size = 6;
+			size = 10;
 			if (clamped || dist >= RADAR_RANGE - 1)
 			{
-				double edge = radar - 3;
+				double edge = radar - 5;
 				bx = cx - int(sin(rel) * edge);
 				by = cy - int(cos(rel) * edge);
 			}
 		}
-		DimBox(bx - size / 2, by - size / 2, size, size, tint, 0.95, scale, ox, oy);
+		DimBox(bx - size / 2, by - size / 2, size, size, tint, 0.95, sx, sy);
 		if (kind == 2)
 		{
-			DimBox(bx - 1, by - size / 2 - 1, 3, size + 2, 0xFFE58A, 0.90, scale, ox, oy);
+			DimBox(bx - 2, by - size / 2 - 2, 4, size + 4, 0xFFE58A, 0.90, sx, sy);
 		}
 	}
 }

@@ -21,7 +21,7 @@ class SpaceHulkSafeTerminator
 		{
 			return;
 		}
-		if (!mate.target || mate.target.bDestroyed || mate.target.health <= 0)
+		if (mate.Distance3D(player) > 256.0 && (!mate.target || mate.target.bDestroyed || mate.target.health <= 0))
 		{
 			mate.target = player;
 		}
