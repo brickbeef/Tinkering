@@ -4,7 +4,8 @@ param(
     [ValidateSet('testhulk', 'freedoom2', 'oatb', 'd2twid', 'doomedinspace', 'sargasso')]
     [string]$MapPack = 'testhulk',
     [switch]$NoNashGore,
-    [switch]$DarkDoomZ
+    [switch]$DarkDoomZ,
+    [switch]$Warp
 )
 
 Set-StrictMode -Version 3.0
@@ -20,6 +21,22 @@ $extras = @()
 if ($NoNashGore) { $extras += 'nonashgore' }
 if ($DarkDoomZ) { $extras += 'darkdoomz' }
 $launchArgs = Get-GzdLaunchArgs -GameDir $install -Mode spacehulk -MapPack $MapPack -Extras $extras
+if (-not $Warp) {
+    $kept = New-Object System.Collections.Generic.List[string]
+    $skipMapName = $false
+    foreach ($item in @($launchArgs)) {
+        if ($skipMapName) {
+            $skipMapName = $false
+            continue
+        }
+        if ($item -eq '+map') {
+            $skipMapName = $true
+            continue
+        }
+        $kept.Add($item)
+    }
+    $launchArgs = @($kept)
+}
 $quoted = foreach ($item in $launchArgs) {
     if ($item -match '\s') { '"' + $item + '"' } else { $item }
 }
