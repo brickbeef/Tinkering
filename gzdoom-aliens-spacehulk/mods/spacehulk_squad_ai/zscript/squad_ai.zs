@@ -139,12 +139,7 @@ class SpaceHulkSquadHandler : EventHandler
 			return;
 		}
 		Name cls = e.Replacee.GetClassName();
-		Name safeTerm = SafeTerminatorClass(cls);
-		if (safeTerm != 'None')
-		{
-			e.Replacement = safeTerm;
-			return;
-		}
+		// Do not subclass/replace Terminator classes via CheckReplacement (causes frame-1 freeze in TerminatorBase); StabilizeSquadTargets handles far-target safety in WorldTick.
 
 		Name brood = BroodReplacement(cls);
 		if (brood == 'None')
