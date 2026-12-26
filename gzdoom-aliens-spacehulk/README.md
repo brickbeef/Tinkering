@@ -67,10 +67,10 @@ Aliens with an extra map pack loads the pk3, then the extra wad, and does not lo
 Space Hulk:
 
 ```
--iwad freedoom2.wad -file spacehulktest.pk3 spacehulktextures.pk3 nashgore.pk3
+-iwad freedoom2.wad -file spacehulktest.pk3 spacehulk_squad_ai.pk3 spacehulktextures.pk3 nashgore.pk3
 ```
 
-That is the order named in the ZDoom thread, with NashGore last. Extra map wads load after NashGore. Launchers also set mouselook, dynamic lights, and dark sector lighting.
+`spacehulktest.pk3` still loads first. The squad AI pk3 loads immediately after it and never replaces that file. NashGore stays last among the TC files. Extra map wads load after NashGore. Launchers also set mouselook, dynamic lights, and dark sector lighting. Pass `-NoSquadAI` to skip the squad addon.
 
 ## Manual downloads
 
@@ -94,6 +94,22 @@ If NashGore NEXT fails, download `nashgore_next.zip` from [ModDB](https://www.mo
 Aliens: Eradication needs mouselook, jump, and crouch. Open the Aliens options in the controls menu and bind flashlight, flares, turrets, adrenaline, and drones. Freed colonists can be ordered to follow or hold with the use key.
 
 The Space Hulk shortcut opens on the main menu so you can pick a Terminator class. Pass `-Warp` to jump straight to MAP03. Fellow Terminators follow and fight. Genestealers pathfind toward you. The original thread notes that early builds had weak genestealer melee; treat the TC as a proof-of-concept framework with one main test map plus the extra packs.
+
+The squad AI addon fills a Deathwing squad on every map, including the extra packs. Setup and `launch-spacehulk.ps1` pack `mods/spacehulk_squad_ai/` into `game/mods/spacehulk_squad_ai.pk3` when the pk3 is missing or a source file is newer. Default squad size is 3 (`TerminatorSergeant4`, `Terminator3`, `Terminator2`). If a map already has friendly Terminators, the addon only spawns the missing members.
+
+| Key | Order |
+| --- | --- |
+| G | Follow / Advance |
+| H | Hold Position / Overwatch |
+| J | Regroup on Player |
+
+| CVar | Default | Meaning |
+| --- | --- | --- |
+| `sh_squad_size` | 3 | Friendly Terminators to keep on the map, 0-5 |
+| `sh_squad_regen` | true | Slow armor repair after 9 seconds out of combat |
+| `sh_squad_chatter` | true | Throttled squad radio callouts |
+
+Stuck Terminators, or Terminators left behind a door or lift, relocate to a clear spot near Player 1. Close visible hostiles, especially Genestealers, take targeting priority. Friendly fire between the player and the squad is blocked. Pass `-NoSquadAI` to launch without the addon.
 
 The Aliens readme says the flashlight did not work on some 64-bit GZDoom builds. This setup installs the current 64-bit Windows GZDoom. If the flashlight stays dark, use flares.
 
@@ -126,4 +142,6 @@ The GZDoom Windows zip, Freedoom zip, DarkDoomZ pk3, both Space Hulk pk3 files, 
 
 GZDoom 4.14.2 loaded Freedoom Phase 2 with each TC. The Aliens campaign reached MAP01. Space Hulk reached MAP03 with NashGore NEXT. Extra packs reached their maps with the load orders above. Dark Universe produced duplicate-class warnings with Aliens and was not included.
 
-Windows PowerShell 5.1 was not available. PowerShell 7 parsed the scripts and ran the launch-argument tests. The Windows desktop shortcuts were not created. A live ModDB download from `setup.ps1` was not possible here: curl received a Cloudflare 403.
+Windows PowerShell 5.1 was not available. PowerShell 7 parsed the scripts and ran the launch-argument tests, including squad AI packing with `zscript.txt` at the pk3 root and `-NoSquadAI` omitted from the launch list. The Windows desktop shortcuts were not created. A live ModDB download from `setup.ps1` was not possible here: curl received a Cloudflare 403.
+
+GZDoom 4.14.2 compiled `spacehulktest.pk3` plus `spacehulk_squad_ai.pk3` with no errors from the squad addon. `+map MAP01` loaded Space Hulk Test and printed the squad deploy callout. Without NashGore NEXT, the TC itself still reports missing `NashGoreGibs`, `NashGoreBloodSpurt`, and `NashGoreBloodSpot` classes.

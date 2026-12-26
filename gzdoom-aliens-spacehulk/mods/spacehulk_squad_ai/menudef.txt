@@ -1,0 +1,27 @@
+AddOptionMenu "OptionsMenu"
+{
+	Submenu "Space Hulk Squad AI", "SpaceHulkSquadMenu"
+}
+
+OptionMenu "SpaceHulkSquadMenu"
+{
+	Title "Space Hulk Squad AI"
+	StaticText ""
+	Option "Squad size", "sh_squad_size", "SpaceHulkSquadSize"
+	Option "Out-of-combat armor repair", "sh_squad_regen", "OnOff"
+	Option "Squad radio callouts", "sh_squad_chatter", "OnOff"
+	StaticText ""
+	StaticText "G Follow / Advance"
+	StaticText "H Hold Position / Overwatch"
+	StaticText "J Regroup on Player"
+}
+
+OptionValue "SpaceHulkSquadSize"
+{
+	0, "None"
+	1, "1"
+	2, "2"
+	3, "3"
+	4, "4"
+	5, "5"
+}

@@ -358,6 +358,7 @@ else {
 
 Install-GzdAliens -GameDir $destination -LocalZip $AliensZip
 Install-GzdSpaceHulk -GameDir $destination -LocalDir $SpaceHulkDir
+Install-GzdSquadAi -GameDir $destination | Out-Null
 Install-GzdNashGore -GameDir $destination -LocalPath $NashGoreZip
 Install-GzdDarkDoomZ -GameDir $destination
 

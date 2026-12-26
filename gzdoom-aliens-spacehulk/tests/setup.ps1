@@ -23,6 +23,14 @@ if (-not $setup.Contains('Aliens Eradication')) { throw 'setup.ps1 does not crea
 if (-not $setup.Contains('Space Hulk Deathwing TC')) { throw 'setup.ps1 does not create the Space Hulk shortcut' }
 if (-not $setup.Contains('$AliensZip')) { throw 'setup.ps1 is missing -AliensZip' }
 if (-not $setup.Contains('$SpaceHulkDir')) { throw 'setup.ps1 is missing -SpaceHulkDir' }
+if (-not $setup.Contains('Install-GzdSquadAi')) { throw 'setup.ps1 does not pack the squad AI addon' }
+$launch = [System.IO.File]::ReadAllText((Join-Path $root 'windows\launch-spacehulk.ps1'))
+if (-not $launch.Contains('$NoSquadAI')) { throw 'launch-spacehulk.ps1 is missing -NoSquadAI' }
+if (-not $launch.Contains('$Warp')) { throw 'launch-spacehulk.ps1 is missing -Warp' }
+$squadSrc = Join-Path $root 'mods\spacehulk_squad_ai'
+foreach ($need in @('zscript.txt', 'mapinfo.txt', 'keyconf.txt', 'cvarinfo.txt', 'menudef.txt', 'zscript\squad_ai.zs')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $squadSrc $need))) { throw "Squad AI source is missing $need" }
+}
 
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("gzd-test-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
@@ -56,11 +64,20 @@ try {
 
     $hulk = Get-GzdLaunchArgs -GameDir $game -Mode spacehulk
     $testIndex = [array]::IndexOf($hulk, (Join-Path $game $script:GzdShTestName))
+    $squadPk3 = Get-GzdSquadAiPk3Path $game
+    $squadIndex = [array]::IndexOf($hulk, $squadPk3)
     $texIndex = [array]::IndexOf($hulk, (Join-Path $game $script:GzdShTexName))
     $nashIndex = [array]::IndexOf($hulk, (Join-Path $game $script:GzdNashPk3Name))
-    if ($testIndex -lt 0 -or $texIndex -lt 0 -or $nashIndex -lt 0) { throw 'Space Hulk launch is missing a required file' }
-    if (-not ($testIndex -lt $texIndex -and $texIndex -lt $nashIndex)) { throw 'Space Hulk load order is wrong' }
+    if ($testIndex -lt 0 -or $squadIndex -lt 0 -or $texIndex -lt 0 -or $nashIndex -lt 0) { throw 'Space Hulk launch is missing a required file' }
+    if (-not ($testIndex -lt $squadIndex -and $squadIndex -lt $texIndex -and $texIndex -lt $nashIndex)) { throw 'Space Hulk load order is wrong' }
+    if (-not (Test-GzdSquadAiPk3Layout $squadPk3)) { throw 'spacehulk_squad_ai.pk3 is missing root lumps' }
     if ($hulk -notcontains 'MAP03') { throw 'Space Hulk default launch does not warp to MAP03' }
+
+    $hulkNoSquad = Get-GzdLaunchArgs -GameDir $game -Mode spacehulk -Extras @('nosquadai')
+    if ($hulkNoSquad -contains $squadPk3) { throw 'NoSquadAI launch still loaded spacehulk_squad_ai.pk3' }
+    $testIndex = [array]::IndexOf($hulkNoSquad, (Join-Path $game $script:GzdShTestName))
+    $texIndex = [array]::IndexOf($hulkNoSquad, (Join-Path $game $script:GzdShTexName))
+    if ($testIndex -lt 0 -or $texIndex -lt 0 -or -not ($testIndex -lt $texIndex)) { throw 'NoSquadAI launch order is wrong' }
 
     $hulkSargasso = Get-GzdLaunchArgs -GameDir $game -Mode spacehulk -MapPack sargasso
     $nashIndex = [array]::IndexOf($hulkSargasso, (Join-Path $game $script:GzdNashPk3Name))

@@ -5,7 +5,8 @@ param(
     [string]$MapPack = 'testhulk',
     [switch]$NoNashGore,
     [switch]$DarkDoomZ,
-    [switch]$Warp
+    [switch]$Warp,
+    [switch]$NoSquadAI
 )
 
 Set-StrictMode -Version 3.0
@@ -20,6 +21,7 @@ if (-not $exe) {
 $extras = @()
 if ($NoNashGore) { $extras += 'nonashgore' }
 if ($DarkDoomZ) { $extras += 'darkdoomz' }
+if ($NoSquadAI) { $extras += 'nosquadai' }
 $launchArgs = Get-GzdLaunchArgs -GameDir $install -Mode spacehulk -MapPack $MapPack -Extras $extras
 if (-not $Warp) {
     $kept = New-Object System.Collections.Generic.List[string]

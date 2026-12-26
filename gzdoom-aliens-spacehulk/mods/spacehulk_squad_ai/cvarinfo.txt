@@ -1,0 +1,3 @@
+server int sh_squad_size = 3;
+server bool sh_squad_regen = true;
+user bool sh_squad_chatter = true;

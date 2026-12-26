@@ -1,0 +1,12 @@
+addkeysection "Space Hulk Squad AI" shsquadai
+addmenukey "Follow / Advance" "sh_squad_follow"
+addmenukey "Hold Position / Overwatch" "sh_squad_hold"
+addmenukey "Regroup on Player" "sh_squad_regroup"
+
+alias sh_squad_follow "netevent sh_squad_follow"
+alias sh_squad_hold "netevent sh_squad_hold"
+alias sh_squad_regroup "netevent sh_squad_regroup"
+
+defaultbind g "sh_squad_follow"
+defaultbind h "sh_squad_hold"
+defaultbind j "sh_squad_regroup"
