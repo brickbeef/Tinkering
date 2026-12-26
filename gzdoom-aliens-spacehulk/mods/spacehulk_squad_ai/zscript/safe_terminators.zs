@@ -1,8 +1,11 @@
-// TerminatorBase in spacehulktest.pk3 can jump See <-> Spawn in one tic when a
-// combat target dies and Player 1 is farther than nearFriendlyDistance * 2.
-// That native recursion overflowed on large Doom II / Obsidian maps after the
-// squad left the first room. These subclasses keep a living target so the TC
-// states never enter that loop. spacehulktest.pk3 itself is not modified.
+// TerminatorBase in spacehulktest.pk3 can recurse infinitely between Spawn
+// (nodelay) and See (0-tic) when Distance3D(player) > nearFriendlyDistance * 2
+// and target is null/dead, because CharacterBase.FarFriendlyTargetSwitchChance
+// defaults to 16/256 (93.75% chance CheckPlayerDistance returns false without
+// setting target = player) and CheckPlayerDistance only checks pp.health < 0
+// instead of <= 0. Setting farFriendlyTargetSwitchChance = 256 while alive and
+// nearFriendlyDistance = 999999 while dead eliminates that native stack
+// overflow on every Terminator without modifying spacehulktest.pk3.
 
 class SpaceHulkSafeTerminator
 {
@@ -12,72 +15,21 @@ class SpaceHulkSafeTerminator
 		{
 			return;
 		}
-		if (!players[0].mo || players[0].mo.bDestroyed)
-		{
-			return;
-		}
 		PlayerPawn player = players[0].mo;
-		if (player.health <= 0 || (player.player && player.player.playerstate == PST_DEAD))
+		bool playerAlive = (player && !player.bDestroyed && player.health > 0
+			&& (!player.player || player.player.playerstate != PST_DEAD));
+
+		CharacterBase cb = CharacterBase(mate);
+		if (cb)
 		{
-			return;
+			cb.farFriendlyTargetSwitchChance = 256.0;
+			cb.nearFriendlyDistance = playerAlive ? 128.0 : 999999.0;
 		}
-		if (mate.Distance3D(player) > 256.0 && (!mate.target || mate.target.bDestroyed || mate.target.health <= 0))
+
+		if (playerAlive && mate.Distance3D(player) > 200.0
+			&& (!mate.target || mate.target.bDestroyed || mate.target.health <= 0))
 		{
 			mate.target = player;
 		}
-	}
-}
-
-class SpaceHulkSafeTerminator1 : Terminator1
-{
-	override void Tick()
-	{
-		SpaceHulkSafeTerminator.Stabilize(self);
-		Super.Tick();
-	}
-}
-
-class SpaceHulkSafeTerminator2 : Terminator2
-{
-	override void Tick()
-	{
-		SpaceHulkSafeTerminator.Stabilize(self);
-		Super.Tick();
-	}
-}
-
-class SpaceHulkSafeTerminator3 : Terminator3
-{
-	override void Tick()
-	{
-		SpaceHulkSafeTerminator.Stabilize(self);
-		Super.Tick();
-	}
-}
-
-class SpaceHulkSafeTerminator6 : Terminator6
-{
-	override void Tick()
-	{
-		SpaceHulkSafeTerminator.Stabilize(self);
-		Super.Tick();
-	}
-}
-
-class SpaceHulkSafeTerminator7 : Terminator7
-{
-	override void Tick()
-	{
-		SpaceHulkSafeTerminator.Stabilize(self);
-		Super.Tick();
-	}
-}
-
-class SpaceHulkSafeSergeant4 : TerminatorSergeant4
-{
-	override void Tick()
-	{
-		SpaceHulkSafeTerminator.Stabilize(self);
-		Super.Tick();
 	}
 }

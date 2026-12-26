@@ -128,6 +128,12 @@ class SpaceHulkSquadHandler : EventHandler
 		{
 			catLastTic[i] = -1000;
 		}
+		ThinkerIterator preIt = ThinkerIterator.Create("TerminatorBase");
+		Actor preMate;
+		while (preMate = Actor(preIt.Next()))
+		{
+			SpaceHulkSafeTerminator.Stabilize(preMate);
+		}
 		TryDeploySquad();
 	}
 
@@ -335,7 +341,13 @@ class SpaceHulkSquadHandler : EventHandler
 		if (vox) { vox.Tick(); }
 		if (spawnPending)
 		{
-			TryDeploySquad();
+			ThinkerIterator preIt = ThinkerIterator.Create("TerminatorBase");
+		Actor preMate;
+		while (preMate = Actor(preIt.Next()))
+		{
+			SpaceHulkSafeTerminator.Stabilize(preMate);
+		}
+		TryDeploySquad();
 		}
 
 		PlayerPawn player = GetPlayer1();
@@ -542,10 +554,6 @@ class SpaceHulkSquadHandler : EventHandler
 
 	void StabilizeSquadTargets(PlayerPawn player)
 	{
-		if (!player || player.health <= 0)
-		{
-			return;
-		}
 		for (int i = 0; i < tracked.Size(); i++)
 		{
 			SpaceHulkSquadTrack rec = tracked[i];
@@ -554,6 +562,23 @@ class SpaceHulkSquadHandler : EventHandler
 				continue;
 			}
 			SpaceHulkSafeTerminator.Stabilize(rec.mate);
+		}
+	}
+
+	void WakeIfIdle(Actor mo)
+	{
+		if (!mo || mo.bDestroyed || mo.health <= 0 || !mo.CurState)
+		{
+			return;
+		}
+		State sp = mo.ResolveState("Spawn");
+		State i2 = mo.ResolveState("Idle2");
+		State i3 = mo.ResolveState("Idle3");
+		if ((sp && mo.InStateSequence(mo.CurState, sp))
+			|| (i2 && mo.InStateSequence(mo.CurState, i2))
+			|| (i3 && mo.InStateSequence(mo.CurState, i3)))
+		{
+			mo.SetStateLabel("See");
 		}
 	}
 
@@ -591,7 +616,7 @@ class SpaceHulkSquadHandler : EventHandler
 				if (!HasCloseThreat(mate, player))
 				{
 					mate.target = player;
-					mate.SetStateLabel("See");
+					WakeIfIdle(mate);
 				}
 			}
 			return;
@@ -600,7 +625,7 @@ class SpaceHulkSquadHandler : EventHandler
 		if (!combat && dist > FOLLOW_DRIFT)
 		{
 			mate.target = player;
-			mate.SetStateLabel("See");
+			WakeIfIdle(mate);
 		}
 	}
 
@@ -1150,16 +1175,17 @@ class SpaceHulkSquadHandler : EventHandler
 
 	Actor SpawnNearPlayer(string cls, PlayerPawn player, int index)
 	{
-		Name spawnCls = SafeTerminatorClass(cls);
-		if (spawnCls == 'None')
-		{
-			spawnCls = cls;
-		}
-		Actor mate = Actor.Spawn(spawnCls, player.pos);
+		Actor mate = Actor.Spawn(cls, player.pos);
 		if (!mate)
 		{
 			return null;
 		}
+		CharacterBase cb = CharacterBase(mate);
+		if (cb)
+		{
+			cb.farFriendlyTargetSwitchChance = 256.0;
+		}
+		mate.target = player;
 		if (!RelocateNearPlayer(mate, player, index))
 		{
 			if (!mate.TestMobjLocation())
@@ -1514,7 +1540,7 @@ class SpaceHulkSquadHandler : EventHandler
 		foe.bAmbush = false;
 		foe.reactiontime = 0;
 		foe.threshold = 0;
-		foe.SetStateLabel("See");
+		WakeIfIdle(foe);
 		rec.lastTarget = threat;
 		rec.lastRetargetTic = level.time;
 		rec.alerted = true;
@@ -1558,7 +1584,7 @@ class SpaceHulkSquadHandler : EventHandler
 		else if (!IsSquadThreat(source.target))
 		{
 			source.target = threat;
-			source.SetStateLabel("See");
+			WakeIfIdle(source);
 		}
 
 		ThinkerIterator it = ThinkerIterator.Create("Actor");
@@ -1593,7 +1619,7 @@ class SpaceHulkSquadHandler : EventHandler
 			{
 				mo.target = pick;
 				mo.bAmbush = false;
-				mo.SetStateLabel("See");
+				WakeIfIdle(mo);
 			}
 		}
 		NoteCombat();
