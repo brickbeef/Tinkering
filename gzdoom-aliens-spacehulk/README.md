@@ -95,7 +95,7 @@ Aliens: Eradication needs mouselook, jump, and crouch. Open the Aliens options i
 
 The Space Hulk shortcut opens on the main menu so you can pick a Terminator class. Pass `-Warp` to jump straight to MAP03. Fellow Terminators follow and fight. Genestealers pathfind toward you. The original thread notes that early builds had weak genestealer melee; treat the TC as a proof-of-concept framework with one main test map plus the extra packs.
 
-The squad AI addon fills a Deathwing squad on every map, including the extra packs. Setup and `launch-spacehulk.ps1` pack `mods/spacehulk_squad_ai/` into `game/mods/spacehulk_squad_ai.pk3` when the pk3 is missing or a source file is newer. Default squad size is 3 (`TerminatorSergeant4`, `Terminator3`, `Terminator2`). If a map already has friendly Terminators, the addon only spawns the missing members.
+The squad AI addon fills a Deathwing squad on every map, including the extra packs. Setup and `launch-spacehulk.ps1` pack `mods/spacehulk_squad_ai/` into `game/mods/spacehulk_squad_ai.pk3` when the pk3 is missing or a source file is newer. Default squad size is 3. If a map already has friendly Terminators, the addon only spawns the missing members and fills unused roles first: `TerminatorSergeant4`, `Terminator3`, `Terminator2`, `Terminator1`, then `Terminator6`.
 
 | Key | Order |
 | --- | --- |
@@ -107,9 +107,14 @@ The squad AI addon fills a Deathwing squad on every map, including the extra pac
 | --- | --- | --- |
 | `sh_squad_size` | 3 | Friendly Terminators to keep on the map, 0-5 |
 | `sh_squad_regen` | true | Slow armor repair after 9 seconds out of combat |
-| `sh_squad_chatter` | true | Throttled squad radio callouts |
+| `sh_squad_chatter` | true | Named squad radio callouts with per-category throttling |
+| `sh_enemy_ai` | true | Hostile monsters hunt the player and the Terminator squad |
 
 Stuck Terminators, or Terminators left behind a door or lift, relocate to a clear spot near Player 1. Close visible hostiles, especially Genestealers, take targeting priority. Friendly fire between the player and the squad is blocked. Pass `-NoSquadAI` to launch without the addon.
+
+When `sh_enemy_ai` is on, hostile monsters evaluate both Player 1 and friendly `TerminatorBase` squadmates. They pick the closest visible threat, switch to a Terminator who engages at close range, and leave a blocked target when another brother is in sight. A hostile that spots the squad or takes fire alerts unalerted hostiles within 512 units so Genestealers rush as a pack. If a hostile stalls or loses line of sight for several seconds while another squad member is closer and visible, it retargets that active threat.
+
+Each tracked Terminator keeps a callsign and role: Sgt. Gideon (Sergeant, storm bolter and force sword), Bro. Barachiel (assault cannon), Bro. Nahaman (heavy flamer), Bro. Claudio (storm bolter), and Bro. Leon (thunder hammer). With `sh_squad_chatter` on, those brothers call rear and flank contact, role-flavored combat barks, kill and player-assist lines, heavy damage or armor below 40 percent, armor-seal recovery, a brother down, G/H/J order acknowledgements, and a short all-clear after a real skirmish. Global and per-category cooldowns keep the radio lively without flooding the screen.
 
 The Aliens readme says the flashlight did not work on some 64-bit GZDoom builds. This setup installs the current 64-bit Windows GZDoom. If the flashlight stays dark, use flares.
 
@@ -144,4 +149,4 @@ GZDoom 4.14.2 loaded Freedoom Phase 2 with each TC. The Aliens campaign reached 
 
 Windows PowerShell 5.1 was not available. PowerShell 7 parsed the scripts and ran the launch-argument tests, including squad AI packing with `zscript.txt` at the pk3 root and `-NoSquadAI` omitted from the launch list. The Windows desktop shortcuts were not created. A live ModDB download from `setup.ps1` was not possible here: curl received a Cloudflare 403.
 
-GZDoom 4.14.2 compiled `spacehulktest.pk3` plus `spacehulk_squad_ai.pk3` with no errors from the squad addon. `+map MAP01` loaded Space Hulk Test and printed the squad deploy callout. Without NashGore NEXT, the TC itself still reports missing `NashGoreGibs`, `NashGoreBloodSpurt`, and `NashGoreBloodSpot` classes.
+GZDoom 4.14.2 compiled `spacehulktest.pk3` plus `spacehulk_squad_ai.pk3` with no errors or warnings from the squad addon. `+map MAP01` loaded Space Hulk Test, spawned Sgt. Gideon beside the map's assault-cannon and heavy-flamer Terminators, and printed named kill callouts during the opening fight. Without NashGore NEXT, the TC itself still reports missing `NashGoreGibs`, `NashGoreBloodSpurt`, and `NashGoreBloodSpot` classes.
