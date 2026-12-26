@@ -221,8 +221,16 @@ function Install-U4FromIso {
         $data = Join-Path $stage 'data'
         New-Item -ItemType Directory -Force -Path $data | Out-Null
         Write-U4Log 'Unpacking the InstallShield files.'
-        & $Unshield -d $data x $data1
-        if ($LASTEXITCODE -ne 0) { throw "unshield could not unpack $data1 (exit $LASTEXITCODE)." }
+        $data1Name = Split-Path -Leaf $data1
+        Push-Location -LiteralPath (Split-Path -Parent $data1)
+        try {
+            & $Unshield -d $data x $data1Name
+            $unshieldExit = $LASTEXITCODE
+        }
+        finally {
+            Pop-Location
+        }
+        if ($unshieldExit -ne 0) { throw "unshield could not unpack $data1 (exit $unshieldExit)." }
         if (-not (Test-Path -LiteralPath $Destination)) {
             New-Item -ItemType Directory -Force -Path $Destination | Out-Null
         }
