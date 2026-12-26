@@ -55,6 +55,8 @@ $script:GzdShTexSize = [int64]68292290
 $script:GzdShTexSha256 = '5b620bdf46c8eb775edeaee2e4b0a834d7f92e2793fcb0ad782e2bd5eb153cf2'
 $script:GzdShTexId = '1IJqGA7NSIOfkKzIPKO_0FTTyrnST9NZv'
 $script:GzdShThread = 'https://forum.zdoom.org/viewtopic.php?t=73447'
+$script:GzdSquadAiPk3Name = 'spacehulk_squad_ai.pk3'
+$script:GzdSquadAiSourceName = 'spacehulk_squad_ai'
 
 $script:GzdNashZipName = 'nashgore_next.zip'
 $script:GzdNashZipSize = [int64]863200
@@ -582,6 +584,93 @@ function Install-GzdMapPack {
     Copy-GzdIfNeeded -Source $wad -Destination $wadDest
 }
 
+function Get-GzdSquadAiSourceDir {
+    return (Join-Path (Join-Path (Get-GzdProjectRoot) 'mods') $script:GzdSquadAiSourceName)
+}
+
+function Get-GzdSquadAiPk3Path {
+    param([string]$GameDir)
+    if (-not $GameDir) { $GameDir = Get-GzdDefaultGameDir }
+    return (Join-Path (Join-Path $GameDir 'mods') $script:GzdSquadAiPk3Name)
+}
+
+function Get-GzdSquadAiSourceFiles {
+    $src = Get-GzdSquadAiSourceDir
+    if (-not (Test-Path -LiteralPath $src)) { return @() }
+    return @(Get-ChildItem -LiteralPath $src -Recurse -File | Sort-Object FullName)
+}
+
+function Test-GzdSquadAiNeedsPack {
+    param([string]$GameDir)
+    $dest = Get-GzdSquadAiPk3Path $GameDir
+    $files = @(Get-GzdSquadAiSourceFiles)
+    if ($files.Count -lt 1) { return $false }
+    if (-not (Test-Path -LiteralPath $dest)) { return $true }
+    $packed = (Get-Item -LiteralPath $dest).LastWriteTimeUtc
+    foreach ($file in $files) {
+        if ($file.LastWriteTimeUtc -gt $packed) { return $true }
+    }
+    return $false
+}
+
+function Test-GzdSquadAiPk3Layout {
+    param([string]$Pk3)
+    if (-not (Test-Path -LiteralPath $Pk3)) { return $false }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($Pk3)
+    try {
+        $names = New-Object System.Collections.Generic.List[string]
+        foreach ($entry in $archive.Entries) {
+            $name = $entry.FullName.Replace('\', '/')
+            if (-not $name -or $name.EndsWith('/')) { continue }
+            if ($name.StartsWith('/') -or $name.Contains('..')) { return $false }
+            if ($name.StartsWith("$($script:GzdSquadAiSourceName)/")) { return $false }
+            $names.Add($name)
+        }
+        foreach ($need in @('zscript.txt', 'mapinfo.txt', 'keyconf.txt', 'cvarinfo.txt', 'zscript/squad_ai.zs')) {
+            if (-not ($names -contains $need)) { return $false }
+        }
+        return $true
+    }
+    finally {
+        $archive.Dispose()
+    }
+}
+
+function Install-GzdSquadAi {
+    param([string]$GameDir)
+    $src = Get-GzdSquadAiSourceDir
+    if (-not (Test-Path -LiteralPath $src)) {
+        throw "Squad AI source is missing: $src"
+    }
+    $files = @(Get-GzdSquadAiSourceFiles)
+    if ($files.Count -lt 1) {
+        throw "Squad AI source folder is empty: $src"
+    }
+    $dest = Get-GzdSquadAiPk3Path $GameDir
+    if (-not (Test-GzdSquadAiNeedsPack $GameDir) -and (Test-GzdSquadAiPk3Layout $dest)) {
+        return $dest
+    }
+    $modsDir = Split-Path -Parent $dest
+    if (-not (Test-Path -LiteralPath $modsDir)) {
+        New-Item -ItemType Directory -Force -Path $modsDir | Out-Null
+    }
+    $cache = Get-GzdCacheDir
+    if (-not (Test-Path -LiteralPath $cache)) {
+        New-Item -ItemType Directory -Force -Path $cache | Out-Null
+    }
+    $zip = Join-Path $cache 'spacehulk_squad_ai.zip'
+    if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force }
+    Compress-Archive -Path (Join-Path $src '*') -DestinationPath $zip -Force
+    Move-Item -LiteralPath $zip -Destination $dest -Force
+    if (-not (Test-GzdSquadAiPk3Layout $dest)) {
+        throw "Packed $($script:GzdSquadAiPk3Name) did not keep zscript.txt and the other lumps at the archive root."
+    }
+    Write-GzdLog "Packed $($script:GzdSquadAiPk3Name)"
+    return $dest
+}
+
 function Get-GzdLaunchFiles {
     param(
         [string]$GameDir,
@@ -623,6 +712,14 @@ function Get-GzdLaunchFiles {
             throw "Space Hulk Deathwing TC is not installed. Run windows\setup.ps1, or pass -SpaceHulkDir after placing the two pk3 files."
         }
         $files.Add($test)
+        $skipSquad = $false
+        foreach ($extra in $Extras) {
+            if ($extra -eq 'nosquadai') { $skipSquad = $true }
+        }
+        if (-not $skipSquad) {
+            $squad = Install-GzdSquadAi -GameDir $GameDir
+            $files.Add($squad)
+        }
         $files.Add($tex)
         $nash = Join-Path $GameDir $script:GzdNashPk3Name
         $skipNash = $false
