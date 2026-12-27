@@ -1,6 +1,127 @@
-// Mixed-squad defender. Stock defend.bt plus the home-server chatter.
+// Mixed-squad defender. Stock defend.bt plus smart defense, survival, and chatter.
 selector
 {
- behavior chatter
- behavior defend
+	behavior chatter
+
+	behavior subroutine_unstick
+
+	condition team == TEAM_HUMANS
+		&& percentHealth( E_SELF ) < 0.4
+		&& ( !alertedToEnemy || timeSinceLastCombat > 1500 || percentHealth( E_SELF ) < 0.25 )
+	{
+		behavior subroutine_heal_humans
+	}
+	condition team == TEAM_ALIENS
+		&& percentHealth( E_SELF ) < 0.45
+		&& ( !alertedToEnemy || timeSinceLastCombat > 1500 || percentHealth( E_SELF ) < 0.25 )
+	{
+		action heal
+	}
+
+	// Emergency base defense: reactor hurt or gone.
+	condition team == TEAM_HUMANS
+		&& ( numOurBuildings( E_H_REACTOR ) == 0 || percentHealth( E_H_REACTOR ) < 0.95 )
+	{
+		selector
+		{
+			sequence
+			{
+				condition alertedToEnemy
+				action fight
+			}
+			sequence
+			{
+				condition numOurBuildings( E_H_REACTOR ) > 0
+				condition distanceTo( E_H_REACTOR ) > 500
+				action moveTo( E_H_REACTOR, 400 )
+			}
+			sequence
+			{
+				condition numOurBuildings( E_H_REACTOR ) > 0
+				action roamInRadius( E_H_REACTOR, 500 )
+			}
+			action roamInRadius( E_H_SPAWN, 500 )
+		}
+	}
+
+	// Emergency base defense: overmind hurt or gone.
+	condition team == TEAM_ALIENS
+		&& ( numOurBuildings( E_A_OVERMIND ) == 0 || percentHealth( E_A_OVERMIND ) < 0.95 )
+	{
+		selector
+		{
+			sequence
+			{
+				condition alertedToEnemy
+				action fight
+			}
+			sequence
+			{
+				condition numOurBuildings( E_A_OVERMIND ) > 0
+				condition distanceTo( E_A_OVERMIND ) > 500
+				action moveTo( E_A_OVERMIND, 400 )
+			}
+			sequence
+			{
+				condition numOurBuildings( E_A_OVERMIND ) > 0
+				action roamInRadius( E_A_OVERMIND, 500 )
+			}
+			action roamInRadius( E_A_SPAWN, 500 )
+		}
+	}
+
+	condition buildingIsDamaged && distanceTo( E_DAMAGEDBUILDING ) > 350
+	{
+		selector
+		{
+			sequence
+			{
+				condition alertedToEnemy
+				condition distanceTo( E_DAMAGEDBUILDING ) < 800
+				action fight
+			}
+			action moveTo( E_DAMAGEDBUILDING, 250 )
+		}
+	}
+
+	condition team == TEAM_HUMANS
+		&& percentHealth( E_SELF ) < 0.75
+		&& ( !alertedToEnemy || timeSinceLastCombat > 2500 )
+	{
+		behavior subroutine_heal_humans
+	}
+	condition team == TEAM_ALIENS
+		&& percentHealth( E_SELF ) < 0.75
+		&& ( !alertedToEnemy || timeSinceLastCombat > 2500 )
+	{
+		action heal
+	}
+
+	condition team == TEAM_ALIENS
+	{
+		behavior subroutine_extinguish_fire
+	}
+
+	sequence
+	{
+		condition team == TEAM_ALIENS
+		condition !alertedToEnemy
+		condition aliveTime > 1500
+		action evolve
+	}
+
+	sequence
+	{
+		condition team == TEAM_HUMANS
+		condition haveWeapon( WP_LAS_GUN ) || haveWeapon( WP_PULSE_RIFLE ) || haveWeapon( WP_LUCIFER_CANNON )
+		condition percentAmmoClip < 0.25
+		selector
+		{
+			action moveTo( E_H_REACTOR, 250 )
+			action moveTo( E_H_DRILL, 250 )
+			action moveTo( E_H_ARMOURY )
+		}
+	}
+
+	behavior defend
 }

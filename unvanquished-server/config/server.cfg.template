@@ -28,6 +28,11 @@ set g_tacticBehaviors "default, defend, attack, stay_here, follow, build"
 // Official 0.56.2 gameplay preset. preset reads the file from the game packages.
 preset presets/gameplay/__GAMEPLAY_MODE__.cfg
 __GAMEPLAY_CVARS__
+// Friendly fire off. 0.56.2 has no g_friendlyFire; team damage uses per-faction multipliers.
+// Set after the gameplay preset (vampire/mining do not touch these) so nothing overrides them.
+set g_friendlyFireHumanMultiplier 0
+set g_friendlyFireAlienMultiplier 0
+set g_friendlyBuildableFire 0
 // Skill points for name-seeded extra skills. 0 keeps every bot on the base list.
 // Base skill costs are subtracted first, so 2 or 3 never leaves leftover points.
 // 54 humans / 68 aliens leaves enough at skill 6 for a bot to pick up fast-aim
@@ -38,6 +43,16 @@ set g_bot_skillset_budgetAliens 68
 set g_bot_grenade 1
 set g_bot_firebomb 1
 set g_bot_flamer 1
+// Smart builders: keep bot building on, and let them put up the full spawn count.
+// These are the 0.56.2 defaults, set explicitly so the base keeps eggs and telenodes.
+set g_bot_buildHumans 1
+set g_bot_buildAliens 1
+set g_bot_buildNumEggs 6
+set g_bot_buildNumTelenodes 3
+set g_bot_extinguishFire 1
+set g_bot_evolve 1
+// Flush games.log on every write so the bot mumble-speech watcher hears chat right away.
+set g_logFileSync 1
 set g_initialMapRotation rotation1
 
 map __START_MAP__
