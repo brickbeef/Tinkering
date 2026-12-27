@@ -921,3 +921,10 @@ function Invoke-GzdGenerateHulk {
     }
     return $written
 }
+
+function Get-GzdSpaceHulkExe {
+    param([string]$GameDir)
+    $uz = Join-Path (Join-Path $GameDir 'uzdoom') 'uzdoom.exe'
+    if (Test-Path -LiteralPath $uz) { return $uz }
+    return (Get-GzdEngineExe $GameDir)
+}

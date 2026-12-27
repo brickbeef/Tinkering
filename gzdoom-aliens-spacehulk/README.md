@@ -6,7 +6,7 @@ A single-player GZDoom install that runs two free total conversions on Freedoom 
 
 On Windows, double-click `windows\setup.cmd`. Type `YES` when it asks. Setup does not need Administrator. The window stays open until you press a key. If it fails, the message names `%LOCALAPPDATA%\gzdoom-aliens-spacehulk\setup.log`.
 
-Then use the desktop icons:
+Then use the shortcuts in this project's top-level folder (`gzdoom-aliens-spacehulk\`):
 
 - **Aliens Eradication** starts the eight-map Eradication campaign.
 - **Space Hulk Deathwing TC** opens on the main menu so you can pick a Terminator class with New Game. NashGore NEXT loads when that file is installed. Pass `-Warp` to jump straight to MAP03, Suicide Mission.
@@ -16,7 +16,7 @@ Pass `-InstallPath "D:\Games\GZDoomAliens"` to install somewhere other than `gzd
 
 ## Extra maps and addons
 
-The desktop icons use the dedicated campaigns. Other maps are launch switches.
+The folder shortcuts use the dedicated campaigns. Other maps are launch switches.
 
 Aliens: Eradication:
 
@@ -47,7 +47,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\launch-spacehulk.p
 | NashGore NEXT | Gore effects recommended by the Space Hulk thread | Space Hulk, default when present |
 | DarkDoomZ | Extra darkness and a flashlight | optional `-DarkDoomZ` |
 
-DarkDoomZ is installed but left off the desktop shortcuts. Aliens: Eradication already has a flashlight, and Space Hulk already uses dark lighting. Add `-DarkDoomZ` only if you want the extra mutator.
+DarkDoomZ is installed but left off the default shortcuts. Aliens: Eradication already has a flashlight, and Space Hulk already uses dark lighting. Add `-DarkDoomZ` only if you want the extra mutator.
 
 Dark Universe Part 1 was left out. A load test with Aliens: Eradication produced duplicate actor-class warnings.
 
@@ -90,6 +90,12 @@ If the Space Hulk Drive files fail:
 
 If NashGore NEXT fails, download `nashgore_next.zip` from [ModDB](https://www.moddb.com/mods/nashgore-next/downloads/nashgore-next-v10), put it in `game\downloads`, and run setup again. Space Hulk still starts without it.
 
+## Engine layout
+
+- **Space Hulk: Deathwing TC** runs on side-by-side **UZDoom 5.0.4** (`game\uzdoom\uzdoom.exe`) when present, avoiding GZDoom 4.14.2 stability issues.
+- **Aliens: Eradication TC** stays on **GZDoom 4.14.2** (`game\gzdoom.exe` with `openal32.dll` 1.23.1).
+- On built-in maps with no `Next` map in `MAPINFO`, the mission director announces sector purge instead of calling `ExitLevel` (which would kick back to the main menu).
+
 ## Controls and tips
 
 Aliens: Eradication needs mouselook, jump, and crouch. Open the Aliens options in the controls menu and bind flashlight, flares, turrets, adrenaline, and drones. Freed colonists can be ordered to follow or hold with the use key.
@@ -121,7 +127,7 @@ When `sh_enemy_ai` is on, hostile monsters evaluate both Player 1 and friendly `
 
 Each tracked Terminator keeps a callsign and role: Sgt. Gideon (Sergeant, storm bolter and force sword), Bro. Barachiel (assault cannon), Bro. Nahaman (heavy flamer), Bro. Claudio (storm bolter), and Bro. Leon (thunder hammer). With `sh_squad_chatter` on, those brothers call rear and flank contact, role-flavored combat barks, kill and player-assist lines, heavy damage or armor below 40 percent, armor-seal recovery, a brother down, G/H/J order acknowledgements, and a short all-clear after a real skirmish. Global and per-category cooldowns keep the radio lively without flooding the screen.
 
-If Player 1 dies, the addon keeps the secondary weapon overlay from reading a missing weapon sprite, stands the Terminators down, and leaves the death view up with `TERMINATOR DOWN — PRESS USE (E/SPACE) TO RESTART OR ESC FOR MENU`. Space Hulk has no separate spitter class: `Genestealer1` and `Genestealer2` both inherit `GenestealerBase` and can spit. `sh_spitter_chance` keeps that spit on the given percent of spawns and otherwise replaces the actor with a melee variant.
+If Player 1 dies, the addon keeps the secondary weapon overlay from reading a missing weapon sprite, stands the Terminators down, and leaves the death view up with `TERMINATOR DOWN — PRESS USE (E/SPACE) TO RESTART OR ESC FOR MENU`. Space Hulk has no separate spitter class: `Genestealer1` and `Genestealer2` both inherit `GenestealerBase` and can spit. `sh_spitter_chance` keeps that spit on the given percent of spawns and otherwise throttles ranged spit in `WorldThingSpawned` on the unmodified `Genestealer1`/`Genestealer2` actors so gibs and death states stay intact.
 
 The tactical HUD uses 640x360 virtual coordinates so the text stays readable at 1080p, 1440p, and 4K. The top-center box shows the current mission step, progress, and gold-marker guidance. The top-left squad box shows the current order, key hints, and filled health bars. The bottom-left radio box shows the last named Terminator transmissions. The motion tracker is a framed radar with range rings, a forward cone, bold blips, and a nearest-contact readout. Straight ahead plots at the top of the tracker. Blip and hostile scans refresh every 6 tics.
 
@@ -163,6 +169,6 @@ The GZDoom Windows zip, Freedoom zip, DarkDoomZ pk3, both Space Hulk pk3 files, 
 
 GZDoom 4.14.2 loaded Freedoom Phase 2 with each TC. The Aliens campaign reached MAP01. Space Hulk reached MAP03 with NashGore NEXT. Extra packs reached their maps with the load orders above. Dark Universe produced duplicate-class warnings with Aliens and was not included.
 
-Windows PowerShell 5.1 was not available. PowerShell 7 parsed the scripts and ran the launch-argument tests, including squad AI packing with `zscript.txt` at the pk3 root and `-NoSquadAI` omitted from the launch list. The Windows desktop shortcuts were not created. A live ModDB download from `setup.ps1` was not possible here: curl received a Cloudflare 403.
+Windows PowerShell 5.1 was not available. PowerShell 7 parsed the scripts and ran the launch-argument tests, including squad AI packing with `zscript.txt` at the pk3 root and `-NoSquadAI` omitted from the launch list. The Windows project-folder shortcuts were not created. A live ModDB download from `setup.ps1` was not possible here: curl received a Cloudflare 403.
 
 GZDoom 4.14.2 compiled `spacehulktest.pk3` plus `spacehulk_squad_ai.pk3` with no errors or warnings from the squad addon. `+map MAP01` loaded Space Hulk Test, spawned Sgt. Gideon beside the map's assault-cannon and heavy-flamer Terminators, and printed named kill callouts during the opening fight. Without NashGore NEXT, the TC itself still reports missing `NashGoreGibs`, `NashGoreBloodSpurt`, and `NashGoreBloodSpot` classes.

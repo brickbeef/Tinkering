@@ -27,7 +27,7 @@ class SpaceHulkVox
 
 	void PlayBurst(string role, int syllables = 3)
 	{
-		CVar enabled = CVar.FindCVar("sh_vox_enabled");
+		CVar enabled = CVar.FindCVar("sh_squad_vox");
 		if (enabled && !enabled.GetBool())
 		{
 			return;

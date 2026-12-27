@@ -36,7 +36,7 @@ if (-not $launch.Contains('$Seed')) { throw 'launch-spacehulk.ps1 is missing -Se
 $obsidianCfg = Join-Path $root 'config\obsidian-spacehulk.txt'
 if (-not (Test-Path -LiteralPath $obsidianCfg)) { throw 'obsidian-spacehulk.txt is missing' }
 $obsidianText = [System.IO.File]::ReadAllText($obsidianCfg)
-foreach ($need in @('game = doom2', 'theme = tech', 'float_mons', 'hallways = heaps', 'length = single')) {
+foreach ($need in @('game = doom2', 'theme = tech', 'float_mons', 'hallways = rare', 'big_rooms = heaps', 'length = single')) {
     if (-not $obsidianText.Contains($need)) { throw "Obsidian config is missing $need" }
 }
 $squadSrc = Join-Path $root 'mods\spacehulk_squad_ai'

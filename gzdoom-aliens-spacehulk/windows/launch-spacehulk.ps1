@@ -16,7 +16,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib\Common.ps1')
 
 $install = Get-GzdSavedInstall
-$exe = Get-GzdEngineExe $install
+$exe = Get-GzdSpaceHulkExe $install
 if (-not $exe) {
     throw "GZDoom is not installed at $install. Run windows\setup.ps1."
 }
@@ -50,4 +50,5 @@ $quoted = foreach ($item in $launchArgs) {
     if ($item -match '\s') { '"' + $item + '"' } else { $item }
 }
 Write-GzdLog "Starting Space Hulk: Deathwing TC ($MapPack)"
-Start-Process -FilePath $exe -WorkingDirectory $install -ArgumentList ($quoted -join ' ') | Out-Null
+$workDir = Split-Path -Parent $exe
+Start-Process -FilePath $exe -WorkingDirectory $workDir -ArgumentList ($quoted -join ' ') | Out-Null
