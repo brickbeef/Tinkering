@@ -1,5 +1,5 @@
 # Download UT2004 ECE when needed, apply the current OldUnreal patch,
-# open the firewall for UCC.exe, and put start / stop / join icons on the desktop.
+# open the firewall for UCC.exe, and put start / stop / join shortcuts in the project folder.
 [CmdletBinding()]
 param(
     [string]$InstallPath,
@@ -326,7 +326,7 @@ function Install-U4Shortcut {
         [string]$IconPath,
         [string]$ExtraArgs = ''
     )
-    $desktop = [Environment]::GetFolderPath('Desktop')
+    $desktop = Split-Path -Parent $PSScriptRoot
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut((Join-Path $desktop "$Name.lnk"))
     $shortcut.TargetPath = 'powershell.exe'
@@ -404,7 +404,7 @@ if ($ShowPasswords -or (Get-U4LocalValue 'PASSWORDS_SHOWN') -ne '1') {
 
 Write-Host @"
 
-Desktop icons:
+Project-folder shortcuts:
   UT2004 Server                 starts the dedicated server. Leave that window open.
   UT2004 Space Hulk Invasion    starts the Space Hulk Invasion preset.
   UT2004 Space Hulk Assault     starts the Space Hulk Assault preset.

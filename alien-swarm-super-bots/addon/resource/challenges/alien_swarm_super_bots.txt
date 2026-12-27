@@ -20,6 +20,10 @@
 		"rd_bots_avoid_bombs"				"1"
 		"rd_bots_avoid_gas"				"1"
 		"rd_bots_avoid_fire"				"1"
+		"asw_marine_ff_dmg_base"				"0"
+		"asw_marine_ff_dmg_step"			"0"
+		"rd_marine_take_damage_from_ai_grenade"		"0"
+		"asw_sentry_friendly_fire_scale"		"0"
 		"rd_bots_flank_shieldbug"			"1"
 	}
 }

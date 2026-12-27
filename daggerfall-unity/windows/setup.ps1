@@ -1,5 +1,5 @@
 # Download Daggerfall Unity and the freeware game data, point the launcher
-# at that data, and put a Daggerfall Unity icon on the desktop.
+# at that data, and put a Daggerfall Unity shortcut in the project folder.
 [CmdletBinding()]
 param(
     [string]$InstallPath,
@@ -69,7 +69,7 @@ function Install-DFUShortcut {
         [string]$Name,
         [string]$ExePath
     )
-    $desktop = [Environment]::GetFolderPath('Desktop')
+    $desktop = Split-Path -Parent $PSScriptRoot
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut((Join-Path $desktop "$Name.lnk"))
     $shortcut.TargetPath = $ExePath
@@ -143,7 +143,7 @@ Install-DFUShortcut -Name 'Daggerfall Unity' -ExePath $exe
 
 Write-Host @"
 
-Desktop icon:
+Project-folder shortcut:
   Daggerfall Unity   starts the game. The folder picker does not appear.
                      The launcher opens on the play screen. Click Play.
 

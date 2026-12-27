@@ -90,7 +90,7 @@ Engine limits that showed up in the public source:
 - Escape completion needs every living marine inside the escape trigger. A bot left behind will hold the extract.
 - There is no VScript `Reload` call. Empty clips make the bot switch weapons; the marine AI still does the actual reload.
 - `asw_objective_survive` and mapper-triggered objectives can need a map-specific input the script cannot see.
-- Friendly fire, mortars, and acid are reduced by the existing bot avoidance convars plus a short move-away order. They are not made harmless.
+- Friendly fire, mortars, and acid are reduced by the existing bot avoidance convars plus a short move-away order. Mortars and acid are not made harmless. The challenge turns friendly fire off: it sets `asw_marine_ff_dmg_base 0` and `asw_marine_ff_dmg_step 0` (marine-to-marine damage scales to 0 on every difficulty), `rd_marine_take_damage_from_ai_grenade 0` (bot grenade launchers), and `asw_sentry_friendly_fire_scale 0` (sentries, already the default). The optional `cfg/super_bots.cfg` helper sets the same four.
 
 ## Publishing to Steam Workshop
 

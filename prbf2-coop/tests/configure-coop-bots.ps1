@@ -105,10 +105,17 @@ try {
     Assert-Contains $modSettings '(?m)^sv\.coopBotDifficulty 85\r?$' 'mod coopBotDifficulty was not set'
     Assert-Contains $modSettings '(?m)^sv\.ticketRatio 150\r?$' 'mod ticketRatio was not set'
     Assert-Contains $modSettings '(?m)^sv\.spawnTime 20\r?$' 'mod spawnTime was not set'
+    Assert-Contains $modSettings '(?m)^sv\.soldierFriendlyFire 0\r?$' 'mod soldier friendly fire was not turned off'
+    Assert-Contains $modSettings '(?m)^sv\.vehicleFriendlyFire 0\r?$' 'mod vehicle friendly fire was not turned off'
+    Assert-Contains $modSettings '(?m)^sv\.soldierSplashFriendlyFire 0\r?$' 'mod soldier splash friendly fire was not turned off'
+    Assert-Contains $modSettings '(?m)^sv\.vehicleSplashFriendlyFire 0\r?$' 'mod vehicle splash friendly fire was not turned off'
+    Assert-Contains $modSettings '(?m)^sv\.friendlyFireWithMines 0\r?$' 'mod mine friendly fire was not turned off'
 
     Assert-Contains $profileSettings '(?m)^GameServerSettings\.setMaxPlayers 4\r?$' 'profile maxPlayers was not set'
     Assert-Contains $profileSettings '(?m)^GameServerSettings\.setCoopBotCount 32\r?$' 'profile coopBotCount was not set'
     Assert-Contains $profileSettings '(?m)^GameServerSettings\.setCoopBotDifficulty 85\r?$' 'profile difficulty was not set'
+    Assert-Contains $profileSettings '(?m)^GameServerSettings\.setSoldierFriendlyFire 0\r?$' 'profile soldier friendly fire was not turned off'
+    Assert-Contains $profileSettings '(?m)^GameServerSettings\.setVehicleSplashFriendlyFire 0\r?$' 'profile vehicle splash friendly fire was not turned off'
 
     $mapText = [System.IO.File]::ReadAllText($maplist)
     if ($mapText -notmatch '(?m)^mapList\.append (kashan_desert|lashkar|ramiel|muttrah_city_2) gpm_coop ') {

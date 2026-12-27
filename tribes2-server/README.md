@@ -10,11 +10,11 @@ On the Windows PC:
 
 1. Run setup once as Administrator. Double-click `windows\setup.cmd` and approve the prompt, or open Terminal (Admin) and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\setup.ps1` from this folder. Type `YES` when it asks you to accept the freeware download and the patch license. The download is about 539 MB. Setup extracts the game into `tribes2-server\game` and applies the patch there. It does not open the setup wizards, and it does not search the rest of the PC. The window stays open until you press a key. If it fails, the message names `%LOCALAPPDATA%\tribes2-server\setup.log`.
 2. Save the printed passwords. The admin password is for the in-game console. The game password is what players type to join. They are not shown again.
-3. Double-click **Tribes 2 Server** on the desktop. Leave that window open while you play.
+3. Double-click **Tribes 2 Server** in `tribes2-server\`. Leave that window open while you play.
 4. Double-click **Join Tribes 2** to play on this PC. That shortcut starts the client windowed (`-w`) with `-nologin -mod ...`, the Solo/LAN launch. Windowed mode is used so Windows 11 OpenGL can start the game. The client then joins `127.0.0.1` with `-connect` and sends the game password. A friend on the same home network opens Tribes 2 with the Solo/LAN shortcut (or `-nologin`) and connects to your PC's address (for example `192.168.1.20:28000`) with that password. From the console that is `JoinGame("192.168.1.20:28000");`.
 5. Optionally, let a friend connect from outside the house. Use Tailscale (or another VPN) so you do not have to open the router. Port forwarding is the other option, described below.
 
-**Stop Tribes 2** on the desktop stops the server. Closing the server window does the same.
+**Stop Tribes 2** in `tribes2-server\` stops the server. Closing the server window does the same.
 
 ## Where the game comes from
 
@@ -80,7 +80,7 @@ The patch still does its own outbound "what is my address" request. That is not 
 
 Set `advertise=true` and restart when you want it listed. The launch command then includes `-online`, the master is `master.tribesnext.com`, and heartbeats go out every 5 minutes. The server has to be reachable on UDP 28000 from the internet before the master will keep it on the list.
 
-The dedicated server keeps the `-dedicated` launch. On some builds `-nologin` is a LAN-only mode, and a Tailscale address is outside a home LAN, so the dedicated server leaves that flag off and suppresses the heartbeat instead. The local **Join Tribes 2** shortcut passes `-w -nologin` because that client is joining `127.0.0.1` on this PC, and windowed mode avoids a Windows 11 OpenGL fullscreen crash.
+The dedicated server keeps the `-dedicated` launch. On some builds `-nologin` is a LAN-only mode, and a Tailscale address is outside a home LAN, so the dedicated server leaves that flag off and suppresses the heartbeat instead. The local **Join Tribes 2** shortcut (in `tribes2-server\`) passes `-w -nologin` because that client is joining `127.0.0.1` on this PC, and windowed mode avoids a Windows 11 OpenGL fullscreen crash. `windows\join-server.ps1` also checks UDP `28000` and auto-starts `start-server.ps1` minimized if the local server is not already running, so you drop straight into the bot match instead of Training. Modern WASD FPS keybinds are kept in `game\base\prefs\MyConfig.cs` and `game\advbasebots\prefs\MyConfig.cs`.
 
 ## Linux home server
 
@@ -170,4 +170,4 @@ Checked on 5 December 2026.
 
 Shellcheck, PSScriptAnalyzer, and the config renderer were run. On this machine, Wise `/X` extracted `tribes2gsi.exe` under Wine without any wizard clicks, and the laid-out `Tribes2.exe` matched SHA-256 `7ad1d40a6aa74a25d089af6bd6f34fcc20a172fd5932ded82c69fca673e7f8f9`. The preview installer was then run as `TribesNEXT_20250922_preview.exe /S /D=C:\t2gd`. It exited 0, wrote `IFC22.dll` and `base\t2csri.vl2`, and left that `Tribes2.exe` hash unchanged. A path with a space was not accepted by `/D=`, so setup maps those folders with `subst` or stages the install under `C:\Windows\Temp`. The 26 bot graphs were listed from `base\missions.vl2`.
 
-`Tribes2.exe` was not started as a server. The Windows firewall rule, the desktop shortcuts, and the systemd service were not exercised. Windows PowerShell 5.1 itself was not available here. The strict-mode crash on the Uninstall registry keys is avoided because setup no longer reads those keys, and the same `.PSObject.Properties.Name` lookup in the UT99 scripts now uses the property indexer.
+`Tribes2.exe` was not started as a server. The Windows firewall rule, the shortcut in `tribes2-server\`s, and the systemd service were not exercised. Windows PowerShell 5.1 itself was not available here. The strict-mode crash on the Uninstall registry keys is avoided because setup no longer reads those keys, and the same `.PSObject.Properties.Name` lookup in the UT99 scripts now uses the property indexer.

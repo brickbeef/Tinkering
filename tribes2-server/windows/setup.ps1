@@ -1,5 +1,5 @@
 # Download freeware Tribes 2 when needed, apply the TribesNEXT patch,
-# open the firewall for Tribes2.exe, and put start / stop / join icons on the desktop.
+# open the firewall for Tribes2.exe, and put start / stop / join shortcuts in the project folder.
 [CmdletBinding()]
 param(
     [string]$InstallPath,
@@ -211,7 +211,7 @@ function Install-T2Shortcut {
         [string]$ScriptName,
         [string]$IconPath
     )
-    $desktop = [Environment]::GetFolderPath('Desktop')
+    $desktop = Split-Path -Parent $PSScriptRoot
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut((Join-Path $desktop "$Name.lnk"))
     $shortcut.TargetPath = 'powershell.exe'
@@ -294,7 +294,7 @@ if ($ShowPasswords -or (Get-T2LocalValue 'PASSWORDS_SHOWN') -ne '1') {
 
 Write-Host @"
 
-Desktop icons:
+Project-folder shortcuts:
   Tribes 2 Server   starts the dedicated server. Leave that window open.
   Stop Tribes 2     stops it. Closing the server window also stops it.
   Join Tribes 2     starts the game on this PC and joins 127.0.0.1.

@@ -1,5 +1,5 @@
 # Download the official The Dark Mod installer, install the game unattended
-# into the local game folder, and put a The Dark Mod icon on the desktop.
+# into the local game folder, and put a The Dark Mod shortcut in the project folder.
 [CmdletBinding()]
 param(
     [string]$InstallPath,
@@ -70,7 +70,7 @@ function Install-TdmShortcut {
         [string]$Name,
         [string]$ExePath
     )
-    $desktop = [Environment]::GetFolderPath('Desktop')
+    $desktop = Split-Path -Parent $PSScriptRoot
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut((Join-Path $desktop "$Name.lnk"))
     $shortcut.TargetPath = $ExePath
@@ -159,7 +159,7 @@ Install-TdmShortcut -Name 'The Dark Mod' -ExePath $exe
 
 Write-Host @"
 
-Desktop icon:
+Project-folder shortcut:
   The Dark Mod   starts the game.
 
 Community missions: in the game, open New Mission, then download a mission.

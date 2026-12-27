@@ -8,10 +8,10 @@ On the Windows PC:
 
 1. Run setup once as Administrator. Double-click `windows\setup.cmd` and approve the prompt, or open Terminal (Admin) and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\setup.ps1` from this folder. Type `YES` when it asks. The download is about 926 MB. Setup extracts the game into `sauerbraten-server\game`. It does not search the rest of the PC. The window stays open until you press a key. If it fails, the message names `%LOCALAPPDATA%\sauerbraten-server\setup.log`.
 2. Save the printed passwords. The admin password is for `/setmaster` in the game console. The game password is what players type to join. They are not shown again.
-3. Double-click **Sauerbraten Server** on the desktop. Leave that window open.
+3. Double-click **Sauerbraten Server** in `sauerbraten-server\`. Leave that window open.
 4. Double-click **Join Sauerbraten**. The game connects to `127.0.0.1` (or `join_host` in `server.conf`) and adds the bots a couple of seconds after the map loads. A friend on the same network opens Sauerbraten and connects to this PC's address, for example `192.168.1.20`, with the game password.
 
-**Stop Sauerbraten** on the desktop stops the server. Closing the server window does the same.
+**Stop Sauerbraten** in `sauerbraten-server\` stops the server. Closing the server window does the same.
 
 Pass `-InstallPath "D:\Games\Sauerbraten"` only when the game should live somewhere other than `sauerbraten-server\game`. That is the only override.
 
@@ -162,4 +162,4 @@ Shellcheck and the config renderer were run. The Linux archive was unpacked and 
 
 The Windows installer was downloaded and its SHA-256 checked. 7-Zip identified it as NSIS and extracted `server.bat`. The full Windows tree was not unpacked here, and the silent NSIS install was not run.
 
-Windows PowerShell 5.1 was not available. PowerShell 7.7 parsed the scripts and ran the config renderer. The firewall rule, the desktop shortcuts, the systemd service, and a graphical client were not exercised, so bots were not watched spawning in a match. The bot steps above are from the 2020 source and from the generated `home-join.cfg`.
+Windows PowerShell 5.1 was not available. PowerShell 7.7 parsed the scripts and ran the config renderer. The firewall rule, the shortcut in `sauerbraten-server\`s, the systemd service, and a graphical client were not exercised, so bots were not watched spawning in a match. The bot steps above are from the 2020 source and from the generated `home-join.cfg`.

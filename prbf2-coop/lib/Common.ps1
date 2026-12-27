@@ -574,6 +574,12 @@ function Update-Prbf2ServerSettingsText {
         $Text = Set-Prbf2LineValue -Text $Text -Key 'GameServerSettings.setCoopBotDifficulty' -Value ([string]$Difficulty)
         $Text = Set-Prbf2LineValue -Text $Text -Key 'GameServerSettings.setTicketRatio' -Value ([string]$TicketRatio)
         $Text = Set-Prbf2LineValue -Text $Text -Key 'GameServerSettings.setSpawnTime' -Value ([string]$SpawnTime)
+        # Friendly fire off (0 percent team damage).
+        $Text = Set-Prbf2LineValue -Text $Text -Key 'GameServerSettings.setSoldierFriendlyFire' -Value '0'
+        $Text = Set-Prbf2LineValue -Text $Text -Key 'GameServerSettings.setVehicleFriendlyFire' -Value '0'
+        $Text = Set-Prbf2LineValue -Text $Text -Key 'GameServerSettings.setSoldierSplashFriendlyFire' -Value '0'
+        $Text = Set-Prbf2LineValue -Text $Text -Key 'GameServerSettings.setVehicleSplashFriendlyFire' -Value '0'
+        $Text = Set-Prbf2LineValue -Text $Text -Key 'GameServerSettings.setFriendlyFireWithMines' -Value '0'
         return $Text
     }
     $Text = Set-Prbf2LineValue -Text $Text -Key 'sv.maxPlayers' -Value ([string]$MaxPlayers)
@@ -582,6 +588,12 @@ function Update-Prbf2ServerSettingsText {
     $Text = Set-Prbf2LineValue -Text $Text -Key 'sv.coopBotDifficulty' -Value ([string]$Difficulty)
     $Text = Set-Prbf2LineValue -Text $Text -Key 'sv.ticketRatio' -Value ([string]$TicketRatio)
     $Text = Set-Prbf2LineValue -Text $Text -Key 'sv.spawnTime' -Value ([string]$SpawnTime)
+    # Friendly fire off (0 percent team damage).
+    $Text = Set-Prbf2LineValue -Text $Text -Key 'sv.soldierFriendlyFire' -Value '0'
+    $Text = Set-Prbf2LineValue -Text $Text -Key 'sv.vehicleFriendlyFire' -Value '0'
+    $Text = Set-Prbf2LineValue -Text $Text -Key 'sv.soldierSplashFriendlyFire' -Value '0'
+    $Text = Set-Prbf2LineValue -Text $Text -Key 'sv.vehicleSplashFriendlyFire' -Value '0'
+    $Text = Set-Prbf2LineValue -Text $Text -Key 'sv.friendlyFireWithMines' -Value '0'
     return $Text
 }
 

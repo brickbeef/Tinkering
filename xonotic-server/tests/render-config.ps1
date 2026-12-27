@@ -45,6 +45,7 @@ try {
     Assert-Has 'bot_prefix ""' $init 'home-server'
     Assert-Has 'sv_taunt 1' $init 'home-server'
     Assert-Has 'sv_autotaunt 1' $init 'home-server'
+    Assert-Has 'g_friendlyfire 0' $init 'home-server'
     Assert-Has 'Brick' $bots 'bots-live-lobby.txt'
     Assert-Has 'RailRat' $bots 'bots-live-lobby.txt'
     Assert-Has 'maxplayers 18' $init 'home-server'

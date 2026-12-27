@@ -8,7 +8,7 @@ No game files are stored in this folder. Setup downloads them.
 
 On Windows, double-click `windows\setup.cmd`. Type `YES` when it asks. The download is about 48 MB for Daggerfall Unity and about 145 MB for the game data. Setup extracts both into `daggerfall-unity\game`. It does not search the rest of the PC, and it does not need Administrator. The window stays open until you press a key. If it fails, the message names `%LOCALAPPDATA%\daggerfall-unity\setup.log`.
 
-Then double-click **Daggerfall Unity** on the desktop.
+Then double-click **Daggerfall Unity** in `daggerfall-unity\`.
 
 The first window is the DFU launcher, already on the play screen. Click Play. It does not ask you to browse for a Daggerfall folder. Resolution starts at the engine default, 1920x1080 fullscreen. Change that from the launcher if you need to.
 

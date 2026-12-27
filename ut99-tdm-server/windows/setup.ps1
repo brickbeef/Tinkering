@@ -1,5 +1,5 @@
 # Download UT99 GOTY when needed, apply the latest stable OldUnreal patch,
-# open the firewall for ucc.exe, and put start / stop / join icons on the desktop.
+# open the firewall for ucc.exe, and put start / stop / join shortcuts in the project folder.
 [CmdletBinding()]
 param(
     [string]$InstallPath,
@@ -294,7 +294,7 @@ function Install-UTShortcut {
         [string]$ScriptName,
         [string]$IconPath
     )
-    $desktop = [Environment]::GetFolderPath('Desktop')
+    $desktop = Split-Path -Parent $PSScriptRoot
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut((Join-Path $desktop "$Name.lnk"))
     $shortcut.TargetPath = 'powershell.exe'
@@ -378,7 +378,7 @@ if ($ShowPasswords -or (Get-UTLocalValue 'PASSWORDS_SHOWN') -ne '1') {
 
 Write-Host @"
 
-Desktop icons:
+Project-folder shortcuts:
   UT99 TDM Server   starts the dedicated server. Leave that window open.
   Stop UT99 TDM     stops it. Closing the server window also stops it.
   Join UT99 TDM     starts the game and joins this PC.
