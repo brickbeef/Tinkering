@@ -34,10 +34,10 @@ class SpaceHulkSquadHandler : EventHandler
 	const ORDER_HOLD = 1;
 	const ORDER_REGROUP = 2;
 
-	const FOLLOW_DRIFT = 280.0;
-	const CLOSE_THREAT = 320.0;
+	const FOLLOW_DRIFT = 260.0;
+	const CLOSE_THREAT = 512.0;
 	const STRANDED_DIST = 1024.0;
-	const STUCK_TICS = 140;
+	const STUCK_TICS = 30;
 	const REGEN_DELAY = 315;
 	const SCAN_INTERVAL = 8;
 
@@ -45,7 +45,7 @@ class SpaceHulkSquadHandler : EventHandler
 	const PACK_ALERT_RANGE = 512.0;
 	const CLOSE_ENGAGE = 192.0;
 	const ENEMY_SIGHT_RANGE = 768.0;
-	const STALL_TICS = 105;
+	const STALL_TICS = 32;
 	const RETARGET_GAP = 24;
 
 	const CHAT_GLOBAL = 70;
@@ -77,10 +77,12 @@ class SpaceHulkSquadHandler : EventHandler
 	int regroupUntil;
 	int lastChatterTic;
 	int lastContactTic;
+	int lastPackAlertTic;
 	int lastDownTic;
 	int lastFightTic;
 	int lastClearTic;
 	bool deployedThisMap;
+	bool gaveStartStimms;
 	bool spawnPending;
 	bool skirmishActive;
 	bool clearAnnounced;
@@ -96,6 +98,8 @@ class SpaceHulkSquadHandler : EventHandler
 	string feedText[3];
 	int feedTic[3];
 	bool playerDownHandled;
+	bool pendingTakeover;
+	int swapGraceUntil;
 
 	override void WorldLoaded(WorldEvent e)
 	{
@@ -103,10 +107,12 @@ class SpaceHulkSquadHandler : EventHandler
 		regroupUntil = 0;
 		lastChatterTic = -1;
 		lastContactTic = -1000;
+		lastPackAlertTic = -1000;
 		lastDownTic = -1000;
 		lastFightTic = -1000;
 		lastClearTic = -1000;
 		deployedThisMap = false;
+		gaveStartStimms = false;
 		spawnPending = true;
 		skirmishActive = false;
 		clearAnnounced = true;
@@ -114,12 +120,13 @@ class SpaceHulkSquadHandler : EventHandler
 		tracked.Clear();
 		enemies.Clear();
 		playerDownHandled = false;
+		pendingTakeover = false;
+		swapGraceUntil = -1;
 		if (!vox)
 		{
 			vox = new("SpaceHulkVox");
 		}
-		vox.busyUntil = 0;
-		vox.lastStartTic = -1000;
+		vox.Reset();
 		for (int f = 0; f < 3; f++)
 		{
 			feedText[f] = "";
@@ -128,6 +135,12 @@ class SpaceHulkSquadHandler : EventHandler
 		for (int i = 0; i < CAT_COUNT; i++)
 		{
 			catLastTic[i] = -1000;
+		}
+		ThinkerIterator preIt = ThinkerIterator.Create("TerminatorBase");
+		Actor preMate;
+		while (preMate = Actor(preIt.Next()))
+		{
+			SpaceHulkSafeTerminator.Stabilize(preMate);
 		}
 		TryDeploySquad();
 	}
@@ -139,14 +152,63 @@ class SpaceHulkSquadHandler : EventHandler
 			return;
 		}
 		Name cls = e.Replacee.GetClassName();
-		// Do not subclass/replace Terminator classes via CheckReplacement (causes frame-1 freeze in TerminatorBase); StabilizeSquadTargets handles far-target safety in WorldTick.
-
+		if (cls == 'Genestealer1')
+		{
+			return;
+		}
+		if (cls == 'Chainsaw' || cls == 'Shotgun' || cls == 'SuperShotgun' || cls == 'Chaingun'
+			|| cls == 'RocketLauncher' || cls == 'PlasmaRifle' || cls == 'BFG9000'
+			|| cls == 'Clip' || cls == 'ClipBox' || cls == 'Shell' || cls == 'ShellBox'
+			|| cls == 'RocketAmmo' || cls == 'RocketBox' || cls == 'Cell' || cls == 'CellPack'
+			|| cls == 'Backpack')
+		{
+			e.Replacement = 'SpaceHulkAmmoCache';
+			return;
+		}
+		if (cls == 'Stimpack' || cls == 'Medikit' || cls == 'Soulsphere' || cls == 'Megasphere')
+		{
+			e.Replacement = 'SpaceHulkMedicaePack';
+			return;
+		}
+		if (cls == 'Genestealer2')
+		{
+			e.Replacement = 'Genestealer1';
+			return;
+		}
 		Name brood = BroodReplacement(cls);
 		if (brood == 'None')
 		{
 			return;
 		}
-		e.Replacement = ApplySpitterPolicy(brood);
+		e.Replacement = brood;
+	}
+
+	override void WorldThingSpawned(WorldEvent e)
+	{
+		Actor mo = e.Thing;
+		if (!mo || mo.bDestroyed)
+		{
+			return;
+		}
+		if (mo.bIsMonster && !mo.bFriendly && !(mo is "PlayerPawn"))
+		{
+			// Prevent fuzzy/invisible monsters (e.g. Spectre leftovers or alpha glitches).
+			mo.bInvisible = false;
+			mo.bShadow = false;
+			mo.A_SetRenderStyle(1.0, STYLE_Normal);
+		}
+		if (mo is "GenestealerBase")
+		{
+			if (mo.CountInv("SpaceHulkGenestealerClaws") == 0) { mo.GiveInventory("SpaceHulkGenestealerClaws", 1); }
+			int chance = GetSpitterChance();
+			bool keepSpit = (chance >= 100) || (chance > 0 && random(1, 100) <= chance);
+			if (!keepSpit)
+			{
+				mo.MaxTargetRange = 1;
+				mo.MeleeThreshold = 999999;
+				mo.MinMissileChance = 256;
+			}
+		}
 	}
 
 	Name SafeTerminatorClass(Name cls)
@@ -164,7 +226,7 @@ class SpaceHulkSquadHandler : EventHandler
 	{
 		if (cls == 'Genestealer1' || cls == 'Genestealer2')
 		{
-			return cls;
+			return 'Genestealer1';
 		}
 		if (!IsDoom2HostileClass(cls))
 		{
@@ -172,7 +234,7 @@ class SpaceHulkSquadHandler : EventHandler
 		}
 		if (cls == 'ShotgunGuy' || cls == 'ChaingunGuy' || cls == 'Demon' || cls == 'Spectre' || cls == 'HellKnight' || cls == 'BaronOfHell' || cls == 'Arachnotron' || cls == 'Mancubus' || cls == 'Fatso')
 		{
-			return 'Genestealer2';
+			return 'Genestealer1';
 		}
 		return 'Genestealer1';
 	}
@@ -187,28 +249,7 @@ class SpaceHulkSquadHandler : EventHandler
 			|| cls == 'WolfensteinSS' || cls == 'WolfensteinSS Nazi' || cls == 'CommanderKeen';
 	}
 
-	Name ApplySpitterPolicy(Name brood)
-	{
-		int chance = GetSpitterChance();
-		bool keepSpit = false;
-		if (chance >= 100)
-		{
-			keepSpit = true;
-		}
-		else if (chance > 0 && random(1, 100) <= chance)
-		{
-			keepSpit = true;
-		}
-		if (keepSpit)
-		{
-			return brood;
-		}
-		if (brood == 'Genestealer2')
-		{
-			return 'SpaceHulkMeleeGenestealer2';
-		}
-		return 'SpaceHulkMeleeGenestealer1';
-	}
+
 
 	override void NetworkProcess(ConsoleEvent e)
 	{
@@ -234,6 +275,32 @@ class SpaceHulkSquadHandler : EventHandler
 			squadOrder = ORDER_REGROUP;
 			regroupUntil = level.time + 105;
 			BarkOrder("regroup");
+		}
+		else if (e.Name ~== "sh_medicae")
+		{
+			PlayerPawn mp = GetLivePlayer();
+			if (mp)
+			{
+				int maxHp = mp.SpawnHealth();
+				if (maxHp < 100) maxHp = 100;
+				if (mp.CountInv("SpaceHulkMedicaeCharge") <= 0)
+				{
+					PushFeed("[Medicae] No stimm charges remaining.");
+				}
+				else if (mp.health >= maxHp)
+				{
+					PushFeed("[Medicae] Vitals already at 100%.");
+				}
+				else
+				{
+					mp.TakeInventory("SpaceHulkMedicaeCharge", 1);
+					int nextHp = min(maxHp, mp.health + 40);
+					mp.health = nextHp;
+					if (mp.player) mp.player.health = nextHp;
+					mp.A_StartSound("misc/i_pkup", CHAN_ITEM);
+					PushFeed(String.Format("[Medicae] Narthecium stimm applied (+40 HP, %d left).", mp.CountInv("SpaceHulkMedicaeCharge")));
+				}
+			}
 		}
 	}
 
@@ -333,9 +400,50 @@ class SpaceHulkSquadHandler : EventHandler
 
 	override void WorldTick()
 	{
+		if (vox) { vox.Tick(); }
+		PlayerPawn p1Shield = GetPlayer1();
+		if (p1Shield && p1Shield.health > 0 && p1Shield.CountInv("SpaceHulkFriendlyFireShield") == 0) { p1Shield.GiveInventory("SpaceHulkFriendlyFireShield", 1); }
+		if (swapGraceUntil >= 0 && level.time >= swapGraceUntil)
+		{
+			swapGraceUntil = -1;
+			PlayerPawn gp = GetPlayer1();
+			if (gp)
+			{
+				gp.bInvulnerable = false;
+			}
+		}
+		if (pendingTakeover)
+		{
+			pendingTakeover = false;
+		swapGraceUntil = -1;
+			PlayerPawn pp = GetPlayer1();
+			if (pp && (pp.health <= 0 || (pp.player && pp.player.playerstate == PST_DEAD)))
+			{
+				if (!TryTakeoverSquadmate(pp) && !playerDownHandled)
+				{
+					playerDownHandled = true;
+					StandDownSquad();
+					PushFeed("[Squad] SQUAD WIPED");
+				}
+			}
+		}
+		if (!gaveStartStimms && players[0].mo && !players[0].mo.bDestroyed)
+		{
+			int curS = players[0].mo.CountInv("SpaceHulkMedicaeCharge");
+			if (curS < 3) { players[0].mo.GiveInventory("SpaceHulkMedicaeCharge", 3 - curS); }
+			gaveStartStimms = true;
+		}
 		if (spawnPending)
 		{
-			TryDeploySquad();
+			PlayerPawn p1Med = GetPlayer1();
+			if (p1Med && p1Med.CountInv("SpaceHulkMedicaeCharge") < 3) { p1Med.GiveInventory("SpaceHulkMedicaeCharge", 3 - p1Med.CountInv("SpaceHulkMedicaeCharge")); }
+			ThinkerIterator preIt = ThinkerIterator.Create("TerminatorBase");
+		Actor preMate;
+		while (preMate = Actor(preIt.Next()))
+		{
+			SpaceHulkSafeTerminator.Stabilize(preMate);
+		}
+		TryDeploySquad();
 		}
 
 		PlayerPawn player = GetPlayer1();
@@ -542,10 +650,6 @@ class SpaceHulkSquadHandler : EventHandler
 
 	void StabilizeSquadTargets(PlayerPawn player)
 	{
-		if (!player || player.health <= 0)
-		{
-			return;
-		}
 		for (int i = 0; i < tracked.Size(); i++)
 		{
 			SpaceHulkSquadTrack rec = tracked[i];
@@ -554,6 +658,23 @@ class SpaceHulkSquadHandler : EventHandler
 				continue;
 			}
 			SpaceHulkSafeTerminator.Stabilize(rec.mate);
+		}
+	}
+
+	void WakeIfIdle(Actor mo)
+	{
+		if (!mo || mo.bDestroyed || mo.health <= 0 || !mo.CurState)
+		{
+			return;
+		}
+		State sp = mo.ResolveState("Spawn");
+		State i2 = mo.ResolveState("Idle2");
+		State i3 = mo.ResolveState("Idle3");
+		if ((sp && mo.InStateSequence(mo.CurState, sp))
+			|| (i2 && mo.InStateSequence(mo.CurState, i2))
+			|| (i3 && mo.InStateSequence(mo.CurState, i3)))
+		{
+			mo.SetStateLabel("See");
 		}
 	}
 
@@ -591,7 +712,7 @@ class SpaceHulkSquadHandler : EventHandler
 				if (!HasCloseThreat(mate, player))
 				{
 					mate.target = player;
-					mate.SetStateLabel("See");
+					WakeIfIdle(mate);
 				}
 			}
 			return;
@@ -600,7 +721,7 @@ class SpaceHulkSquadHandler : EventHandler
 		if (!combat && dist > FOLLOW_DRIFT)
 		{
 			mate.target = player;
-			mate.SetStateLabel("See");
+			WakeIfIdle(mate);
 		}
 	}
 
@@ -624,17 +745,59 @@ class SpaceHulkSquadHandler : EventHandler
 		}
 
 		double dist = mate.Distance3D(player);
+		bool hasTarget = HasCombatTarget(mate);
+		bool seesTarget = hasTarget && mate.target && mate.CheckSight(mate.target);
+
+		// First try nudging around corners/outcroppings when stuck (even in combat if target is around a corner)
+		if (rec.stillTics >= STUCK_TICS && !seesTarget)
+		{
+			if (TryNudgeAroundCorner(mate))
+			{
+				rec.stillTics = 15;
+				rec.lastPos = mate.pos;
+				WakeIfIdle(mate);
+				return;
+			}
+		}
+
 		bool stranded = dist > STRANDED_DIST && !mate.CheckSight(player);
-		bool stuckFollow = rec.stillTics >= STUCK_TICS && dist > 160 && !HasCombatTarget(mate);
-		if (stranded || stuckFollow)
+		bool stuckHard = rec.stillTics >= 55 && dist > 110 && !seesTarget;
+		if (stranded || stuckHard)
 		{
 			if (RelocateNearPlayer(mate, player, 0))
 			{
 				rec.stillTics = 0;
 				rec.lastPos = mate.pos;
-				mate.target = player;
+				Actor visThreat = FindClosestThreat(mate, player, true);
+				if (visThreat) { mate.target = visThreat; } else { mate.target = player; }
+				WakeIfIdle(mate);
 			}
 		}
+	}
+
+	bool TryNudgeAroundCorner(Actor mo)
+	{
+		if (!mo || mo.bDestroyed || mo.health <= 0)
+		{
+			return false;
+		}
+		double baseAng = mo.target ? mo.AngleTo(mo.target) : mo.angle;
+		static const double offsets[] = { 55.0, -55.0, 95.0, -95.0, 135.0, -135.0 };
+		int start = random(0, 1);
+		for (int i = 0; i < 6; i++)
+		{
+			int idx = (i + start) % 6;
+			double ang = baseAng + offsets[idx];
+			Vector2 dest = mo.pos.xy + (cos(ang) * 32.0, sin(ang) * 32.0);
+			if (mo.TryMove(dest, true))
+			{
+				mo.angle = ang;
+				mo.vel.x += cos(ang) * 4.0;
+				mo.vel.y += sin(ang) * 4.0;
+				return true;
+			}
+		}
+		return false;
 	}
 
 	void UpdateFriendlyFireGuard(Actor mate, PlayerPawn player)
@@ -724,18 +887,40 @@ class SpaceHulkSquadHandler : EventHandler
 			{
 				continue;
 			}
-			bool close = mate.Distance3D(threat) < CLOSE_THREAT || player.Distance3D(threat) < CLOSE_THREAT;
-			if (!close)
+			double dMate = mate.Distance3D(threat);
+			double dPlayer = player.Distance3D(threat);
+			bool hasSight = mate.CheckSight(threat);
+			bool engage = (hasSight && dMate <= 1280.0) || dMate < CLOSE_THREAT || dPlayer < CLOSE_THREAT;
+			if (!engage)
 			{
 				continue;
 			}
 			if (mate.target != threat)
 			{
 				mate.target = threat;
+				WakeIfIdle(mate);
 				if (level.time - lastContactTic >= 175)
 				{
 					lastContactTic = level.time;
 					BarkContact(rec, threat);
+				}
+			}
+			// If Terminator has clear LOS and isn't already firing/meleeing/in pain, open fire!
+			if (hasSight && dMate <= 1024.0 && mate.CurState)
+			{
+				State st = mate.CurState;
+				State ms = mate.ResolveState("Missile");
+				State mw = mate.ResolveState("MissileWalk");
+				State ml = mate.ResolveState("Melee");
+				State pn = mate.ResolveState("Pain");
+				bool busy = (ms && mate.InStateSequence(st, ms))
+					|| (mw && mate.InStateSequence(st, mw))
+					|| (ml && mate.InStateSequence(st, ml))
+					|| (pn && mate.InStateSequence(st, pn));
+				if (!busy && ms && dMate > 64.0)
+				{
+					mate.A_FaceTarget();
+					mate.SetState(ms);
 				}
 			}
 		}
@@ -1014,14 +1199,101 @@ class SpaceHulkSquadHandler : EventHandler
 		}
 	}
 
+	bool TryTakeoverSquadmate(PlayerPawn deadPlayer)
+	{
+		if (!deadPlayer || !deadPlayer.player)
+		{
+			return false;
+		}
+		int bestIdx = -1;
+		int bestHp = -1;
+		for (int i = 0; i < tracked.Size(); i++)
+		{
+			SpaceHulkSquadTrack rec = tracked[i];
+			if (!rec || !rec.mate || rec.mate.bDestroyed || rec.mate.health <= 0)
+			{
+				continue;
+			}
+			if (rec.mate.health > bestHp)
+			{
+				bestHp = rec.mate.health;
+				bestIdx = i;
+			}
+		}
+		if (bestIdx < 0)
+		{
+			return false;
+		}
+
+		SpaceHulkSquadTrack pick = tracked[bestIdx];
+		Actor bro = pick.mate;
+		Vector3 dest = bro.pos;
+		double ang = bro.angle;
+		int maxHp = deadPlayer.SpawnHealth();
+		if (maxHp < 100) maxHp = 100;
+		int newHp = clamp(bro.health, 50, maxHp);
+		string name = pick.callsign ? pick.callsign : "Brother";
+
+		// Remove the AI brother and transfer Player 1 into his position and health.
+		pick.mate = null;
+		tracked.Delete(bestIdx);
+		bro.Destroy();
+
+		deadPlayer.player.Resurrect();
+		deadPlayer.bInvulnerable = false;
+		deadPlayer.bShootable = true;
+		deadPlayer.bSolid = true;
+		deadPlayer.bCorpse = false;
+		deadPlayer.bBuddha = false;
+		deadPlayer.bNoDamage = false;
+		deadPlayer.player.cheats &= ~(CF_GODMODE | CF_GODMODE2 | CF_BUDDHA | CF_BUDDHA2 | CF_TOTALLYFROZEN);
+		deadPlayer.player.playerstate = PST_LIVE;
+		deadPlayer.height = deadPlayer.Default.height;
+		deadPlayer.SetOrigin(dest, false);
+		deadPlayer.angle = ang;
+		deadPlayer.vel = (0, 0, 0);
+		deadPlayer.health = newHp;
+		deadPlayer.player.health = newHp;
+		deadPlayer.A_ChangeLinkFlags(0, 0);
+		swapGraceUntil = -1;
+		playerDownHandled = false;
+		pendingTakeover = false;
+
+		PushFeed(String.Format("[Squad] Terminator down! Assuming control of %s.", name));
+		if (vox)
+		{
+			vox.PlayBurst("sergeant", 4);
+		}
+		return true;
+	}
+
+	bool HasLivingSquadmate()
+	{
+		for (int i = 0; i < tracked.Size(); i++)
+		{
+			SpaceHulkSquadTrack rec = tracked[i];
+			if (rec && rec.mate && !rec.mate.bDestroyed && rec.mate.health > 0)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	void HandlePlayerDown(Actor corpse)
 	{
 		SilenceDeathOverlay(corpse);
+		if (HasLivingSquadmate())
+		{
+			// Defer Resurrect() to next WorldTick so we never mutate PlayerInfo inside AActor::Die().
+			pendingTakeover = true;
+			return;
+		}
 		if (!playerDownHandled)
 		{
 			playerDownHandled = true;
 			StandDownSquad();
-			PushFeed("[Squad] TERMINATOR DOWN");
+			PushFeed("[Squad] SQUAD WIPED");
 			if (vox)
 			{
 				vox.PlayBurst("sergeant", 3);
@@ -1150,16 +1422,17 @@ class SpaceHulkSquadHandler : EventHandler
 
 	Actor SpawnNearPlayer(string cls, PlayerPawn player, int index)
 	{
-		Name spawnCls = SafeTerminatorClass(cls);
-		if (spawnCls == 'None')
-		{
-			spawnCls = cls;
-		}
-		Actor mate = Actor.Spawn(spawnCls, player.pos);
+		Actor mate = Actor.Spawn(cls, player.pos);
 		if (!mate)
 		{
 			return null;
 		}
+		CharacterBase cb = CharacterBase(mate);
+		if (cb)
+		{
+			cb.farFriendlyTargetSwitchChance = 256.0;
+		}
+		mate.target = player;
 		if (!RelocateNearPlayer(mate, player, index))
 		{
 			if (!mate.TestMobjLocation())
@@ -1395,6 +1668,18 @@ class SpaceHulkSquadHandler : EventHandler
 			AssignEnemyTarget(rec, alt);
 			rec.stallTics = 0;
 			rec.lastSightTic = level.time;
+			return;
+		}
+
+		// Actively sidestep around pillars/corners/doorways instead of humping walls
+		if (stalled)
+		{
+			if (TryNudgeAroundCorner(foe))
+			{
+				rec.stallTics = 12;
+				rec.lastPos = foe.pos;
+				WakeIfIdle(foe);
+			}
 		}
 	}
 
@@ -1514,7 +1799,7 @@ class SpaceHulkSquadHandler : EventHandler
 		foe.bAmbush = false;
 		foe.reactiontime = 0;
 		foe.threshold = 0;
-		foe.SetStateLabel("See");
+		WakeIfIdle(foe);
 		rec.lastTarget = threat;
 		rec.lastRetargetTic = level.time;
 		rec.alerted = true;
@@ -1527,6 +1812,11 @@ class SpaceHulkSquadHandler : EventHandler
 		{
 			return;
 		}
+		if (level.time - lastPackAlertTic < 15)
+		{
+			return;
+		}
+		lastPackAlertTic = level.time;
 		if (!threat || threat.health <= 0)
 		{
 			threat = source.target;
@@ -1558,17 +1848,17 @@ class SpaceHulkSquadHandler : EventHandler
 		else if (!IsSquadThreat(source.target))
 		{
 			source.target = threat;
-			source.SetStateLabel("See");
+			WakeIfIdle(source);
 		}
 
-		ThinkerIterator it = ThinkerIterator.Create("Actor");
-		Actor mo;
-		while (mo = Actor(it.Next()))
+		for (int ei = 0; ei < enemies.Size(); ei++)
 		{
-			if (!IsHostileMonster(mo) || mo == source)
+			SpaceHulkEnemyTrack er = enemies[ei];
+			if (!er || !er.foe || er.foe.bDestroyed || er.foe == source || !IsHostileMonster(er.foe))
 			{
 				continue;
 			}
+			Actor mo = er.foe;
 			if (source.Distance3D(mo) > PACK_ALERT_RANGE)
 			{
 				continue;
@@ -1593,7 +1883,7 @@ class SpaceHulkSquadHandler : EventHandler
 			{
 				mo.target = pick;
 				mo.bAmbush = false;
-				mo.SetStateLabel("See");
+				WakeIfIdle(mo);
 			}
 		}
 		NoteCombat();

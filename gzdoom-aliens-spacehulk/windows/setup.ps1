@@ -1,6 +1,6 @@
 # Download GZDoom, Freedoom Phase 2, the two total conversions, and the
 # extra map packs, then put Aliens Eradication and Space Hulk Deathwing
-# TC icons on the desktop.
+# TC shortcuts in the project folder.
 [CmdletBinding()]
 param(
     [string]$InstallPath,
@@ -82,7 +82,7 @@ function Install-GzdShortcut {
         [string]$IconPath,
         [string]$ExtraArgs = ''
     )
-    $desktop = [Environment]::GetFolderPath('Desktop')
+    $desktop = Split-Path -Parent $PSScriptRoot
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut((Join-Path $desktop "$Name.lnk"))
     $shortcut.TargetPath = 'powershell.exe'
@@ -383,7 +383,7 @@ Install-GzdShortcut -Name 'Space Hulk - Random Mission' -ScriptName 'launch-spac
 
 Write-Host @"
 
-Desktop icons:
+Project-folder shortcuts:
   Aliens Eradication         starts the Eradication campaign on Freedoom Phase 2.
   Space Hulk Deathwing TC    opens on the main menu so you can pick a Terminator class.
   Space Hulk - Random Mission  generates a new Obsidian map and warps to MAP01.

@@ -796,6 +796,9 @@ function Get-GzdLaunchArgs {
     $args.Add('+set')
     $args.Add('r_dynlights')
     $args.Add('1')
+    $args.Add('+set')
+    $args.Add('snd_efx')
+    $args.Add('0')
     if ($plan.Warp) {
         $args.Add('+map')
         $args.Add($plan.Warp)
@@ -917,4 +920,11 @@ function Invoke-GzdGenerateHulk {
         throw "Obsidian did not write $wad or $pk3"
     }
     return $written
+}
+
+function Get-GzdSpaceHulkExe {
+    param([string]$GameDir)
+    $uz = Join-Path (Join-Path $GameDir 'uzdoom') 'uzdoom.exe'
+    if (Test-Path -LiteralPath $uz) { return $uz }
+    return (Get-GzdEngineExe $GameDir)
 }

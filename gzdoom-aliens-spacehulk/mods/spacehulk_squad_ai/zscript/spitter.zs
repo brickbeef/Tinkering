@@ -1,27 +1,8 @@
-// Space Hulk has no separate spitter class. Genestealer1 and Genestealer2
-// both inherit GenestealerBase, whose Missile state calls SpitAttack().
-// These melee variants keep the same sprites and map identity family, but
-// send Missile into the existing melee chain.
-
-class SpaceHulkMeleeGenestealer1 : Genestealer1
-{
-	States
-	{
-		Missile:
-			TNT1 A 0;
-			Goto Melee;
-	}
-}
-
-class SpaceHulkMeleeGenestealer2 : Genestealer2
-{
-	States
-	{
-		Missile:
-			TNT1 A 0;
-			Goto Melee;
-	}
-}
+// Spitter throttling is applied directly on Genestealer1/Genestealer2 instances
+// in SpaceHulkSquadHandler.WorldThingSpawned (via MaxTargetRange/MeleeThreshold)
+// rather than subclassing Genestealer1/2, because GenestealerBase.SpawnGibs()
+// derives gib class names from GetClassName() and overriding Missile on a
+// subclass caused native engine hangs.
 
 class SpaceHulkExtractBeacon : Actor
 {

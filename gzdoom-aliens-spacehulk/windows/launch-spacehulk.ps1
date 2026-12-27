@@ -1,7 +1,7 @@
 # Launch Space Hulk: Deathwing TC with Freedoom Phase 2.
 [CmdletBinding()]
 param(
-    [ValidateSet('testhulk', 'freedoom2', 'oatb', 'd2twid', 'doomedinspace', 'sargasso')]
+    [ValidateSet('testhulk', 'generated', 'freedoom2', 'oatb', 'd2twid', 'doomedinspace', 'sargasso')]
     [string]$MapPack = 'testhulk',
     [switch]$NoNashGore,
     [switch]$DarkDoomZ,
@@ -16,7 +16,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib\Common.ps1')
 
 $install = Get-GzdSavedInstall
-$exe = Get-GzdEngineExe $install
+$exe = Get-GzdSpaceHulkExe $install
 if (-not $exe) {
     throw "GZDoom is not installed at $install. Run windows\setup.ps1."
 }
@@ -50,4 +50,5 @@ $quoted = foreach ($item in $launchArgs) {
     if ($item -match '\s') { '"' + $item + '"' } else { $item }
 }
 Write-GzdLog "Starting Space Hulk: Deathwing TC ($MapPack)"
-Start-Process -FilePath $exe -WorkingDirectory $install -ArgumentList ($quoted -join ' ') | Out-Null
+$workDir = Split-Path -Parent $exe
+Start-Process -FilePath $exe -WorkingDirectory $workDir -ArgumentList ($quoted -join ' ') | Out-Null

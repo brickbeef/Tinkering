@@ -31,6 +31,14 @@ class SpaceHulkHudHandler : EventHandler
 	double playerAngle;
 	int lastScanTic;
 	double nearestHostile;
+	int playerHealth;
+	int playerMaxHealth;
+	int playerArmor;
+	int playerAmmo1;
+	int playerAmmo2;
+	int playerMagMax;
+	string playerWeapon;
+	int playerStimms;
 
 	override void WorldLoaded(WorldEvent e)
 	{
@@ -47,6 +55,13 @@ class SpaceHulkHudHandler : EventHandler
 		havePlayer = false;
 		lastScanTic = -1000;
 		nearestHostile = -1;
+		playerHealth = 100;
+		playerMaxHealth = 100;
+		playerArmor = 0;
+		playerAmmo1 = -1;
+		playerAmmo2 = -1;
+		playerWeapon = "";
+		playerStimms = 0;
 	}
 
 	bool ReadHudCVar()
@@ -79,6 +94,46 @@ class SpaceHulkHudHandler : EventHandler
 			playerX = player.pos.x;
 			playerY = player.pos.y;
 			playerAngle = player.angle;
+			playerHealth = max(0, player.health);
+			playerMaxHealth = player.SpawnHealth();
+			if (playerMaxHealth < 100) playerMaxHealth = 100;
+			BasicArmor ba = BasicArmor(player.FindInventory("BasicArmor"));
+			playerArmor = ba ? max(0, ba.Amount) : 0;
+			playerAmmo1 = -1;
+			playerAmmo2 = -1;
+			playerMagMax = 0;
+			playerWeapon = "";
+			playerStimms = player.CountInv("SpaceHulkMedicaeCharge");
+			if (player.player && player.player.ReadyWeapon)
+			{
+				Weapon w = player.player.ReadyWeapon;
+				Name wCls = w.GetClassName();
+				playerWeapon = w.GetTag();
+				if (!playerWeapon || playerWeapon.Length() == 0)
+				{
+					playerWeapon = wCls;
+				}
+				if (wCls == 'Stormbolter')
+				{
+					playerAmmo1 = player.CountInv("StormbolterAmmo");
+					playerMagMax = 40;
+				}
+				else if (wCls == 'AssaultCannon')
+				{
+					playerAmmo1 = player.CountInv("AssaultCannonAmmo");
+					playerMagMax = 200;
+				}
+				else if (wCls == 'HeavyFlamer')
+				{
+					playerAmmo1 = player.CountInv("HeavyFlamerAmmo");
+					playerMagMax = 300;
+				}
+				else if (w.Ammo1)
+				{
+					playerAmmo1 = w.Ammo1.Amount;
+					playerMagMax = w.Ammo1.MaxAmount;
+				}
+			}
 			if (player.health > 0 && !(player.player && player.player.playerstate == PST_DEAD))
 			{
 				playerDown = false;
@@ -241,7 +296,7 @@ class SpaceHulkHudHandler : EventHandler
 	string GuidanceText(PlayerPawn player, Vector3 dest, double dist)
 	{
 		int meters = int(dist / UNIT_METERS + 0.5);
-		double worldAng = atan2(dest.y - player.pos.y, dest.x - player.pos.x) * (180.0 / 3.14159265);
+		double worldAng = atan2(dest.y - player.pos.y, dest.x - player.pos.x);
 		double rel = Actor.deltaangle(player.angle, worldAng);
 		if (abs(rel) <= 25) return String.Format("GOLD MARKER  ^  %dm AHEAD", meters);
 		if (abs(rel) >= 140) return String.Format("TURN AROUND  v  %dm", meters);
@@ -278,7 +333,7 @@ class SpaceHulkHudHandler : EventHandler
 		if (playerDown)
 		{
 			DimBox(220, 326, 840, 44, 0x000000, 0.78, sx, sy);
-			DrawHudTextCentered(fnt, Font.CR_RED, 640, 340, "TERMINATOR DOWN  -  PRESS USE (E/SPACE) TO RESTART OR ESC FOR MENU");
+			DrawHudTextCentered(fnt, Font.CR_RED, 640, 340, "SQUAD WIPED  -  PRESS USE (E/SPACE) TO RESTART OR ESC FOR MENU");
 		}
 		if (!hudOn)
 		{
@@ -327,6 +382,7 @@ class SpaceHulkHudHandler : EventHandler
 		if (havePlayer)
 		{
 			DrawTracker(sx, sy, fnt);
+			DrawPlayerVitals(sx, sy, fnt);
 		}
 
 		if (feedCount > 0)
@@ -343,6 +399,72 @@ class SpaceHulkHudHandler : EventHandler
 		}
 	}
 
+	ui void DrawScaledText(Font fnt, int color, int vx, int vy, string text, double sx, double sy)
+	{
+		Screen.DrawText(fnt, color, int(vx * sx), int(vy * sy), text,
+			DTA_ScaleX, sx * 1.35, DTA_ScaleY, sy * 1.35);
+	}
+
+	ui void DrawPlayerVitals(double sx, double sy, Font fnt)
+	{
+		int bx = 876;
+		int by = 532;
+		int bw = 388;
+		int bh = 172;
+		// Solid dark frame + bright top accent border
+		DimBox(bx, by, bw, bh, 0x05080D, 0.88, sx, sy);
+		DimBox(bx, by, bw, 3, 0x44CCFF, 0.98, sx, sy);
+		DimBox(bx, by + bh - 2, bw, 2, 0x224455, 0.90, sx, sy);
+
+		// HP row + thick bar
+		int hpPct = (playerHealth * 100) / max(1, playerMaxHealth);
+		int hpClamp = clamp(hpPct, 0, 100);
+		int hpColor = 0x33DD66;
+		int hpTint = Font.CR_GREEN;
+		if (hpClamp <= 35) { hpColor = 0xEE3333; hpTint = Font.CR_RED; }
+		else if (hpClamp <= 65) { hpColor = 0xF0C040; hpTint = Font.CR_GOLD; }
+
+		DrawScaledText(fnt, hpTint, bx + 14, by + 14, String.Format("HP  %d / %d", playerHealth, playerMaxHealth), sx, sy);
+		int barX = bx + 196;
+		int barW = 176;
+		DimBox(barX, by + 16, barW, 18, 0x182028, 0.95, sx, sy);
+		int hpW = (barW * hpClamp) / 100;
+		if (hpW > 0) DimBox(barX, by + 16, hpW, 18, hpColor, 0.98, sx, sy);
+
+		// Armor row + thick bar
+		int armClamp = clamp(playerArmor, 0, 200);
+		DrawScaledText(fnt, Font.CR_LIGHTBLUE, bx + 14, by + 48, String.Format("ARMOR  %d", playerArmor), sx, sy);
+		DimBox(barX, by + 50, barW, 18, 0x182028, 0.95, sx, sy);
+		int armW = (barW * armClamp) / 200;
+		if (armW > 0) DimBox(barX, by + 50, armW, 18, 0x33AAFF, 0.98, sx, sy);
+
+		// Divider
+		DimBox(bx + 14, by + 82, bw - 28, 1, 0x335566, 0.70, sx, sy);
+
+		// Weapon + Mag / INF readout
+		string wLine = playerWeapon;
+		if (wLine.Length() > 16) wLine = wLine.Left(16);
+		DrawScaledText(fnt, Font.CR_GOLD, bx + 14, by + 94, wLine, sx, sy);
+
+		string ammoLine = "MELEE";
+		int ammoTint = Font.CR_WHITE;
+		if (playerAmmo1 >= 0 && playerMagMax > 0)
+		{
+			ammoLine = String.Format("MAG %d/%d  INF", playerAmmo1, playerMagMax);
+			if (playerAmmo1 <= playerMagMax / 4) ammoTint = Font.CR_RED;
+			else ammoTint = Font.CR_YELLOW;
+		}
+		else if (playerAmmo1 >= 0)
+		{
+			ammoLine = String.Format("AMMO %d  INF", playerAmmo1);
+			ammoTint = Font.CR_YELLOW;
+		}
+		DrawScaledText(fnt, ammoTint, bx + 196, by + 94, ammoLine, sx, sy);
+
+		// Medicae Stimm row
+		int stimmTint = playerStimms > 0 ? Font.CR_GREEN : Font.CR_DARKGRAY;
+		DrawScaledText(fnt, stimmTint, bx + 14, by + 132, String.Format("[K] MEDICAE STIMM  x%d", playerStimms), sx, sy);
+	}
 	ui void DrawTracker(double sx, double sy, Font fnt)
 	{
 		int radar = 82;
@@ -406,7 +528,7 @@ class SpaceHulkHudHandler : EventHandler
 			dist = RADAR_RANGE;
 			clamped = true;
 		}
-		double worldAng = atan2(dy, dx) * (180.0 / 3.14159265);
+		double worldAng = atan2(dy, dx);
 		// Doom angles increase counter-clockwise. deltaangle > 0 is to the player's left.
 		double rel = Actor.deltaangle(playerAngle, worldAng);
 		double plot = radar / RADAR_RANGE;

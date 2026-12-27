@@ -1,10 +1,6 @@
 -- Space Hulk procedural run for Obsidian v20.
--- Doom II / Freedoom Phase 2, ZDoom port, techbase corridors.
--- Small indoor map, cramped hallways, no outdoors, good monster density.
--- Batch: obsidian.exe --batch spacehulk_run.wad --load obsidian-spacehulk.txt
--- Obsidian v20 writes spacehulk_run.pk3 for this ZDoom Doom II config. Launch
--- accepts either spacehulk_run.wad or spacehulk_run.pk3.
--- Optional seed: append seed=<int> on the command line. Config seeds need --keep.
+-- Doom II / Freedoom Phase 2, ZDoom port, Terminator-scale techbase bays.
+-- Wide rooms, high ceilings, minimal corridor clutter, zero outdoors.
 
 engine = idtech_1
 game = doom2
@@ -20,16 +16,21 @@ items = normal
 outdoors = none
 caves = none
 liquids = none
-hallways = heaps
-big_rooms = few
+room_size_multiplier = 2
+room_area_multiplier = 0.5
+room_size_consistency = bounded
+room_heights = tall
+big_rooms = heaps
+sub_rooms = none
+hallways = rare
 parks = none
 teleporters = none
-traps = few
-cages = few
+traps = none
+cages = none
 secrets = few
 ambushes = some
-doors = some
-windows = few
+doors = few
+windows = none
 switches = some
 keys = few
 darkness = none
