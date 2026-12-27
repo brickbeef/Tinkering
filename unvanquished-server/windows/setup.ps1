@@ -1,6 +1,6 @@
 # Download the official Unvanquished universal zip, configure a private
 # LAN bot server, open the firewall for the game port, and put start /
-# stop / join icons on the desktop.
+# stop / join shortcuts in the project folder.
 [CmdletBinding()]
 param(
     [string]$InstallPath,
@@ -195,7 +195,7 @@ function Install-UnvShortcut {
         [string]$ScriptName,
         [string]$IconPath
     )
-    $desktop = [Environment]::GetFolderPath('Desktop')
+    $desktop = Split-Path -Parent $PSScriptRoot
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut((Join-Path $desktop "$Name.lnk"))
     $shortcut.TargetPath = 'powershell.exe'
@@ -271,7 +271,7 @@ if ($ShowPasswords -or (Get-UnvLocalValue 'PASSWORDS_SHOWN') -ne '1') {
 $port = Get-UnvServerValue 'port' '27960'
 Write-Host @"
 
-Desktop icons:
+Project-folder shortcuts:
   Unvanquished Server   starts the dedicated server. Leave that window open.
   Stop Unvanquished     stops it. Closing the server window also stops it.
   Join Unvanquished     starts the game and connects to $(Get-UnvServerValue 'join_host' '127.0.0.1'):$port.

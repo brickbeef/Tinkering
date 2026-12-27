@@ -1,6 +1,149 @@
-// Mixed-squad builder. Stock build.bt plus the home-server chatter.
+// Mixed-squad builder. Stock build.bt plus rebuild priority, repair, survival, and chatter.
 selector
 {
- behavior chatter
- behavior build
+	behavior chatter
+
+	behavior subroutine_unstick
+
+	// Attacked while building: human builders with a ckit run, others fight through stock logic.
+	sequence
+	{
+		condition team == TEAM_HUMANS
+		condition alertedToEnemy
+		condition haveWeapon( WP_HBUILD )
+		condition percentHealth( E_SELF ) < 0.55
+		action flee
+	}
+
+	// Replace a missing core first.
+	sequence
+	{
+		condition team == TEAM_HUMANS
+		condition numOurBuildings( E_H_REACTOR ) == 0
+		condition cvar( "g_bot_buildHumans" )
+		selector
+		{
+			behavior subroutine_become_builder_humans
+			decorator return( STATUS_FAILURE )
+			{
+				action buildNowChosenBuildable
+			}
+			action roam
+		}
+	}
+	sequence
+	{
+		condition team == TEAM_ALIENS
+		condition numOurBuildings( E_A_OVERMIND ) == 0
+		condition cvar( "g_bot_buildAliens" )
+		selector
+		{
+			behavior subroutine_become_builder_aliens
+			decorator return( STATUS_FAILURE )
+			{
+				action buildNowChosenBuildable
+			}
+			action roam
+		}
+	}
+
+	// Replace missing spawns.
+	sequence
+	{
+		condition team == TEAM_HUMANS
+		condition numOurBuildings( E_H_SPAWN ) == 0
+		condition cvar( "g_bot_buildHumans" )
+		condition usableBuildPoints >= chosenBuildableCost
+		selector
+		{
+			behavior subroutine_become_builder_humans
+			condition distanceTo( E_H_REACTOR ) <= 700 || distanceTo( E_H_REACTOR ) > 999999
+			{
+				decorator return( STATUS_FAILURE )
+				{
+					action buildNowChosenBuildable
+				}
+			}
+			action roamInRadius( E_H_REACTOR, 700 )
+			action roam
+		}
+	}
+	sequence
+	{
+		condition team == TEAM_ALIENS
+		condition numOurBuildings( E_A_SPAWN ) == 0
+		condition cvar( "g_bot_buildAliens" )
+		condition usableBuildPoints >= chosenBuildableCost
+		selector
+		{
+			behavior subroutine_become_builder_aliens
+			condition distanceTo( E_A_OVERMIND ) <= 700 || distanceTo( E_A_OVERMIND ) > 999999
+			{
+				decorator return( STATUS_FAILURE )
+				{
+					action buildNowChosenBuildable
+				}
+			}
+			action roamInRadius( E_A_OVERMIND, 700 )
+			action roam
+		}
+	}
+
+	// Repair damaged human structures, including the reactor.
+	sequence
+	{
+		condition team == TEAM_HUMANS
+		condition buildingIsDamaged
+		condition percentHealth( E_DAMAGEDBUILDING ) < 0.95
+		selector
+		{
+			condition !haveWeapon( WP_HBUILD )
+			{
+				sequence
+				{
+					decorator return( STATUS_SUCCESS )
+					{
+						action equip
+					}
+					action buyPrimary( WP_HBUILD )
+				}
+			}
+			action repair
+		}
+	}
+
+	condition team == TEAM_ALIENS
+	{
+		behavior subroutine_extinguish_fire
+	}
+
+	// Defend the core if it is under attack and the builder is not busy repairing.
+	condition team == TEAM_HUMANS
+		&& numOurBuildings( E_H_REACTOR ) > 0
+		&& percentHealth( E_H_REACTOR ) < 0.95
+		&& alertedToEnemy
+	{
+		action fight
+	}
+	condition team == TEAM_ALIENS
+		&& numOurBuildings( E_A_OVERMIND ) > 0
+		&& percentHealth( E_A_OVERMIND ) < 0.95
+		&& alertedToEnemy
+	{
+		action fight
+	}
+
+	sequence
+	{
+		condition team == TEAM_HUMANS
+		condition haveWeapon( WP_LAS_GUN ) || haveWeapon( WP_PULSE_RIFLE ) || haveWeapon( WP_LUCIFER_CANNON )
+		condition percentAmmoClip < 0.25
+		selector
+		{
+			action moveTo( E_H_REACTOR, 250 )
+			action moveTo( E_H_ARMOURY )
+		}
+	}
+
+	behavior build
 }

@@ -20,6 +20,7 @@ if (Test-Path -LiteralPath $pidFile) {
     $old = (Get-Content -LiteralPath $pidFile -TotalCount 1).Trim()
     if ($old -and (Get-Process -Id $old -ErrorAction SilentlyContinue)) {
         Write-UnvLog "The server is already running (pid $old)."
+        Start-UnvBotVoice
         return
     }
 }
@@ -49,6 +50,7 @@ Write-UnvLog "Starting $exe"
 Write-UnvLog 'Bots fill Humans and Aliens after the first map loads.'
 $process = Start-Process -FilePath $exe -WorkingDirectory $install -ArgumentList $launchArgs -PassThru -NoNewWindow
 Set-Content -LiteralPath $pidFile -Value $process.Id -Encoding ascii
+Start-UnvBotVoice
 try {
     Wait-Process -Id $process.Id
 }

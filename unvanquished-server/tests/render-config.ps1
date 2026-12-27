@@ -41,6 +41,7 @@ try {
     $bt = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\game\bots\default.bt'))
     $orders = [System.IO.File]::ReadAllText((Join-Path $game 'home-client\config\bot-orders.cfg'))
     $attack = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\game\bots\home_attack.bt'))
+    $chatter = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\game\bots\chatter.bt'))
 
     function Assert-Has([string]$Needle, [string]$Haystack, [string]$Label) {
         if (-not $Haystack.Contains($Needle)) { throw "missing [$Needle] in $Label" }
@@ -86,16 +87,57 @@ try {
     Assert-Has 'bot fill 8 humans 6' $rotation 'maprotation'
     Assert-Has 'bot fill 8 aliens 6' $rotation 'maprotation'
     Assert-Lacks 'karith' $rotation 'maprotation without packages'
-    Assert-Has 'action say(' $bt 'default.bt'
-    Assert-Has 'SAY_TEAM' $bt 'default.bt'
+    Assert-Has 'behavior chatter' $bt 'default.bt'
+    Assert-Has 'action say(' $chatter 'chatter.bt'
+    Assert-Has 'SAY_TEAM' $chatter 'chatter.bt'
     Assert-Has 'subroutine_fight_or_flight_humans' $bt 'default.bt'
     Assert-Has 'behavior attack' $attack 'home_attack.bt'
+    Assert-Has 'set g_bot_buildHumans 1' $init 'server.cfg'
+    Assert-Has 'set g_bot_buildAliens 1' $init 'server.cfg'
+    Assert-Has 'set g_bot_buildNumEggs 6' $init 'server.cfg'
+    Assert-Has 'set g_bot_buildNumTelenodes 3' $init 'server.cfg'
+    Assert-Has 'set g_friendlyFireHumanMultiplier 0' $init 'server.cfg'
+    Assert-Has 'set g_friendlyFireAlienMultiplier 0' $init 'server.cfg'
+    Assert-Has 'set g_friendlyBuildableFire 0' $init 'server.cfg'
+    Assert-Has 'levelTime >= 12000' $bt 'default.bt builds early'
+    Assert-Lacks 'levelTime >= 60000' $bt 'default.bt'
+    Assert-Lacks 'numUsersInTeam' $bt 'default.bt'
+    Assert-Has 'percentHealth( E_H_REACTOR )' $bt 'default.bt emergency defense'
+    Assert-Has 'percentHealth( E_A_OVERMIND )' $bt 'default.bt emergency defense'
+    Assert-Has 'moveTo( E_H_REACTOR' $bt 'default.bt energy recharge'
+    Assert-Has 'set unv_bot_skill 6' $orders 'bot-orders.cfg'
+    Assert-Has 'set unv_bot_skill 6; unv_skill_apply' $orders 'bot-orders.cfg INS reset'
+    $defend = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\game\bots\home_defend.bt'))
+    $build = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\game\bots\home_build.bt'))
+    $follow = [System.IO.File]::ReadAllText((Join-Path $game 'home-server\game\bots\home_follow.bt'))
+    foreach ($pair in @(@($attack, 'home_attack.bt'), @($defend, 'home_defend.bt'), @($build, 'home_build.bt'), @($follow, 'home_follow.bt'))) {
+        Assert-Has 'behavior chatter' $pair[0] $pair[1]
+    }
+    Assert-Has 'percentHealth( E_H_REACTOR )' $attack 'home_attack.bt emergency defense'
+    Assert-Has 'percentHealth( E_A_OVERMIND )' $defend 'home_defend.bt emergency defense'
+    Assert-Has 'action repair' $build 'home_build.bt repair'
+    Assert-Has 'numOurBuildings( E_H_SPAWN ) == 0' $build 'home_build.bt rebuild spawns'
+    Assert-Has 'behavior build' $build 'home_build.bt'
+    Assert-Has 'behavior defend' $defend 'home_defend.bt'
     Assert-Has 'behavior chatter' $attack 'home_attack.bt'
     Assert-Has 'bind KP_1 "tactic follow 1"' $orders 'bot-orders.cfg'
     Assert-Has 'bind KP_2 "tactic attack"' $orders 'bot-orders.cfg'
     Assert-Has 'bind KP_4 "tactic build"' $orders 'bot-orders.cfg'
     Assert-Has 'bind KP_6 "rcon listbots"' $orders 'bot-orders.cfg'
     Assert-Has 'bind KP_8 "rcon navgen missing"' $orders 'bot-orders.cfg'
+    Assert-Has 'bind KP_7 "rcon nextmap"' $orders 'bot-orders.cfg'
+    Assert-Has 'bind F5 "tactic follow 1' $orders 'bot-orders.cfg'
+    Assert-Has 'bind F6 "tactic attack' $orders 'bot-orders.cfg'
+    Assert-Has 'bind F7 "tactic defend' $orders 'bot-orders.cfg'
+    Assert-Has 'bind F8 "tactic build' $orders 'bot-orders.cfg'
+    Assert-Has 'bind F9 "tactic stay_here' $orders 'bot-orders.cfg'
+    Assert-Has 'bind F10 "tactic default' $orders 'bot-orders.cfg'
+    Assert-Has 'bind F12 "rcon nextmap' $orders 'bot-orders.cfg'
+    Assert-Has 'bind PGUP "unv_skill_up"' $orders 'bot-orders.cfg'
+    Assert-Has 'bind PGDN "unv_skill_down"' $orders 'bot-orders.cfg'
+    Assert-Has 'bind INS "unv_skill_normal"' $orders 'bot-orders.cfg'
+    Assert-Has 'rcon bot fill 8 * ' $orders 'bot-orders.cfg'
+    Assert-Lacks 'rcon bot skill' $orders 'bot-orders.cfg'
     Assert-Lacks 'set server.private 0' $init 'server.cfg'
     Assert-Lacks '__' $init 'server.cfg'
     Assert-Lacks '__' $rotation 'maprotation'

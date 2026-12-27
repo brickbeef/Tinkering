@@ -1,44 +1,218 @@
 // Shared home-server chatter. Always returns STATUS_FAILURE so a say never skips a fight.
+// The timer decorator waits its parameter in milliseconds, but only after its child fails,
+// so the inner "return ( STATUS_FAILURE )" makes every pass, spoken or not, start the wait.
+// Each bot therefore says at most one line per timer window, and the random gates thin that out.
 decorator return ( STATUS_FAILURE )
 {
+ decorator timer ( 16000 )
+ {
+ decorator return ( STATUS_FAILURE )
+ {
  selector
  {
+ // Base under attack: a friendly structure nearby is damaged.
  sequence
  {
- condition team == TEAM_HUMANS && aliveTime > 45000 && random < 0.00018
+ condition buildingIsDamaged && aliveTime > 8000 && random < 0.6
  selector
  {
+ condition team == TEAM_HUMANS && random < 0.34
+ {
+ action say( "base is taking hits, get back here", SAY_TEAM )
+ }
+ condition team == TEAM_HUMANS && random < 0.67
+ {
+ action say( "something is chewing on our buildings", SAY_TEAM )
+ }
+ condition team == TEAM_HUMANS
+ {
+ action say( "reactor is under attack, fall back", SAY_TEAM )
+ }
  condition random < 0.34
+ {
+ action say( "they are hitting the base, defend the overmind", SAY_TEAM )
+ }
+ condition random < 0.67
+ {
+ action say( "our structures are under attack", SAY_TEAM )
+ }
+ action say( "back to the eggs, humans are here", SAY_TEAM )
+ }
+ }
+
+ // Hurt: low health.
+ sequence
+ {
+ condition percentHealth( E_SELF ) < 0.4 && random < 0.45
+ selector
+ {
+ condition team == TEAM_HUMANS && random < 0.5
+ {
+ action say( "I am hurt, falling back to a medistat", SAY_TEAM )
+ }
+ condition team == TEAM_HUMANS
+ {
+ action say( "need health over here", SAY_TEAM )
+ }
+ condition random < 0.5
+ {
+ action say( "wounded, pulling back to heal", SAY_TEAM )
+ }
+ action say( "need to heal before the next fight", SAY_TEAM )
+ }
+ }
+
+ // In a fight: an enemy is sensed and combat was recent.
+ sequence
+ {
+ condition alertedToEnemy && timeSinceLastCombat < 4000 && random < 0.45
+ selector
+ {
+ condition team == TEAM_HUMANS && random < 0.25
+ {
+ action say( "contact, guns up", SAY_TEAM )
+ }
+ condition team == TEAM_HUMANS && random < 0.5
+ {
+ action say( "aliens on me, could use backup", SAY_TEAM )
+ }
+ condition team == TEAM_HUMANS && random < 0.75
+ {
+ action say( "engaging, keep them off the base", SAY_TEAM )
+ }
+ condition team == TEAM_HUMANS
+ {
+ action say( "target spotted, lighting it up", SAY_TEAM )
+ }
+ condition random < 0.25
+ {
+ action say( "found a human, closing in", SAY_TEAM )
+ }
+ condition random < 0.5
+ {
+ action say( "prey spotted, swarm them", SAY_TEAM )
+ }
+ condition random < 0.75
+ {
+ action say( "humans here, come hunt", SAY_TEAM )
+ }
+ action say( "biting one now, flank them", SAY_TEAM )
+ }
+ }
+
+ // Pushing the enemy base.
+ sequence
+ {
+ condition baseRushScore > 0.5 && random < 0.35
+ selector
+ {
+ condition team == TEAM_HUMANS && random < 0.5
+ {
+ action say( "pushing their base, move up", SAY_TEAM )
+ }
+ condition team == TEAM_HUMANS
+ {
+ action say( "going for the overmind, with me", SAY_TEAM )
+ }
+ condition random < 0.5
+ {
+ action say( "rushing the reactor, follow", SAY_TEAM )
+ }
+ action say( "pushing forward, hit their spawn", SAY_TEAM )
+ }
+ }
+
+ // Builders at work.
+ sequence
+ {
+ condition ( haveWeapon( WP_HBUILD ) || haveWeapon( WP_ABUILD ) || haveWeapon( WP_ABUILD2 ) ) && random < 0.4
+ selector
+ {
+ condition team == TEAM_HUMANS && random < 0.5
+ {
+ action say( "building up the base, cover me", SAY_TEAM )
+ }
+ condition team == TEAM_HUMANS
+ {
+ action say( "putting up defenses near the reactor", SAY_TEAM )
+ }
+ condition random < 0.5
+ {
+ action say( "growing the base, keep them away", SAY_TEAM )
+ }
+ action say( "eggs and defenses going up", SAY_TEAM )
+ }
+ }
+
+ // Humans out of ammo.
+ sequence
+ {
+ condition team == TEAM_HUMANS && percentAmmoClip == 0 && percentClips == 0 && random < 0.4
+ selector
+ {
+ condition random < 0.5
+ {
+ action say( "dry, heading to the armoury", SAY_TEAM )
+ }
+ action say( "out of ammo, need an armoury", SAY_TEAM )
+ }
+ }
+
+ // Idle banter.
+ sequence
+ {
+ condition team == TEAM_HUMANS && aliveTime > 15000 && random < 0.5
+ selector
+ {
+ condition random < 0.2
  {
  action say( "need a body on the armoury", SAY_TEAM )
  }
- condition random < 0.67
+ condition random < 0.4
  {
  action say( "push their spawn when you can", SAY_TEAM )
  }
+ condition random < 0.6
+ {
  action say( "reactor still standing, keep it that way", SAY_TEAM )
+ }
+ condition random < 0.8
+ {
+ action say( "watch the flanks, they climb walls", SAY_TEAM )
+ }
+ action say( "stick together out there", SAY_TEAM )
  }
  }
  sequence
  {
- condition team == TEAM_ALIENS && aliveTime > 45000 && random < 0.00018
+ condition team == TEAM_ALIENS && aliveTime > 15000 && random < 0.5
  selector
  {
- condition random < 0.34
+ condition random < 0.2
  {
  action say( "eggs first, then we hunt", SAY_TEAM )
  }
- condition random < 0.67
+ condition random < 0.4
  {
  action say( "someone evolve, we need a bigger bite", SAY_TEAM )
  }
+ condition random < 0.6
+ {
  action say( "keep the overmind standing", SAY_TEAM )
+ }
+ condition random < 0.8
+ {
+ action say( "spread out and flank them", SAY_TEAM )
+ }
+ action say( "stay in the dark and wait for them", SAY_TEAM )
  }
  }
  sequence
  {
- condition aliveTime > 60000 && random < 0.00004
+ condition aliveTime > 30000 && random < 0.08
  action say( "good fight", SAY_ALL )
+ }
+ }
  }
  }
 }

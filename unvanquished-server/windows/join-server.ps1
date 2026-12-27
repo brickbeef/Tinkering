@@ -22,7 +22,8 @@ $homePath = Get-UnvHomePath -GameDir $install -Name 'home-client'
 $pakPath = Join-Path $install 'pkg'
 Write-UnvLog "Starting Unvanquished. It will connect to ${hostName}:${port}."
 Write-UnvLog 'The match is already filled with bots on Humans and Aliens.'
-Write-UnvLog 'Bot orders are on the numpad. KP_1 follows, KP_2 attacks, KP_3 defends, KP_4 builds.'
+Write-UnvLog 'Bot orders: F5 follow, F6 attack, F7 defend, F8 build, F9 stay here, F10 default. F12 skips the map.'
+Write-UnvLog 'Bot skill: Page Up raises it, Page Down lowers it, Insert returns it to 6. The numpad binds still work.'
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = $exe
 $psi.Arguments = "-homepath `"$homePath`" -pakpath `"$pakPath`" -set password `"$gamePass`" -set rcon.client.password `"$adminPass`" +exec bot-orders.cfg +connect ${hostName}:${port}"
@@ -30,3 +31,5 @@ $psi.WorkingDirectory = $install
 $psi.UseShellExecute = $true
 $process = [System.Diagnostics.Process]::Start($psi)
 if (-not $process) { throw "Could not start $exe" }
+# Bot mumble speech follows the server log. Does nothing if the watcher already runs.
+Start-UnvBotVoice

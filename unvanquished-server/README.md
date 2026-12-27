@@ -8,10 +8,10 @@ On the Windows PC:
 
 1. Run setup once as Administrator. Double-click `windows\setup.cmd` and approve the prompt, or open Terminal (Admin) and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\setup.ps1` from this folder. Type `YES` when it asks. The download is about 598 MB. Setup extracts the game into `unvanquished-server\game`. It does not search the rest of the PC. The window stays open until you press a key. If it fails, the message names `%LOCALAPPDATA%\unvanquished-server\setup.log`.
 2. Save the printed passwords. The admin password is for rcon in the game console. The game password is what players type to join. They are not shown again.
-3. Double-click **Unvanquished Server** on the desktop. Leave that window open. Bots fill Humans and Aliens after the first map loads.
+3. Double-click **Unvanquished Server** in `unvanquished-server\`. Leave that window open. Bots fill Humans and Aliens after the first map loads.
 4. Double-click **Join Unvanquished**. The game connects to `127.0.0.1` (or `join_host` in `server.conf`) with the game password. A friend on the same network opens Unvanquished and connects to this PC's address, for example `192.168.1.20`, with the game password. From the console that is `/connect 192.168.1.20:27960` after setting the password.
 
-**Stop Unvanquished** on the desktop stops the server. Closing the server window does the same.
+**Stop Unvanquished** in `unvanquished-server\` stops the server. Closing the server window does the same.
 
 Pass `-InstallPath "D:\Games\Unvanquished"` only when the game should live somewhere other than `unvanquished-server\game`. That is the only override.
 
@@ -50,7 +50,20 @@ Skill breakpoints in 0.56.2, from `g_bot_skillset_baseSkills`:
 
 Human bots buy grenades, firebombs, and flamers. In 0.56.2 those three `g_bot_*` switches default to off.
 
-Each map load runs `home-server/config/map/default.cfg`. That file clears the stock bot names and installs pub-style handles. The custom `home-server/game/bots/default.bt` keeps the stock combat, building, and healing tree, and adds rare team and all-chat lines. Unvanquished has no bot voice pack, so those lines are text chat.
+Each map load runs `home-server/config/map/default.cfg`. That file clears the stock bot names and installs pub-style handles. The custom `home-server/game/bots/default.bt` is a smart-bot tree built on the stock combat, building, and healing logic, and runs `chatter.bt` for team and all-chat lines. The mixed-squad trees `home_build.bt`, `home_defend.bt`, and `home_attack.bt` run the same `chatter.bt`. Each bot waits at least 16 seconds between lines. Lines react to the match: a damaged friendly structure, low health, a recent fight, pushing the enemy base, builders at work, and humans out of ammo, plus idle team banter with separate Human and Alien wording. `chatter.bt` always reports failure, so talking never skips a fight.
+
+### Smart-bot behavior
+
+The behavior trees in `config/` make the bots play the base game more deliberately. `default.bt`, `home_attack.bt`, `home_defend.bt`, `home_build.bt`, and `home_follow.bt` all keep `behavior chatter` first, so the mumble-speech chatter still runs and still never interrupts a fight.
+
+- **Emergency base defense.** When the reactor or overmind is below 95% health, or is gone, `default.bt`, `home_attack.bt`, and `home_defend.bt` send bots back to it. A bot that sees an enemy fights; otherwise it moves to the core and patrols within 500 units. Bots also head back toward a damaged friendly structure (for aliens, a burning one) that is more than 350 units away, and fight if an enemy is close to it.
+- **Survival and gear.** Humans below 70% health go to a medistat when they are not in a fresh duel, and below 40% they break off unless they are in the middle of being hit. Aliens do the same toward creep, the overmind, a booster, or a spawn, and still put out fires. Humans holding a laser gun, pulse rifle, or lucifer cannon with less than 25% ammo go to the reactor or a drill to recharge, which fixes the stock `TODO: reload energy weapons at reactor etc`. Ballistic weapons still refill at an armoury, and `equip` still buys better gear when the bot can afford it. Aliens evolve between fights instead of waiting on the stock heal-score check alone.
+- **Building.** `default.bt` used to wait 60 seconds and, once a person was on the team, only build while the team had fewer than two spawns. Builders now start after 12 seconds and keep expanding or rebuilding while the team has build points and no teammate is already a builder. `home_build.bt` first replaces a missing reactor, overmind, or spawn, repairs damaged human structures, puts out alien fires, fights if the core is under attack, and flees when a human builder is hurt and an enemy is on it. It then falls through to the stock `build.bt`.
+- **Server settings.** `server.cfg` sets `g_bot_buildHumans 1`, `g_bot_buildAliens 1`, `g_bot_buildNumEggs 6`, `g_bot_buildNumTelenodes 3`, `g_bot_extinguishFire 1`, and `g_bot_evolve 1`. Those are the 0.56.2 defaults, written out so they stay on.
+
+Tuning: the 12-second builder delay is `levelTime >= 12000` in `config/default.bt`. The core-defense threshold is `percentHealth( E_H_REACTOR ) < 0.95` and the matching overmind check. Retreat thresholds are the `percentHealth( E_SELF )` values. After editing a tree, start the server again so `home-server/game/bots` is rewritten.
+
+On Windows, `windows/start-server.ps1` and `windows/join-server.ps1` also start `windows/bot-voice.ps1` hidden. That watcher follows `home-server/game/games.log`, and `server.cfg` sets `g_logFileSync 1` so each chat line is written right away. When a bot says something, the watcher plays a short mumble on this PC: a deeper marine radio voice with squelch clicks for Humans, and a higher chittering voice with mandible clicks for Aliens. Each bot name keeps one of five pitches, and longer messages get more syllables, from 2 to 9. Mumbles play one after another, and only the newest few wait in line. The sounds are generated on first start into `cache/bot-voice/`, with a log in `cache/bot-voice/bot-voice.log`. Only one watcher runs at a time, and it exits when the server stops. It uses Windows PowerShell and .NET only. Human chat is not mumbled. The Linux scripts do not start the watcher.
 
 `bot_squad_mode=mixed` is the default. After `bot fill` puts the filler bots in, the server waits six seconds and runs `bot behavior` so an 8v8 is one builder, one defender, and six fighters on each team. Those roles use `home_build.bt`, `home_defend.bt`, and `home_attack.bt`, which keep the same chatter. `bot fill` still owns team size: when a person joins a team, a filler bot on that team leaves. `bot add` is not used for the squad, because added bots are not fillers and would stay after a person joins. Set `bot_squad_mode=uniform` to leave every bot on `default.bt`. Mixed mode needs `bot_count` of 14 or lower so every bot has a reserved name. The custom name list has 14 handles per team.
 
@@ -91,6 +104,8 @@ Set `community_maps=false` and run setup again to keep the stock rotation only.
 
 Set `gameplay_mode=mining` and run setup again for the classic drill and leech economy. That loads `preset presets/gameplay/mining.cfg` and sets `g_BPVampire off`, `g_maxMiners -1`, `g_BPBudgetPerMiner 50`, `g_BPInitialBudget 80`. Restart the server after the change.
 
+Friendly fire is off. 0.56.2 has no `g_friendlyFire` cvar; team damage is controlled by `g_friendlyFireHumanMultiplier` and `g_friendlyFireAlienMultiplier`, and damage to your own team's buildables by `g_friendlyBuildableFire`. The generated `server.cfg` sets all three to 0 after the gameplay preset, so neither `vampire` nor `mining` turns them back on.
+
 ## Bot orders in a match
 
 Join writes `home-client/config/bot-orders.cfg`, sets `rcon.client.password` to the admin password, and runs `+exec bot-orders.cfg`. The circle menu on `n` still works. These numpad binds stay off the movement keys:
@@ -107,6 +122,23 @@ Join writes `home-client/config/bot-orders.cfg`, sets `rcon.client.password` to 
 | KP_7 | `rcon nextmap` | Loads the next map in the rotation. |
 | KP_8 | `rcon navgen missing` | Generates any missing bot navmesh. |
 | KP_Enter | `rcon listplayers` | Lists client slots. |
+
+Laptop-friendly keys do the same jobs without a numpad. None of them is bound in the 0.56.2 WASD defaults (`presets/input/wasd.cfg`), so movement, the human `1` blaster toggle, `q` use/evolve, F1-F4 votes, F11 screenshot, Tab, chat, and the console stay as they are:
+
+| Key | Command | What it does |
+| --- | --- | --- |
+| F5 | `tactic follow 1` | One bot on your team follows you. |
+| F6 | `tactic attack` | Bots on your team switch to attack. |
+| F7 | `tactic defend` | Bots on your team switch to defend. |
+| F8 | `tactic build` | Bots on your team switch to build. |
+| F9 | `tactic stay_here` | Bots on your team hold near you. |
+| F10 | `tactic default` | Bots on your team return to `default.bt`. |
+| F12 | `rcon nextmap` | Loads the next map in the rotation. |
+| Page Up | bot skill up | Raises bot skill by 1, up to 9. |
+| Page Down | bot skill down | Lowers bot skill by 1, down to 1. |
+| Insert | bot skill 6 | Puts bot skill back to 6, this server's default. |
+
+The skill keys keep a counter in the client, starting at 6 each time `bot-orders.cfg` loads. 0.56.2 has a `bot skill <level>` command, but on this Windows build it crashed the server game in a headless test, both with no level and with `bot skill 4`. `bot fill 8 * <skill>` left the bots already in the match at their old skill. The server also runs only the first command of an rcon request that chains commands with semicolons, so the later commands go out as separate rcon requests on short delays. So each skill key sets `g_bot_defaultSkill`, runs `bot del all`, refills both teams with `bot fill 8 * <skill>`, and reruns `squad.cfg` three seconds later so mixed roles come back. The bots respawn at the new skill, and the console prints `Bot skill is now <skill> of 9`. The map rotation runs `bot fill 8 humans 6` and `bot fill 8 aliens 6`, so the next map goes back to skill 6. Press a skill key once and give the respawn about four seconds before pressing another; in a test, two Page Down presses one second apart left the bots at the first new skill. The refill assumes `bot_count=8`.
 
 `/exec bot-orders.cfg` loads the same binds again. A friend who joins from another PC does not get these binds unless they copy the file and set the rcon password themselves.
 
@@ -250,8 +282,8 @@ The official universal zip was downloaded from `dl.unvanquished.net`. Its size, 
 
 The Windows engine archive was listed from the same zip and contained `daemon.exe` and `daemonded.exe`. The Windows dedicated server was not started here.
 
-The 0.56.2 sources for the skill tree, weapon cvars, map configs, and behavior-tree loader were read from the v0.56.2 tag. The custom `default.bt` keeps the stock tree and adds the chatter branch. PowerShell ran the config renderer, which writes skill 6, the skillset budgets, the weapon switches, `map/default.cfg`, and `bots/default.bt`.
+The 0.56.2 sources for the skill tree, weapon cvars, map configs, and behavior-tree loader were read from the v0.56.2 tag. The custom `default.bt` is the smart-bot tree and adds the chatter branch. PowerShell ran the config renderer, which writes skill 6, the skillset budgets, the weapon switches, `map/default.cfg`, and `bots/default.bt`.
 
 On 24 December 2026 the official 0.56.2 zip was downloaded again. Its SHA-256 matched `81a82712e774a9c11bbe4ad9e34fc6eca0ec92e69a72cb2a9f320fadf5db66ff`. The Linux dedicated server loaded the generated `server.cfg`, ran `preset presets/gameplay/vampire.cfg`, filled four Humans and four Aliens, then applied mixed roles: Brick and Skulk on `home_build`, Beef and Fade on `home_defend`, and the other four bots on `home_attack`. `map karith` loaded from the community package, generated the missing navmeshes, and filled the same eight bots. PowerShell and bash both passed the config renderer, including mining mode, uniform squads, community rotation, and the bot-order binds.
 
-Windows PowerShell 5.1 was not available. The firewall rule, the desktop shortcuts, and a graphical client were not exercised.
+Windows PowerShell 5.1 was not available. The firewall rule, the shortcut in `unvanquished-server\`s, and a graphical client were not exercised.

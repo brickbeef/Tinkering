@@ -1,6 +1,6 @@
 // Bodyguard. Stock follow.bt plus the home-server chatter.
 selector
 {
- behavior chatter
- behavior follow
+	behavior chatter
+	behavior follow
 }

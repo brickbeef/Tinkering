@@ -750,3 +750,17 @@ function Install-UnvCommunityMaps {
         if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force }
     }
 }
+
+# Starts the hidden bot mumble-speech watcher (windows\bot-voice.ps1).
+# It exits by itself when the server stops. A second copy exits at once.
+function Start-UnvBotVoice {
+    try {
+        $voice = Join-Path (Join-Path (Get-UnvProjectRoot) 'windows') 'bot-voice.ps1'
+        if (-not (Test-Path -LiteralPath $voice)) { return }
+        $voiceArgs = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $voice + '"'
+        Start-Process -FilePath 'powershell.exe' -ArgumentList $voiceArgs -WindowStyle Hidden | Out-Null
+    }
+    catch {
+        Write-UnvLog ('Bot voice did not start: ' + $_.Exception.Message)
+    }
+}

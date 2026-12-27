@@ -20,6 +20,7 @@ admin=$(unv_local ADMIN_PASSWORD)
 home=$(unv_home_path "$install" home-client)
 unv_log "Starting Unvanquished. It will connect to ${host}:${port}."
 unv_log "The match is already filled with bots on Humans and Aliens."
-unv_log "Bot orders are on the numpad. KP_1 follows, KP_2 attacks, KP_3 defends, KP_4 builds."
+unv_log "Bot orders: F5 follow, F6 attack, F7 defend, F8 build, F9 stay here, F10 default. F12 skips the map."
+unv_log "Bot skill: Page Up raises it, Page Down lowers it, Insert returns it to 6. The numpad binds still work."
 cd -- "$install"
 exec "$client" -homepath "$home" -pakpath "$install/pkg" -set password "$pass" -set rcon.client.password "$admin" +exec bot-orders.cfg +connect "${host}:${port}"
