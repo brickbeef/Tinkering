@@ -1,6 +1,6 @@
 # Download ET: Legacy and the freeware Enemy Territory game data, configure a
 # private Omni-bot server, open the firewall for the game port, and put
-# start / stop / join icons on the desktop.
+# start / stop / join shortcuts in the project folder.
 [CmdletBinding()]
 param(
     [string]$InstallPath,
@@ -250,7 +250,7 @@ function Install-EtShortcut {
         [string]$ScriptName,
         [string]$IconPath
     )
-    $desktop = [Environment]::GetFolderPath('Desktop')
+    $desktop = Split-Path -Parent $PSScriptRoot
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut((Join-Path $desktop "$Name.lnk"))
     $shortcut.TargetPath = 'powershell.exe'
@@ -330,7 +330,7 @@ if ($ShowPasswords -or (Get-EtLocalValue 'PASSWORDS_SHOWN') -ne '1') {
 $port = Get-EtServerValue 'port' '27960'
 Write-Host @"
 
-Desktop icons:
+Project-folder shortcuts:
   ET Legacy Server   starts the dedicated server. Leave that window open.
   Stop ET Legacy     stops it. Closing the server window also stops it.
   Join ET Legacy     starts the game and connects to $(Get-EtServerValue 'join_host' '127.0.0.1'):$port.

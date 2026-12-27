@@ -8,7 +8,7 @@ No game files are stored in this folder. Setup downloads them.
 
 On Windows, double-click `windows\setup.cmd`. Type `YES` when it asks. The installer zip is about 1.2 MB. The game download is about 5.1 GB. Setup extracts the installer into `the-dark-mod\game` and runs `tdm_installer.exe --unattended`. It does not search the rest of the PC, and it does not need Administrator. Do not run setup as Administrator: the official installer warns that admin rights will then be needed to play. The window stays open until you press a key. If it fails, the message names `%LOCALAPPDATA%\the-dark-mod\setup.log`.
 
-Then double-click **The Dark Mod** on the desktop.
+Then double-click **The Dark Mod** in `the-dark-mod\`.
 
 The game ships with a training mission. Play that first if you have not played a stealth game like this before. Community missions are separate. In the game, open **New Mission**, then download a mission from the in-game mission downloader. The downloads page recommends that menu. Each mission is usually 10 MB to 400 MB. You do not need to download every mission.
 

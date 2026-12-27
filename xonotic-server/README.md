@@ -8,10 +8,10 @@ On the Windows PC:
 
 1. Run setup once as Administrator. Double-click `windows\setup.cmd` and approve the prompt, or open Terminal (Admin) and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\setup.ps1` from this folder. Type `YES` when it asks. The download is about 1182 MB. Setup extracts the game into `xonotic-server\game`. It does not search the rest of the PC. The window stays open until you press a key. If it fails, the message names `%LOCALAPPDATA%\xonotic-server\setup.log`.
 2. Save the printed password. The admin password is for rcon in the game console. Xonotic has no join password. It is not shown again.
-3. Double-click **Xonotic Server** on the desktop. Leave that window open. Bots fill the match after the first map loads.
+3. Double-click **Xonotic Server** in `xonotic-server\`. Leave that window open. Bots fill the match after the first map loads.
 4. Double-click **Join Xonotic**. The game connects to `127.0.0.1` (or `join_host` in `server.conf`). A friend on the same network opens Xonotic and connects to this PC's address, for example `192.168.1.20`. From the console that is `connect 192.168.1.20:26000`.
 
-**Stop Xonotic** on the desktop stops the server. Closing the server window does the same.
+**Stop Xonotic** in `xonotic-server\` stops the server. Closing the server window does the same.
 
 Pass `-InstallPath "D:\Games\Xonotic"` only when the game should live somewhere other than `xonotic-server\game`. That is the only override.
 
@@ -33,7 +33,7 @@ Xonotic's dedicated server fills the match itself. Join does not have to add bot
 
 The default is `bot_count=16`. In team modes that is `minplayers_per_team 8`: eight against eight on an empty server. In Instagib it is `minplayers 16`. When a person joins, a bot leaves so the total stays at 16. A spectator does not replace a bot. `bot_join_empty 1` keeps bots spawning and fighting with 0 active human players. `bot_skill=10` is this server's default. The 0.8.6 default is 8. Skill runs from 0 to 100 for ordinary bots. Skill 10 is above `bot_ai_bunnyhop_skilloffset` 7, so the bots bunny-hop. `skill_auto=false` keeps that skill steady. Set `skill_auto=true` if you want the server to raise or lower skill to match the best human on the map.
 
-The server loads `home-server/data/bots-live-lobby.txt` through `bot_config_file`. That file is a 0.8.6 `bots.txt`: tab-separated name, model, skin, shirt, pants, team, and 12 personality offsets. It has 20 pub-style handles and distinct playstyles, including rushers, rail snipers, rocket jugglers, and dodgers. `bot_prefix` is empty, so the names do not carry the stock `[BOT]` tag. Set `bot_prefix=[BOT]` to put the tag back. `sv_taunt 1` and `sv_autotaunt 1` keep post-frag voice taunts on.
+The server loads `home-server/data/bots-live-lobby.txt` through `bot_config_file`. That file is a 0.8.6 `bots.txt`: tab-separated name, model, skin, shirt, pants, team, and 12 personality offsets. It has 20 pub-style handles and distinct playstyles, including rushers, rail snipers, rocket jugglers, and dodgers. `bot_prefix` is empty, so the names do not carry the stock `[BOT]` tag. Set `bot_prefix=[BOT]` to put the tag back. `sv_taunt 1` and `sv_autotaunt 1` keep post-frag voice taunts on. Friendly fire is off: the generated config sets `g_friendlyfire 0` (the 0.8.6 default is 0.5, applied as virtual damage only).
 
 The stock maps in the rotation ship with waypoint files (`maps/<map>.waypoints` in the map pack). Bots need those. A map without waypoints is skipped when `g_maplist_check_waypoints` is 1.
 
@@ -162,4 +162,4 @@ The Windows zip contents were listed. The Windows dedicated server was not start
 
 The 0.8.6 `bots.txt` schema and `xonotic-server.cfg` defaults were read from the xonotic-v0.8.6 data tree. The custom roster uses one tab between fields and 18 columns.
 
-Windows PowerShell 5.1 was not available. PowerShell parsed the scripts and ran the config renderer, which writes skill 10, `skill_auto 0`, an empty bot prefix, the taunt switches, and `bots-live-lobby.txt`. The firewall rule, the desktop shortcuts, and a graphical client were not exercised. A live match with the new roster was not started here.
+Windows PowerShell 5.1 was not available. PowerShell parsed the scripts and ran the config renderer, which writes skill 10, `skill_auto 0`, an empty bot prefix, the taunt switches, and `bots-live-lobby.txt`. The firewall rule, the shortcut in `xonotic-server\`s, and a graphical client were not exercised. A live match with the new roster was not started here.

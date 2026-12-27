@@ -9,10 +9,10 @@ On the Windows PC:
 1. Install [7-Zip](https://www.7-zip.org) if it is not already there. Setup uses it to unpack the official installer tools and the disc image.
 2. Run setup once as Administrator. Double-click `windows\setup.cmd` and approve the prompt, or open Terminal (Admin) and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\setup.ps1` from this folder. Type `YES` when it asks you to accept the Epic Games terms. The disc image is about 2.8 GB. Setup extracts the game into `ut2004-server\game`. It does not search the rest of the PC. The window stays open until you press a key. If setup fails, the message names `%LOCALAPPDATA%\ut2004-server\setup.log`.
 3. Save the printed passwords. The admin password is for controlling the server. The game password is what players type to join. They are not shown again.
-4. Double-click **UT2004 Server** on the desktop. Leave that window open while you play. For a Space Hulk match, double-click **UT2004 Space Hulk Invasion** or **UT2004 Space Hulk Assault** instead.
+4. Double-click **UT2004 Server** in `ut2004-server\`. Leave that window open while you play. For a Space Hulk match, double-click **UT2004 Space Hulk Invasion** or **UT2004 Space Hulk Assault** instead.
 5. Double-click **Join UT2004** to play on this PC. A friend on the same home network opens Unreal Tournament 2004 and enters your PC's address (for example `192.168.1.20:7777`) plus the game password.
 
-**Stop UT2004** on the desktop stops the server. Closing the server window does the same. Re-run setup after an update if the Space Hulk desktop icons are missing.
+**Stop UT2004** in `ut2004-server\` stops the server. Closing the server window does the same. Re-run setup after an update if the Space Hulk desktop icons are missing.
 
 Pass `-InstallPath "D:\Games\UT2004"` only when the game should live somewhere other than `ut2004-server\game`. That is the only override.
 
@@ -60,7 +60,7 @@ The default `server.conf` still starts Onslaught. Space Hulk is two optional pre
 
 Leave `maps` empty to use the preset rotation. A non-empty `maps` list still wins. A preset also fills squad size and skill when those keys are still the stock defaults (`min_players=16`, `max_players=18`, `bot_skill=4`).
 
-Windows setup puts two extra desktop icons next to **UT2004 Server**:
+Windows setup puts two extra shortcuts in the project folder next to **UT2004 Server**:
 
 - **UT2004 Space Hulk Invasion** runs `windows\start-server.ps1 -Preset space-hulk-invasion`
 - **UT2004 Space Hulk Assault** runs `windows\start-server.ps1 -Preset space-hulk-assault`
@@ -72,7 +72,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\start-server.ps1 -
 powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\start-server.ps1 -Preset space-hulk-assault
 ```
 
-Or set `preset=space-hulk-invasion` in `config\server.conf` and use the **UT2004 Server** desktop icon as usual.
+Or set `preset=space-hulk-invasion` in `config\server.conf` and use the **UT2004 Server** shortcut in the project folder as usual.
 
 Linux:
 

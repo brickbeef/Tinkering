@@ -16,6 +16,9 @@ bot_config_file bots-live-lobby.txt
 bot_prefix "__BOT_PREFIX__"
 sv_taunt 1
 sv_autotaunt 1
+// Friendly fire off. The 0.8.6 default is g_friendlyfire 0.5 with g_friendlyfire_virtual 1
+// (virtual damage only). 0 means teammates take no friendly-fire damage at all.
+g_friendlyfire 0
 minplayers __MINPLAYERS__
 minplayers_per_team __MINPLAYERS_PER_TEAM__
 g_balance_teams 1

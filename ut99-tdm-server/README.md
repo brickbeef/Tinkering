@@ -8,11 +8,11 @@ On the Windows PC:
 
 1. Run setup once as Administrator. Double-click `windows\setup.cmd` and approve the prompt, or open Terminal (Admin) and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\setup.ps1` from this folder. Type `YES` when it asks you to accept the Epic Games terms. The download is about 620 MB. The window stays open until you press a key. If setup fails, the message names `%LOCALAPPDATA%\ut99-tdm\setup.log`.
 2. Save the printed passwords. The admin password is for controlling the server. The game password is what players type to join. They are not shown again.
-3. Double-click **UT99 TDM Server** on the desktop. Leave that window open while you play.
+3. Double-click **UT99 TDM Server** in `ut99-tdm-server\`. Leave that window open while you play.
 4. Double-click **Join UT99 TDM** to play on this PC. A friend on the same home network opens Unreal Tournament, chooses Multiplayer, Open, and enters your PC's address (for example `192.168.1.20:7777`) plus the game password.
 5. Optionally, let a friend connect from outside the house. Use Tailscale (or another VPN) so you do not have to open the router. Port forwarding is the other option, described below.
 
-**Stop UT99 TDM** on the desktop stops the server. Closing the server window does the same.
+**Stop UT99 TDM** in `ut99-tdm-server\` stops the server. Closing the server window does the same.
 
 ## Where the game comes from
 
@@ -150,4 +150,4 @@ The Windows zip for v469e is `OldUnreal-UTPatch469e-Windows-x86.zip`. Setup read
 
 ## What was not run against a real game
 
-The scripts were checked with shellcheck and PSScriptAnalyzer, and the ini renderer was run against the shared templates. The v469e Linux patch was downloaded and its `Default.ini`, `Botpack.u`, and `Botpack.int` were read so the settings match that build. `ucc` itself was not started, because this copy of the project does not include the game, and the Windows firewall, desktop shortcuts, and systemd service were not exercised on a Windows PC or a second Linux machine.
+The scripts were checked with shellcheck and PSScriptAnalyzer, and the ini renderer was run against the shared templates. The v469e Linux patch was downloaded and its `Default.ini`, `Botpack.u`, and `Botpack.int` were read so the settings match that build. `ucc` itself was not started, because this copy of the project does not include the game, and the Windows firewall, project-folder shortcuts, and systemd service were not exercised on a Windows PC or a second Linux machine.

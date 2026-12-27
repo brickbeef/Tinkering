@@ -27,7 +27,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-prbf2.ps1 -Installer
 
 Then:
 
-1. Double-click **Project Reality BF2** on the desktop. That starts `PRLauncher.exe`. Starting `BF2.exe` or `PRBF2.exe` does not work.
+1. Double-click **Project Reality BF2** in `prbf2-coop\`. That starts `PRLauncher.exe`. Starting `BF2.exe` or `PRBF2.exe` does not work.
 2. On the first launcher screen, choose offline play if you only want Local Co-op. An online PR account is not required for offline play.
 3. Hover **PLAY**, choose **Select Profile**, then **Manage Profiles**, and create an **offline profile**.
 4. Double-click `configure-coop-bots.cmd`. The default preset is 64 bots, skill 0.85. That also rewrites `mods\pr\settings\maplist.con` so a co-op map is first. Pass `-Map random` or a map name such as `-Map kashan_desert`.
@@ -77,6 +77,8 @@ When the unpacked installer folder is present, setup also checks these sizes fro
 
 `configure-coop-bots.ps1` edits `mods\pr\ai\AIDefault.ai` and `mods\pr\settings\ServerSettings.con`. If an offline profile already exists, it also edits `Documents\ProjectReality\Profiles\<id>\ServerSettings.con`. Original files are copied to `%LOCALAPPDATA%\prbf2-coop\backups` the first time a preset is applied.
 
+Applying a preset also turns friendly fire off in those `ServerSettings.con` files: `sv.soldierFriendlyFire`, `sv.vehicleFriendlyFire`, `sv.soldierSplashFriendlyFire`, `sv.vehicleSplashFriendlyFire`, and `sv.friendlyFireWithMines` are set to 0 (profile files use the matching `GameServerSettings.set...` names).
+
 | Preset | Total bots | Even teams | `aiSettings.setMaxNBots` | `sv.coopBotCount` | `sv.coopBotRatio` |
 | --- | --- | --- | --- | --- | --- |
 | `32` | 32 | 16 vs 16 | 32 | 16 | 100 |
@@ -114,4 +116,4 @@ The official downloads page, the setup manual, the 1.9.0.0 torrent, and the Down
 
 PowerShell parsed the scripts. The mock-game test applied the default 64 preset at skill 0.85, then the 32 preset, kept the first backup, and restored the original `AIDefault.ai` and `ServerSettings.con` files.
 
-Windows PowerShell 5.1 was not available. The graphical installer, the Download Assistant, the desktop shortcut, and a live Co-operative match were not run.
+Windows PowerShell 5.1 was not available. The graphical installer, the Download Assistant, the shortcut in `prbf2-coop\`, and a live Co-operative match were not run.

@@ -8,10 +8,10 @@ On the Windows PC:
 
 1. Run setup once as Administrator. Double-click `windows\setup.cmd` and approve the prompt, or open Terminal (Admin) and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\setup.ps1` from this folder. Type `YES` when it asks. The download is about 326 MB. Setup extracts ET: Legacy and the original Enemy Territory pak files into `et-legacy-server\game`. It does not search the rest of the PC. The window stays open until you press a key. If it fails, the message names `%LOCALAPPDATA%\et-legacy-server\setup.log`.
 2. Save the printed passwords. The admin password is for rcon in the game console. The game password is what players type to join. They are not shown again.
-3. Double-click **ET Legacy Server** on the desktop. Leave that window open. Omni-bot fills the match after the first map loads.
+3. Double-click **ET Legacy Server** in `et-legacy-server\`. Leave that window open. Omni-bot fills the match after the first map loads.
 4. Double-click **Join ET Legacy**. The game connects to `127.0.0.1` (or `join_host` in `server.conf`) with the game password. A friend on the same network opens ET: Legacy and connects to this PC's address, for example `192.168.1.20`, with the game password. From the console that is `/connect 192.168.1.20:27960` after setting the password.
 
-**Stop ET Legacy** on the desktop stops the server. Closing the server window does the same.
+**Stop ET Legacy** in `et-legacy-server\` stops the server. Closing the server window does the same.
 
 Pass `-InstallPath "D:\Games\ETLegacy"` only when the game should live somewhere other than `et-legacy-server\game`. That is the only override.
 
@@ -169,4 +169,4 @@ The ET: Legacy Windows zip, the Linux x86_64 archive, and both Splash Damage pac
 
 The Windows zip was downloaded and extracted. It contained `etl.exe`, `etlded.exe`, and Omni-bot. The Windows dedicated server was not started here, and the silent NSIS install was not run.
 
-Windows PowerShell 5.1 was not available. PowerShell 7.4 parsed the scripts and ran the config renderer. The firewall rule, the desktop shortcuts, and a graphical client were not exercised.
+Windows PowerShell 5.1 was not available. PowerShell 7.4 parsed the scripts and ran the config renderer. The firewall rule, the shortcut in `et-legacy-server\`s, and a graphical client were not exercised.

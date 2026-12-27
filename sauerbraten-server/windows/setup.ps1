@@ -1,5 +1,5 @@
 # Download Cube 2: Sauerbraten, configure a private bot server, open the
-# firewall for the game ports, and put start / stop / join icons on the desktop.
+# firewall for the game ports, and put start / stop / join shortcuts in the project folder.
 [CmdletBinding()]
 param(
     [string]$InstallPath,
@@ -196,7 +196,7 @@ function Install-SauerShortcut {
         [string]$ScriptName,
         [string]$IconPath
     )
-    $desktop = [Environment]::GetFolderPath('Desktop')
+    $desktop = Split-Path -Parent $PSScriptRoot
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut((Join-Path $desktop "$Name.lnk"))
     $shortcut.TargetPath = 'powershell.exe'
@@ -269,7 +269,7 @@ if ($ShowPasswords -or (Get-SauerLocalValue 'PASSWORDS_SHOWN') -ne '1') {
 $port = Get-SauerServerValue 'port' '28785'
 Write-Host @"
 
-Desktop icons:
+Project-folder shortcuts:
   Sauerbraten Server   starts the dedicated server. Leave that window open.
   Stop Sauerbraten     stops it. Closing the server window also stops it.
   Join Sauerbraten     starts the game and connects to $(Get-SauerServerValue 'join_host' '127.0.0.1'):$port.

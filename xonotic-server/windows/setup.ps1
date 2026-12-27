@@ -1,5 +1,5 @@
 # Download the official Xonotic zip, configure a private bot server, open the
-# firewall for the game port, and put start / stop / join icons on the desktop.
+# firewall for the game port, and put start / stop / join shortcuts in the project folder.
 [CmdletBinding()]
 param(
     [string]$InstallPath,
@@ -169,7 +169,7 @@ function Install-XonShortcut {
         [string]$ScriptName,
         [string]$IconPath
     )
-    $desktop = [Environment]::GetFolderPath('Desktop')
+    $desktop = Split-Path -Parent $PSScriptRoot
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut((Join-Path $desktop "$Name.lnk"))
     $shortcut.TargetPath = 'powershell.exe'
@@ -243,7 +243,7 @@ if ($ShowPasswords -or (Get-XonLocalValue 'PASSWORDS_SHOWN') -ne '1') {
 $port = Get-XonServerValue 'port' '26000'
 Write-Host @"
 
-Desktop icons:
+Project-folder shortcuts:
   Xonotic Server   starts the dedicated server. Leave that window open.
   Stop Xonotic     stops it. Closing the server window also stops it.
   Join Xonotic     starts the game and connects to $(Get-XonServerValue 'join_host' '127.0.0.1'):$port.
