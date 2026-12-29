@@ -1,0 +1,2 @@
+// Squad Helmet-Cam picture-in-picture render target (Aliens-style camera feed).
+cameratexture SHCAM 192 120 fit 192 120

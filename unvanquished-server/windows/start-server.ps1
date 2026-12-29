@@ -42,6 +42,7 @@ $port = Get-UnvServerValue 'port' '27960'
 $launchArgs = @(
     '-homepath', $homePath,
     '-pakpath', $pakPath,
+    '-set', 'fs_extrapaks', 'alienswarm',
     '-set', 'net_port', $port,
     '-set', 'net_port6', $port,
     '+exec', 'server.cfg'

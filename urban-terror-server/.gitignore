@@ -1,0 +1,19 @@
+# Downloaded Urban Terror archive.
+cache/
+
+# Installed game files.
+game/
+
+# Generated server config, logs, pid files, and the local rcon password.
+runtime/
+
+# Release archives and game binaries must never be committed.
+*.exe
+*.dll
+*.zip
+*.pk3
+*.log
+*.pid
+
+# Local Windows shortcuts created by setup.
+*.lnk

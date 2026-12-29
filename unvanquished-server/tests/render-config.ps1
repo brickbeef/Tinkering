@@ -53,11 +53,12 @@ try {
     Assert-Has 'set sv_networkScope 1' $init 'server.cfg'
     Assert-Has 'set g_password "GamePass1234567890"' $init 'server.cfg'
     Assert-Has 'set rcon.server.password "AdminPass1234567890"' $init 'server.cfg'
-    Assert-Has 'set sv_maxclients 18' $init 'server.cfg'
+    Assert-Has 'set sv_maxclients 20' $init 'server.cfg'
     Assert-Has 'set g_doWarmup 0' $init 'server.cfg'
     Assert-Has 'set g_warmup 0' $init 'server.cfg'
     Assert-Has 'set g_maxGameClients 0' $init 'server.cfg'
-    Assert-Has 'set g_bot_defaultFill 8' $init 'server.cfg'
+    Assert-Has 'set g_bot_defaultFill 0' $init 'server.cfg'
+    Assert-Has 'set g_teamForceBalance 0' $init 'server.cfg'
     Assert-Has 'set g_bot_defaultSkill 6' $init 'server.cfg'
     Assert-Has 'set g_bot_skillset_budgetHumans 54' $init 'server.cfg'
     Assert-Has 'set g_bot_skillset_budgetAliens 68' $init 'server.cfg'
@@ -72,7 +73,7 @@ try {
     Assert-Has 'set g_BPInitialBudget 120' $init 'server.cfg'
     Assert-Has 'set g_tacticBehaviors "default, defend, attack, stay_here, follow, build"' $init 'server.cfg'
     Assert-Has 'map plat23' $init 'server.cfg'
-    Assert-Has 'bot names humans "Brick" "Beef" "PubCrawl" "LanLord" "Fragbait" "Campfire" "OldSchool" "NightShift"' $mapcfg 'map/default.cfg'
+    Assert-Has 'bot names humans "Brick" "Beef" "PubCrawl" "LanLord" "Fragbait" "Campfire"' $mapcfg 'map/default.cfg'
     Assert-Has 'bot names aliens "Skulk" "Fade" "Onos" "HiveMind" "WallWalk" "Gorge" "Lerk" "Shade"' $mapcfg 'map/default.cfg'
     Assert-Has 'bot names clear' $mapcfg 'map/default.cfg'
     Assert-Has 'delay squad1 6s exec squad.cfg' $mapcfg 'map/default.cfg'
@@ -80,12 +81,12 @@ try {
     Assert-Has 'bot behavior Beef home_defend' $squad 'squad.cfg'
     Assert-Has 'bot behavior PubCrawl home_attack' $squad 'squad.cfg'
     Assert-Has 'bot behavior LanLord home_attack' $squad 'squad.cfg'
-    Assert-Has 'bot behavior NightShift home_attack' $squad 'squad.cfg'
+    Assert-Has 'bot behavior Campfire home_attack' $squad 'squad.cfg'
     Assert-Has 'bot behavior Skulk home_build' $squad 'squad.cfg'
     Assert-Has 'bot behavior Fade home_defend' $squad 'squad.cfg'
     Assert-Has 'bot behavior Shade home_attack' $squad 'squad.cfg'
-    Assert-Has 'bot fill 8 humans 6' $rotation 'maprotation'
-    Assert-Has 'bot fill 8 aliens 6' $rotation 'maprotation'
+    Assert-Has 'bot fill 6 humans 6' $rotation 'maprotation'
+    Assert-Has 'bot fill 12 aliens 6' $rotation 'maprotation'
     Assert-Lacks 'karith' $rotation 'maprotation without packages'
     Assert-Has 'behavior chatter' $bt 'default.bt'
     Assert-Has 'action say(' $chatter 'chatter.bt'
@@ -136,7 +137,18 @@ try {
     Assert-Has 'bind PGUP "unv_skill_up"' $orders 'bot-orders.cfg'
     Assert-Has 'bind PGDN "unv_skill_down"' $orders 'bot-orders.cfg'
     Assert-Has 'bind INS "unv_skill_normal"' $orders 'bot-orders.cfg'
-    Assert-Has 'rcon bot fill 8 * ' $orders 'bot-orders.cfg'
+    Assert-Has 'rcon bot fill 6 humans ' $orders 'bot-orders.cfg'
+    Assert-Has 'rcon bot fill 12 aliens ' $orders 'bot-orders.cfg'
+    Assert-Lacks '__HUMAN_BOT_COUNT__' $orders 'bot-orders.cfg'
+    $swarmPak = Join-Path $game 'pkg\alienswarm_1.0.dpk'
+    if (-not (Test-Path -LiteralPath $swarmPak)) { throw 'alienswarm_1.0.dpk was not deployed' }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $swarmZip = [System.IO.Compression.ZipFile]::OpenRead($swarmPak)
+    $swarmEntries = @($swarmZip.Entries | ForEach-Object { $_.FullName })
+    $swarmZip.Dispose()
+    foreach ($need in @('configs/classes/level0.attr.cfg', 'configs/classes/level0.model.cfg', 'configs/weapon/level0.attr.cfg', 'configs/weapon/blaster.attr.cfg', 'configs/weapon/rifle.attr.cfg', 'configs/missiles/blaster.attr.cfg')) {
+        if ($swarmEntries -notcontains $need) { throw ('swarm pak missing ' + $need + ' (has: ' + ($swarmEntries -join ', ') + ')') }
+    }
     Assert-Lacks 'rcon bot skill' $orders 'bot-orders.cfg'
     Assert-Lacks 'set server.private 0' $init 'server.cfg'
     Assert-Lacks '__' $init 'server.cfg'

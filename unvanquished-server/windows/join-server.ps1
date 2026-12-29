@@ -26,7 +26,7 @@ Write-UnvLog 'Bot orders: F5 follow, F6 attack, F7 defend, F8 build, F9 stay her
 Write-UnvLog 'Bot skill: Page Up raises it, Page Down lowers it, Insert returns it to 6. The numpad binds still work.'
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = $exe
-$psi.Arguments = "-homepath `"$homePath`" -pakpath `"$pakPath`" -set password `"$gamePass`" -set rcon.client.password `"$adminPass`" +exec bot-orders.cfg +connect ${hostName}:${port}"
+$psi.Arguments = "-homepath `"$homePath`" -pakpath `"$pakPath`" -set fs_extrapaks alienswarm -set password `"$gamePass`" -set rcon.client.password `"$adminPass`" +exec bot-orders.cfg +connect ${hostName}:${port}"
 $psi.WorkingDirectory = $install
 $psi.UseShellExecute = $true
 $process = [System.Diagnostics.Process]::Start($psi)

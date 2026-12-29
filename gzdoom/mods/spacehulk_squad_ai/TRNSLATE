@@ -1,0 +1,9 @@
+// Space Hulk chapter armor translations.
+// Desaturated RGB ramps recolor truecolor PNG sprites (classic Terminators and Master Pack Astartes).
+// Destination components are 0.0-2.0 multipliers of luminance.
+SH_CH_DA = "0:255=%[0.02,0.05,0.02]:[0.28,0.62,0.30]"
+SH_CH_BA = "0:255=%[0.06,0.01,0.01]:[0.92,0.16,0.12]"
+SH_CH_UM = "0:255=%[0.02,0.05,0.14]:[0.22,0.48,0.98]"
+SH_CH_SW = "0:255=%[0.05,0.07,0.10]:[0.62,0.74,0.88]"
+SH_CH_BT = "0:255=%[0.01,0.01,0.01]:[0.28,0.28,0.30]"
+SH_CH_CUSTOM = "0:255=%[0.03,0.06,0.03]:[0.30,0.62,0.34]"

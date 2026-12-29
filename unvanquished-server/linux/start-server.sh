@@ -61,4 +61,4 @@ unv_log "Game folder: $install"
 unv_log "Bots fill Humans and Aliens after the first map loads."
 printf '%s\n' "$$" >"$pidfile"
 cd -- "$install"
-exec "$bin" -homepath "$home" -pakpath "$install/pkg" -set net_port "$port" -set net_port6 "$port" +exec server.cfg
+exec "$bin" -homepath "$home" -pakpath "$install/pkg" -set fs_extrapaks alienswarm -set net_port "$port" -set net_port6 "$port" +exec server.cfg

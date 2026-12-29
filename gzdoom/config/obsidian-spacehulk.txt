@@ -1,0 +1,48 @@
+-- Space Hulk procedural run for Obsidian v20.
+-- Doom II / Freedoom Phase 2, ZDoom port.
+-- Space Hulk / Darktide layout: tight industrial and gothic ship-hull corridors,
+-- vaulted chambers, lots of bulkhead doors, loops for flanking, dim lighting.
+-- Multi-map episode (few means 4 maps, MAP01 to MAP04) so Next Random Mission
+-- transitions in-engine to a brand-new Space Hulk layout.
+
+engine = idtech_1
+game = doom2
+port = zdoom
+theme = tech
+length = few
+float_size = 26
+float_mons = 10.0
+health = normal
+ammo = more
+weapons = normal
+items = normal
+outdoors = none
+caves = none
+liquids = none
+parks = none
+hallways = heaps
+teleporters = none
+steepness = some
+big_rooms = few
+sub_rooms = some
+room_size_multiplier = 0.5
+room_area_multiplier = 1.5
+room_size_consistency = bounded
+room_heights = tall-ish
+beams = some
+scenics = none
+symmetry = few
+traps = none
+cages = none
+secrets = few
+ambushes = some
+doors = heaps
+windows = none
+switches = few
+keys = few
+darkness = none
+float_overall_lighting_mult = 0.5
+float_minimum_brightness = 32
+float_maximum_brightness = 96
+
+@misc = 1

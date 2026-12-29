@@ -33,7 +33,7 @@ The universal zip contains engine archives for each platform plus the `pkg` game
 
 Unvanquished ships bots in the dedicated server. `g_bot_defaultFill` fills both Humans and Aliens with that number of bots at the start of a game. The generated map rotation also runs `bot fill` for `humans` and `aliens` on each map, which is the same team fill command the in-game console documents.
 
-The default is `bot_count=8`. That is eight bots on each team. When a person joins a team, a filler bot on that team leaves so the team size stays at 8. A spectator does not join a team, so the match stays 8v8 while you watch. `bot_skill=6` is this server's default. The game default is 3. Skill runs from 1 to 9.
+The default is `human_bot_count=6` and `alien_bot_count=12`. That is six Human bots against twelve Alien bots. When a person joins a team, a filler bot on that team leaves so that team stays at its configured size. A spectator does not join a team, so the match stays 6 Humans vs 12 Aliens while you watch. `bot_skill=6` is this server's default. The game default is 3. Skill runs from 1 to 9.
 
 Skill breakpoints in 0.56.2, from `g_bot_skillset_baseSkills`:
 
@@ -65,9 +65,17 @@ Tuning: the 12-second builder delay is `levelTime >= 12000` in `config/default.b
 
 On Windows, `windows/start-server.ps1` and `windows/join-server.ps1` also start `windows/bot-voice.ps1` hidden. That watcher follows `home-server/game/games.log`, and `server.cfg` sets `g_logFileSync 1` so each chat line is written right away. When a bot says something, the watcher plays a short mumble on this PC: a deeper marine radio voice with squelch clicks for Humans, and a higher chittering voice with mandible clicks for Aliens. Each bot name keeps one of five pitches, and longer messages get more syllables, from 2 to 9. Mumbles play one after another, and only the newest few wait in line. The sounds are generated on first start into `cache/bot-voice/`, with a log in `cache/bot-voice/bot-voice.log`. Only one watcher runs at a time, and it exits when the server stops. It uses Windows PowerShell and .NET only. Human chat is not mumbled. The Linux scripts do not start the watcher.
 
-`bot_squad_mode=mixed` is the default. After `bot fill` puts the filler bots in, the server waits six seconds and runs `bot behavior` so an 8v8 is one builder, one defender, and six fighters on each team. Those roles use `home_build.bt`, `home_defend.bt`, and `home_attack.bt`, which keep the same chatter. `bot fill` still owns team size: when a person joins a team, a filler bot on that team leaves. `bot add` is not used for the squad, because added bots are not fillers and would stay after a person joins. Set `bot_squad_mode=uniform` to leave every bot on `default.bt`. Mixed mode needs `bot_count` of 14 or lower so every bot has a reserved name. The custom name list has 14 handles per team.
+`bot_squad_mode=mixed` is the default. After `bot fill` puts the filler bots in, the server waits six seconds and runs `bot behavior` so the six Humans are one builder, one defender, and four fighters, and the twelve Aliens are one builder, two defenders, and nine attackers. Those roles use `home_build.bt`, `home_defend.bt`, and `home_attack.bt`, which keep the same chatter. `bot fill` still owns team size: when a person joins a team, a filler bot on that team leaves. `bot add` is not used for the squad, because added bots are not fillers and would stay after a person joins. Set `bot_squad_mode=uniform` to leave every bot on `default.bt`. Mixed mode needs 14 or fewer bots on each team so every bot has a reserved name. The custom name list has 14 handles per team.
 
 An empty server is already populated. Join does not have to add bots. The generated `server.cfg` sets `g_doWarmup 0`, `g_warmup 0`, and `g_maxGameClients 0`, so the match starts without waiting for a human to pick a team. A spectator still occupies one of the two spare `max_clients` slots.
+
+### Larger default alien
+
+The free alien spawn is still `PCL_ALIEN_LEVEL0`, so eggs, the level0 navmesh, and the small Dretch collision box stay in place. `config/alien-swarm/` overrides that class inside `alienswarm_1.0.dpk`: the visible model, name, health, regen, speed, and wall-jump are the Marauder (`level2`), and the bite uses Marauder damage and reach. The launchers pass `-set fs_extrapaks alienswarm`. Daemon loads extra paks before the base pak, and the first pak that contains a file wins, so this override replaces the stock Dretch configs on both the server and the client. The collision box stays the Dretch box (`-15 -15 -15` to `15 15 15`) so bots still fit the existing level0 navmesh and tight spaces. Cost is 400, the Marauder cost, so bots do not evolve from this spawn into a cheaper Mantis.
+
+### Marine loadout upgrade
+
+Humans always carry the Blaster as their sidearm, and they spawn with either the Rifle (the stock SMG) or the Construction Kit. 0.56.2 only lets a Human spawn with those two items, and each weapon keeps its own firing code, model, and sounds, so the same `alienswarm_1.0.dpk` retunes the starting guns instead of swapping weapon slots. The Blaster sidearm, which is all a builder has next to the Construction Kit, fires every 300 ms instead of every 600 ms, and each bolt does 24 damage instead of 10, flies at 2600 instead of 1400, and is a little bigger. Seven bolts drop a 150 HP Marauder. The starting Rifle is shown as "Rifle", does 9 damage per bullet instead of 5, has spread 110 instead of 250, holds 40 rounds instead of 30 with 7 spare clips instead of 6, and reloads in 1.5 s instead of 2 s. Both stay free and keep infinite Blaster ammo, so bots use them the same way as before.
 
 ## Community maps
 
@@ -138,7 +146,7 @@ Laptop-friendly keys do the same jobs without a numpad. None of them is bound in
 | Page Down | bot skill down | Lowers bot skill by 1, down to 1. |
 | Insert | bot skill 6 | Puts bot skill back to 6, this server's default. |
 
-The skill keys keep a counter in the client, starting at 6 each time `bot-orders.cfg` loads. 0.56.2 has a `bot skill <level>` command, but on this Windows build it crashed the server game in a headless test, both with no level and with `bot skill 4`. `bot fill 8 * <skill>` left the bots already in the match at their old skill. The server also runs only the first command of an rcon request that chains commands with semicolons, so the later commands go out as separate rcon requests on short delays. So each skill key sets `g_bot_defaultSkill`, runs `bot del all`, refills both teams with `bot fill 8 * <skill>`, and reruns `squad.cfg` three seconds later so mixed roles come back. The bots respawn at the new skill, and the console prints `Bot skill is now <skill> of 9`. The map rotation runs `bot fill 8 humans 6` and `bot fill 8 aliens 6`, so the next map goes back to skill 6. Press a skill key once and give the respawn about four seconds before pressing another; in a test, two Page Down presses one second apart left the bots at the first new skill. The refill assumes `bot_count=8`.
+The skill keys keep a counter in the client, starting at 6 each time `bot-orders.cfg` loads. 0.56.2 has a `bot skill <level>` command, but on this Windows build it crashed the server game in a headless test, both with no level and with `bot skill 4`. `bot fill 8 * <skill>` left the bots already in the match at their old skill. The server also runs only the first command of an rcon request that chains commands with semicolons, so the later commands go out as separate rcon requests on short delays. So each skill key sets `g_bot_defaultSkill`, runs `bot del all`, refills both teams with `bot fill 8 * <skill>`, and reruns `squad.cfg` three seconds later so mixed roles come back. The bots respawn at the new skill, and the console prints `Bot skill is now <skill> of 9`. The map rotation runs `bot fill 8 humans 6` and `bot fill 8 aliens 6`, so the next map goes back to skill 6. Press a skill key once and give the respawn about four seconds before pressing another; in a test, two Page Down presses one second apart left the bots at the first new skill. The refill uses `human_bot_count` and `alien_bot_count`, 6 and 12 by default.
 
 `/exec bot-orders.cfg` loads the same binds again. A friend who joins from another PC does not get these binds unless they copy the file and set the rcon password themselves.
 
@@ -160,8 +168,8 @@ Edit `config\server.conf` on Windows. On the Linux server the same file is copie
 | --- | --- |
 | Server name | `server_name`. At most 60 characters. |
 | Port | `port`. The default is 27960. |
-| Room for people | `max_clients` includes the bots. It must be higher than `bot_count` times two. The default `18` leaves two slots when `bot_count` is 8. |
-| Bots | `bot_count` is bots per team. `8` is the default. `0` turns bots off. |
+| Room for people | `max_clients` includes the bots. It must be higher than `human_bot_count` plus `alien_bot_count`. The default `20` leaves two slots for 6 Humans and 12 Aliens. |
+| Bots | `human_bot_count` and `alien_bot_count` set each team. Defaults are 6 Humans and 12 Aliens. `bot_count` is the fallback when those are missing, and `bot_count=0` turns bots off. |
 | Bot skill | `bot_skill` from 1 to 9. The default is 6. Set 7 for head aim and predictive aim. |
 | Squad roles | `bot_squad_mode`. `mixed` is the default. `uniform` keeps every bot on `default.bt`. |
 | Where Join connects | `join_host`. `127.0.0.1` is this PC. |
