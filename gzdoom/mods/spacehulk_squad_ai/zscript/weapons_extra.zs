@@ -645,7 +645,9 @@ class SH_MeltaBolt : Actor
 					{
 						wd.active = false;
 						wd.hp = 0;
-						wd.sec.MoveCeiling(128.0, wd.openZ, 0, 1, false);
+						double curZ = wd.sec.ceilingplane.ZatPoint(wd.center.xy);
+						double openDelta = max(128.0, abs(wd.openZ - curZ));
+						wd.sec.MoveCeiling(openDelta, wd.openZ, 0, 1, false);
 						tools.SpawnWeldSparks(wd.center, 26, 0xFF6622);
 					}
 				}

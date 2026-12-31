@@ -909,7 +909,7 @@ function Get-GzdArchitecturePresets {
             room_heights                = 'tall-ish'
             steepness                   = 'some'
             beams                       = 'some'
-            float_overall_lighting_mult = '0.48'
+            float_overall_lighting_mult = '0.50'
             float_minimum_brightness    = '28'
             float_maximum_brightness    = '92'
         }
@@ -925,7 +925,7 @@ function Get-GzdArchitecturePresets {
             room_heights                = 'tall'
             steepness                   = 'some'
             beams                       = 'heaps'
-            float_overall_lighting_mult = '0.44'
+            float_overall_lighting_mult = '0.50'
             float_minimum_brightness    = '22'
             float_maximum_brightness    = '96'
         }
@@ -977,7 +977,7 @@ function Get-GzdArchitecturePresets {
             room_heights                = 'tall'
             steepness                   = 'some'
             beams                       = 'more'
-            float_overall_lighting_mult = '0.45'
+            float_overall_lighting_mult = '0.50'
             float_minimum_brightness    = '24'
             float_maximum_brightness    = '88'
         }
@@ -1012,7 +1012,7 @@ function Get-GzdArchitecturePresets {
             room_heights                = 'tall'
             steepness                   = 'some'
             beams                       = 'heaps'
-            float_overall_lighting_mult = '0.48'
+            float_overall_lighting_mult = '0.50'
             float_minimum_brightness    = '28'
             float_maximum_brightness    = '104'
         }
@@ -1035,7 +1035,7 @@ function Get-GzdArchitecturePresets {
             room_heights                = 'tall-ish'
             steepness                   = 'more'
             beams                       = 'some'
-            float_overall_lighting_mult = '0.44'
+            float_overall_lighting_mult = '0.50'
             float_minimum_brightness    = '24'
             float_maximum_brightness    = '88'
         }
@@ -1097,7 +1097,7 @@ function Get-GzdArchitecturePresets {
             room_heights                = 'tall'
             steepness                   = 'some'
             beams                       = 'heaps'
-            float_overall_lighting_mult = '0.46'
+            float_overall_lighting_mult = '0.50'
             float_minimum_brightness    = '26'
             float_maximum_brightness    = '96'
         }
@@ -1353,6 +1353,18 @@ function Get-GzdScaledObsidianOverrides {
     # 'some'); normalize it to 'more' so the intended "lots" actually applies.
     foreach ($k in @($out.Keys)) {
         if ([string]$out[$k] -eq 'lots') { $out[$k] = 'more' }
+    }
+    # ui_pickups.weapons does not accept 'few' in Obsidian v20.
+    if ($out.ContainsKey('weapons') -and [string]$out['weapons'] -eq 'few') {
+        $out['weapons'] = 'normal'
+    }
+    # Clamp Obsidian v20's float_overall_lighting_mult slider to its valid [0.50, 1.50] range.
+    if ($out.ContainsKey('float_overall_lighting_mult')) {
+        $lm = 0.0
+        if ([double]::TryParse([string]$out['float_overall_lighting_mult'], [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$lm)) {
+            $lm = [Math]::Max(0.50, [Math]::Min(1.50, $lm))
+            $out['float_overall_lighting_mult'] = $lm.ToString('0.00', [System.Globalization.CultureInfo]::InvariantCulture)
+        }
     }
 
     $rng = [System.Random]::new((Get-GzdSeedInt $Seed))

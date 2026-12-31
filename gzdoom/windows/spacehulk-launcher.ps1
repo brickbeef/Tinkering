@@ -147,7 +147,7 @@ $script:ArchitectureNames = @($script:ArchitecturePresets.Keys) + @('Random Biom
 
 $script:LightingPresets = @{
     'Pitch Black' = @{
-        float_overall_lighting_mult = '0.35'
+        float_overall_lighting_mult = '0.50'
         float_minimum_brightness    = '16'
         float_maximum_brightness    = '64'
     }

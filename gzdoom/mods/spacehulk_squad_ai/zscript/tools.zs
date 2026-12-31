@@ -1011,6 +1011,60 @@ class SpaceHulkToolsHandler : EventHandler
 			|| spec == 117 || spec == 118;
 	}
 
+	int GetSectorDoorLock(Sector sec)
+	{
+		if (!sec) return 0;
+		for (int i = 0; i < sec.Lines.Size(); i++)
+		{
+			Line ln = sec.Lines[i];
+			if (!ln) continue;
+			if (ln.special == 13 && ln.args[3] > 0) return ln.args[3];
+			else if (ln.special == 202 && ln.args[4] > 0) return ln.args[4];
+			else if (ln.special == 83 && ln.args[4] > 0) return ln.args[4];
+			else if (ln.special == 26 || ln.special == 32) return 2; // Blue key
+			else if (ln.special == 27 || ln.special == 34) return 3; // Yellow key
+			else if (ln.special == 28 || ln.special == 33) return 1; // Red key
+		}
+		return 0;
+	}
+
+	bool IsRemoteOnlyDoor(Sector sec)
+	{
+		if (!sec) return false;
+		bool hasLocalUseDoor = false;
+		for (int i = 0; i < sec.Lines.Size(); i++)
+		{
+			Line ln = sec.Lines[i];
+			if (!ln) continue;
+			if ((ln.activation & SPAC_Use) != 0 && (ln.special == 10 || ln.special == 11 || ln.special == 12 || ln.special == 13 || ln.special == 202))
+			{
+				hasLocalUseDoor = true;
+				break;
+			}
+		}
+		return (!hasLocalUseDoor && sec.GetTag(0) != 0);
+	}
+
+	double GetDoorOpenCeilingZ(Sector sec, double floorZ)
+	{
+		double minAdj = 1000000.0;
+		if (sec)
+		{
+			for (int i = 0; i < sec.Lines.Size(); i++)
+			{
+				Line ln = sec.Lines[i];
+				if (!ln || !ln.frontsector || !ln.backsector) continue;
+				Sector other = (ln.frontsector == sec) ? ln.backsector : ln.frontsector;
+				if (!other || other == sec) continue;
+				double az = other.ceilingplane.ZatPoint(sec.centerspot);
+				if (az < minAdj) minAdj = az;
+			}
+		}
+		double targetZ = (minAdj < 999999.0) ? (minAdj - 4.0) : (floorZ + 96.0);
+		if (targetZ < floorZ + 96.0) targetZ = floorZ + 96.0;
+		return targetZ;
+	}
+
 	bool IsRealDoorSector(Sector sec)
 	{
 		if (!sec) return false;
@@ -1123,25 +1177,36 @@ class SpaceHulkToolsHandler : EventHandler
 		SpaceHulkWeldedDoor existing = FindWeldedDoor(sec);
 		if (existing)
 		{
-			// Unseal the welded bulkhead and open it cleanly
+			// Unseal the welded bulkhead and open it cleanly to full height
 			existing.active = false;
-			sec.MoveCeiling(128.0, existing.openZ, 0, 1, false);
+			double curZ = sec.ceilingplane.ZatPoint(existing.center.xy);
+			double openDelta = max(128.0, abs(existing.openZ - curZ));
+			sec.MoveCeiling(openDelta, existing.openZ, 0, 1, false);
 			SpawnWeldSparks(existing.center, 18, 0x66DDFF);
 			player.A_StartSound("hulk/tools/weld", CHAN_AUTO, CHANF_OVERLAP, 0.72, ATTN_NORM, 1.15);
 			PushSquadFeed("[Weld] Bulkhead weld cut - doorway unsealed.");
 			return;
 		}
 
-		double floorZ = sec.floorplane.ZatPoint(hitPos.xy);
-		double curCeilZ = sec.ceilingplane.ZatPoint(hitPos.xy);
-		double openZ = curCeilZ;
-		if (openZ - floorZ < 72.0)
+		if (GetSectorDoorLock(sec) > 0)
 		{
-			openZ = floorZ + 96.0;
+			PushSquadFeed("[Weld] Locked bulkhead requires a keycard - cannot weld.");
+			return;
+		}
+		if (IsRemoteOnlyDoor(sec))
+		{
+			PushSquadFeed("[Weld] Remote bulkhead is switch-operated - cannot weld.");
+			return;
 		}
 
+		double floorZ = sec.floorplane.ZatPoint(hitPos.xy);
+		double curCeilZ = sec.ceilingplane.ZatPoint(hitPos.xy);
+		double openZ = GetDoorOpenCeilingZ(sec, floorZ);
+		if (curCeilZ > openZ) openZ = curCeilZ;
+
 		// Force door shut immediately
-		sec.MoveCeiling(256.0, floorZ, 0, -1, false);
+		double closeDelta = max(256.0, abs(curCeilZ - floorZ));
+		sec.MoveCeiling(closeDelta, floorZ, 0, -1, false);
 
 		SpaceHulkWeldedDoor wd = new("SpaceHulkWeldedDoor");
 		wd.sec = sec;
@@ -1176,7 +1241,8 @@ class SpaceHulkToolsHandler : EventHandler
 			double curCeil = wd.sec.ceilingplane.ZatPoint(wd.center.xy);
 			if (curCeil > wd.closedZ + 1.0)
 			{
-				wd.sec.MoveCeiling(256.0, wd.closedZ, 0, -1, false);
+				double closeDelta = max(256.0, abs(curCeil - wd.closedZ));
+				wd.sec.MoveCeiling(closeDelta, wd.closedZ, 0, -1, false);
 			}
 
 			// Every 12 tics, check for Genestealers clawing/bashing this welded bulkhead
@@ -1211,7 +1277,9 @@ class SpaceHulkToolsHandler : EventHandler
 					{
 						// BREACH!
 						wd.active = false;
-						wd.sec.MoveCeiling(128.0, wd.openZ, 0, 1, false);
+						double curZ = wd.sec.ceilingplane.ZatPoint(wd.center.xy);
+						double openDelta = max(128.0, abs(wd.openZ - curZ));
+						wd.sec.MoveCeiling(openDelta, wd.openZ, 0, 1, false);
 						SpawnWeldSparks(wd.center, 32, 0xFF4422);
 						if (player)
 						{
@@ -1257,14 +1325,17 @@ class SpaceHulkToolsHandler : EventHandler
 						if (ln && IsDoorSpecial(ln.special)) { isDoor = true; break; }
 					}
 					if (!isDoor) continue;
+					// Never let monsters breach or jam key-locked or remote-switch doors.
+					if (GetSectorDoorLock(sec) > 0 || IsRemoteOnlyDoor(sec)) continue;
 					for (int hi = 0; hi < nearHostiles.Size(); hi++)
 					{
 						Actor hm = nearHostiles[hi];
 						if (!hm || hm.bDestroyed) continue;
 						if ((hm.pos.xy - sc).Length() <= 160.0)
 						{
-							double targetOpen = fz + 96.0;
-							sec.MoveCeiling(48.0, targetOpen, 0, 1, false);
+							double targetOpen = GetDoorOpenCeilingZ(sec, fz);
+							double openDelta = max(96.0, targetOpen - cz);
+							sec.MoveCeiling(openDelta, targetOpen, 0, 1, false);
 							Vector3 doorPos = (sc.x, sc.y, fz + 36.0);
 							SpawnWeldSparks(doorPos, 10, 0xFF9933);
 							hm.A_StartSound("hulk/tools/doorbash", CHAN_AUTO, CHANF_OVERLAP, 0.80, ATTN_NORM, frandom(0.88, 1.08));
@@ -1299,20 +1370,7 @@ class SpaceHulkToolsHandler : EventHandler
 		else
 		{
 			// Check if this door sector is key-locked or remotely switch-operated
-			int lockNum = 0;
-			bool hasLocalUseDoor = false;
-			for (int i = 0; i < sec.Lines.Size(); i++)
-			{
-				Line ln = sec.Lines[i];
-				if (!ln) continue;
-				if (ln.special == 13 && ln.args[3] > 0) lockNum = ln.args[3];
-				else if (ln.special == 202 && ln.args[4] > 0) lockNum = ln.args[4];
-				else if (ln.special == 83 && ln.args[4] > 0) lockNum = ln.args[4];
-				if ((ln.activation & SPAC_Use) != 0 && (ln.special == 10 || ln.special == 11 || ln.special == 12 || ln.special == 13 || ln.special == 202))
-				{
-					hasLocalUseDoor = true;
-				}
-			}
+			int lockNum = GetSectorDoorLock(sec);
 			if (lockNum > 0)
 			{
 				aimedDoorState = 1;
@@ -1325,7 +1383,7 @@ class SpaceHulkToolsHandler : EventHandler
 				else if (lockNum == 6 || lockNum == 134) { doorPromptText = "LOCKED: REQUIRES YELLOW SKULL KEY"; doorPromptColor = Font.CR_YELLOW; }
 				else { doorPromptText = "LOCKED: REQUIRES KEY / ACCESS"; doorPromptColor = Font.CR_ORANGE; }
 			}
-			else if (!hasLocalUseDoor && sec.GetTag(0) != 0)
+			else if (IsRemoteOnlyDoor(sec))
 			{
 				aimedDoorState = 1;
 				aimedDoorHpPct = 100;
@@ -1559,7 +1617,9 @@ class SH_FragMeltaCharge : Actor
 				{
 					wd.active = false;
 					wd.hp = 0;
-					wd.sec.MoveCeiling(128.0, wd.openZ, 0, 1, false);
+					double curZ = wd.sec.ceilingplane.ZatPoint(wd.center.xy);
+					double openDelta = max(128.0, abs(wd.openZ - curZ));
+					wd.sec.MoveCeiling(openDelta, wd.openZ, 0, 1, false);
 					tools.SpawnWeldSparks(wd.center, 30, 0xFF6622);
 				}
 			}
@@ -1569,6 +1629,7 @@ class SH_FragMeltaCharge : Actor
 				{
 					Sector sc = level.Sectors[si];
 					if (!sc || !tools.IsRealDoorSector(sc)) continue;
+					if (tools.GetSectorDoorLock(sc) > 0 || tools.IsRemoteOnlyDoor(sc)) continue;
 					Vector3 scMid = (sc.centerspot.x, sc.centerspot.y, pos.z);
 					if ((pos - scMid).Length() <= 150.0)
 					{
@@ -1576,8 +1637,9 @@ class SH_FragMeltaCharge : Actor
 						double flrZ = sc.floorplane.ZAtPoint(sc.centerspot);
 						if (curZ - flrZ < 64.0)
 						{
-							double targetZ = flrZ + 128.0;
-							sc.MoveCeiling(96.0, targetZ, 0, 1, false);
+							double targetZ = tools.GetDoorOpenCeilingZ(sc, flrZ);
+							double openDelta = max(96.0, targetZ - curZ);
+							sc.MoveCeiling(openDelta, targetZ, 0, 1, false);
 							tools.SpawnWeldSparks((sc.centerspot.x, sc.centerspot.y, flrZ + 48.0), 28, 0xFF5511);
 						}
 					}
