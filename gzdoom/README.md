@@ -137,16 +137,61 @@ The squad AI addon fills a Deathwing squad on every map, including the extra pac
 | B | Hold Position / Overwatch |
 | N | Regroup on Player |
 
-| CVar | Default | Meaning |
-| --- | --- | --- |
-| `sh_squad_size` | 3 | Friendly Terminators to keep on the map, 0-5 |
-| `sh_squad_regen` | true | Slow armor repair after 9 seconds out of combat |
-| `sh_squad_chatter` | true | Named squad radio callouts with per-category throttling |
-| `sh_enemy_ai` | true | Hostile monsters hunt the player and the Terminator squad |
-| `sh_spitter_chance` | 15 | Percent chance a Genestealer keeps its spit attack, 0-100 |
-| `sh_squad_hud` | true | Tactical overlay: objective compass, squad bars, motion tracker, vox feed |
-| `sh_mission_director` | true | Purge quota, then extraction, on any loaded map |
-| `sh_squad_vox` | true | Radio-filtered mumble syllables for squad and mission callouts |
+| CVar | Scope / Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `sh_squad_size` | `server int` | `3` | Friendly Terminators/allies to keep on the map (1–5 in launcher, 0–5 supported) |
+| `sh_squad_regen` | `server bool` | `true` | Slow out-of-combat armor repair |
+| `sh_squad_chatter` | `user bool` | `true` | Named squad radio callouts with per-category throttling |
+| `sh_enemy_ai` | `server bool` | `true` | Hostile monsters hunt both the player and the Terminator squad |
+| `sh_fallback_spit_only` | `server bool` | `true` | Lock Genestealer ranged spit to fallback-only when melee is unreachable |
+| `sh_spitter_chance` | `server int` | `0` | Percent chance a Genestealer keeps its dedicated spit attack (0–100) |
+| `sh_squad_hud` | `user bool` | `true` | Tactical overlay: objective compass, squad bars, motion tracker, vox feed |
+| `sh_mission_director` | `server bool` | `true` | Enable Mission Director objectives and extraction across maps |
+| `sh_mission_mode` | `server int` | `0` | `0` = random rotation (1–4), `1` = Evac, `2` = Purge, `3` = Relic, `4` = Holdout, `5` = Assault, `6` = Siege |
+| `sh_swarm_level` | `server int` | `2` | Swarm density (`1` = Standard, `2` = Relentless, `3` = Overwhelming) |
+| `sh_enemy_faction` | `server int` | `0` | `0` = Pure Genestealers, `1` = Cult Uprising, `2` = Mixed Brood, `3` = Chaos Warband, `4` = Ork Boarding Party, `5` = Exterminatus |
+| `sh_force_type` | `server int` | `0` | `0` = Terminator Squad, `1` = Astartes Strike Force, `2` = Combined Arms |
+| `sh_chapter` | `server int` | `0` | `0` = Dark Angels, `1` = Blood Angels, `2` = Ultramarines, `3` = Space Wolves, `4` = Black Templars |
+| `sh_loadout` | `server int` | `0` | `0` = Balanced, `1` = Heavy Assault, `2` = Purge, `3` = Spearhead, `4` = Plasma, `5` = Melta |
+| `sh_melee_loadout` | `server int` | `0` | `0` = Class default, `1` = Power Fist, `2` = Force Sword, `3` = Chainfist, `4` = Thunder Hammer, `5` = Lightning Claws |
+| `sh_req_perk` | `server int` | `0` | Requisition perk (`0` = None, `1` = Reinforced Squad, `2` = Orbital Auspex, `3` = Master-Crafted, `4` = Enhanced Narthecium) |
+| `sh_operation_stages` | `server int` | `1` | Number of stages in a multi-stage operation |
+| `sh_campaign_sector` | `server int` | `0` | Active campaign sector index |
+| `sh_power_outages` | `server bool` | `true` | Enable flickering/outage lighting events |
+| `sh_guard_allies` | `server bool` | `false` | Spawn allied Imperial Guard troopers |
+| `sh_dynamic_events` | `server bool` | `true` | Enable mid-mission dynamic events |
+| `sh_vet_ranks` | `server string` | `""` | Serialized veteran rank overrides (e.g. `"Gideon:2,Titus:1,Barachiel:R"`) |
+| `sh_squad_vox` | `user bool` | `true` | Radio-filtered mumble syllables for squad and mission callouts |
+| `sh_auspex_ping` | `user bool` | `true` | Enable Auspex motion tracker radar/pings |
+| `sh_unlimited_reserve` | `server bool` | `true` | Unlimited reserve ammo with magazine reloads |
+| `sh_door_weld_hp` | `server int` | `240` | Hit points for welded bulkhead doors |
+| `sh_keybind_hint` | `user bool` | `true` | Show on-screen keybind hint strip |
+| `sh_auspex_audio` | `user bool` | `true` | Play distance-scaled Auspex ping audio |
+| `sh_helmet_cam` | `user bool` | `true` | Show squad helmet-cam picture-in-picture feed |
+| `sh_vox_feed` | `user bool` | `true` | Show bottom-left radio vox transcript feed |
+| `sh_mutator` | `server int` | `0` | `0` = None, `1` = Lights Out, `2` = Hunting Grounds, `3` = Elite Vanguard, `4` = Ironman (no regen) |
+| `sh_hulk_ambience` | `user bool` | `true` | Enable ambient Space Hulk audio bed |
+| `sh_ai_director` | `server bool` | `true` | Enable dynamic AI Director pacing |
+| `sh_squad_stance` | `server int` | `0` | Squad engagement stance (`0`–`2`) |
+| `sh_boss_intensity` | `server int` | `0` | Boss spawn intensity (`0`–`1`) |
+| `sh_custom_chapter` | `server bool` | `false` | Enable custom Armory chapter armor/trim recolor |
+| `sh_custom_armor_rgb` | `server string` | `"46,107,62"` | Custom chapter primary armor RGB |
+| `sh_custom_trim_rgb` | `server string` | `"212,175,55"` | Custom chapter trim RGB |
+| `sh_chapter_classic` | `server bool` | `false` | Use classic un-recolored chapter sprites |
+| `sh_chapter_label` | `server string` | `""` | Custom display label overriding `sh_chapter` badge |
+
+Weapon Lab tuning CVars (set by **Armory -> Weapons & Stats Lab**; `0` leaves stock weapon values unchanged for Bolter, Cannon, and Flamer):
+
+| Weapon | Damage CVar (Default) | Rate of Fire CVar (Default) | Magazine CVar (Default) |
+| --- | --- | --- | --- |
+| Plasma Gun | `sh_wpn_dmg_plasma` (`65`) | `sh_wpn_rof_plasma` (`1.0`) | `sh_wpn_mag_plasma` (`64`) |
+| Narthecium | `sh_wpn_dmg_narthecium` (`40`) | `sh_wpn_rof_narthecium` (`1.0`) | `sh_wpn_mag_narthecium` (`1`) |
+| Force Sword | `sh_wpn_dmg_forcesword` (`70`) | `sh_wpn_rof_forcesword` (`1.0`) | `sh_wpn_mag_forcesword` (`1`) |
+| Breacher Shield | `sh_wpn_dmg_shield` (`52`) | `sh_wpn_rof_shield` (`1.0`) | `sh_wpn_mag_shield` (`1`) |
+| Storm Bolter | `sh_wpn_dmg_bolter` (`0`) | `sh_wpn_rof_bolter` (`1.0`) | `sh_wpn_mag_bolter` (`0`) |
+| Assault Cannon | `sh_wpn_dmg_cannon` (`0`) | `sh_wpn_rof_cannon` (`1.0`) | `sh_wpn_mag_cannon` (`0`) |
+| Heavy Flamer | `sh_wpn_dmg_flamer` (`0`) | `sh_wpn_rof_flamer` (`1.0`) | `sh_wpn_mag_flamer` (`0`) |
+| Melta Gun | `sh_wpn_dmg_melta` (`120`) | `sh_wpn_rof_melta` (`1.0`) | `sh_wpn_mag_melta` (`12`) |
 
 Stuck Terminators, or Terminators left behind a door or lift, relocate to a clear spot near Player 1. Close visible hostiles, especially Genestealers, take targeting priority. Friendly fire between the player and the squad is blocked. Pass `-NoSquadAI` to launch without the addon.
 

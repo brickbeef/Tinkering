@@ -19,33 +19,127 @@ if (-not $common.Contains($script:GzdWindowsUrl)) { throw 'Common.ps1 is missing
 if (-not $common.Contains($script:GzdWindowsSha256)) { throw 'Common.ps1 is missing the GZDoom SHA-256' }
 if (-not $readme.Contains($script:GzdWindowsUrl)) { throw 'README is missing the GZDoom URL' }
 if (-not $readme.Contains($script:GzdFdUrl)) { throw 'README is missing the Freedoom URL' }
-if (-not $setup.Contains('Aliens Eradication')) { throw 'setup.ps1 does not create the Aliens shortcut' }
 if (-not $setup.Contains('Space Hulk Deathwing TC')) { throw 'setup.ps1 does not create the Space Hulk shortcut' }
-if (-not $setup.Contains('$AliensZip')) { throw 'setup.ps1 is missing -AliensZip' }
 if (-not $setup.Contains('$SpaceHulkDir')) { throw 'setup.ps1 is missing -SpaceHulkDir' }
 if (-not $setup.Contains('Install-GzdSquadAi')) { throw 'setup.ps1 does not pack the squad AI addon' }
 if (-not $setup.Contains('Install-GzdObsidian')) { throw 'setup.ps1 does not install Obsidian' }
 if (-not $setup.Contains('Space Hulk - Random Mission')) { throw 'setup.ps1 does not create the Random Mission shortcut' }
 if (-not $common.Contains($script:GzdObsidianUrl)) { throw 'Common.ps1 is missing the Obsidian URL' }
 if (-not $common.Contains($script:GzdObsidianSha256)) { throw 'Common.ps1 is missing the Obsidian SHA-256' }
+
 $launch = [System.IO.File]::ReadAllText((Join-Path $root 'windows\launch-spacehulk.ps1'))
 if (-not $launch.Contains('$NoSquadAI')) { throw 'launch-spacehulk.ps1 is missing -NoSquadAI' }
 if (-not $launch.Contains('$Warp')) { throw 'launch-spacehulk.ps1 is missing -Warp' }
 if (-not $launch.Contains('$GenerateHulk')) { throw 'launch-spacehulk.ps1 is missing -GenerateHulk' }
 if (-not $launch.Contains('$Seed')) { throw 'launch-spacehulk.ps1 is missing -Seed' }
+
 $obsidianCfg = Join-Path $root 'config\obsidian-spacehulk.txt'
 if (-not (Test-Path -LiteralPath $obsidianCfg)) { throw 'obsidian-spacehulk.txt is missing' }
 $obsidianText = [System.IO.File]::ReadAllText($obsidianCfg)
-foreach ($need in @('game = doom2', 'theme = tech', 'float_mons', 'hallways = rare', 'big_rooms = heaps', 'length = single')) {
+foreach ($need in @('game = doom2', 'theme = tech', 'float_mons', 'hallways = heaps', 'big_rooms = few', 'length = few')) {
     if (-not $obsidianText.Contains($need)) { throw "Obsidian config is missing $need" }
 }
+
 $squadSrc = Join-Path $root 'mods\spacehulk_squad_ai'
-foreach ($need in @('zscript.txt', 'mapinfo.txt', 'keyconf.txt', 'cvarinfo.txt', 'menudef.txt', 'SNDINFO', 'zscript\squad_ai.zs', 'zscript\hud.zs', 'zscript\mission.zs', 'zscript\safe_terminators.zs', 'sounds\vox\syl_a.wav')) {
+$squadFiles = @(
+    'zscript.txt',
+    'mapinfo.txt',
+    'keyconf.txt',
+    'cvarinfo.txt',
+    'menudef.txt',
+    'SNDINFO',
+    'zscript\astartes.zs',
+    'zscript\bosses.zs',
+    'zscript\classes.zs',
+    'zscript\commands.zs',
+    'zscript\cultists.zs',
+    'zscript\factions_extra.zs',
+    'zscript\guard_allies.zs',
+    'zscript\hud.zs',
+    'zscript\mission.zs',
+    'zscript\safe_terminators.zs',
+    'zscript\spitter.zs',
+    'zscript\squad_ai.zs',
+    'zscript\tactics.zs',
+    'zscript\tools.zs',
+    'zscript\vox.zs',
+    'zscript\weapons_extra.zs',
+    'sounds\vox\syl_a.wav'
+)
+foreach ($need in $squadFiles) {
     if (-not (Test-Path -LiteralPath (Join-Path $squadSrc $need))) { throw "Squad AI source is missing $need" }
 }
+
 $cvars = [System.IO.File]::ReadAllText((Join-Path $squadSrc 'cvarinfo.txt'))
-foreach ($need in @('sh_spitter_chance', 'sh_squad_hud', 'sh_mission_director', 'sh_squad_vox')) {
+$expectedCvars = @(
+    'sh_squad_size',
+    'sh_squad_regen',
+    'sh_squad_chatter',
+    'sh_enemy_ai',
+    'sh_fallback_spit_only',
+    'sh_spitter_chance',
+    'sh_squad_hud',
+    'sh_mission_director',
+    'sh_mission_mode',
+    'sh_swarm_level',
+    'sh_enemy_faction',
+    'sh_force_type',
+    'sh_chapter',
+    'sh_loadout',
+    'sh_melee_loadout',
+    'sh_req_perk',
+    'sh_operation_stages',
+    'sh_campaign_sector',
+    'sh_power_outages',
+    'sh_guard_allies',
+    'sh_dynamic_events',
+    'sh_vet_ranks',
+    'sh_squad_vox',
+    'sh_auspex_ping',
+    'sh_unlimited_reserve',
+    'sh_door_weld_hp',
+    'sh_keybind_hint',
+    'sh_auspex_audio',
+    'sh_helmet_cam',
+    'sh_vox_feed',
+    'sh_mutator',
+    'sh_hulk_ambience',
+    'sh_ai_director',
+    'sh_squad_stance',
+    'sh_boss_intensity',
+    'sh_custom_chapter',
+    'sh_custom_armor_rgb',
+    'sh_custom_trim_rgb',
+    'sh_chapter_classic',
+    'sh_chapter_label',
+    'sh_wpn_dmg_plasma',
+    'sh_wpn_rof_plasma',
+    'sh_wpn_mag_plasma',
+    'sh_wpn_dmg_narthecium',
+    'sh_wpn_rof_narthecium',
+    'sh_wpn_mag_narthecium',
+    'sh_wpn_dmg_forcesword',
+    'sh_wpn_rof_forcesword',
+    'sh_wpn_mag_forcesword',
+    'sh_wpn_dmg_shield',
+    'sh_wpn_rof_shield',
+    'sh_wpn_mag_shield',
+    'sh_wpn_dmg_bolter',
+    'sh_wpn_rof_bolter',
+    'sh_wpn_mag_bolter',
+    'sh_wpn_dmg_cannon',
+    'sh_wpn_rof_cannon',
+    'sh_wpn_mag_cannon',
+    'sh_wpn_dmg_flamer',
+    'sh_wpn_rof_flamer',
+    'sh_wpn_mag_flamer',
+    'sh_wpn_dmg_melta',
+    'sh_wpn_rof_melta',
+    'sh_wpn_mag_melta'
+)
+foreach ($need in $expectedCvars) {
     if (-not $cvars.Contains($need)) { throw "cvarinfo.txt is missing $need" }
+    if (-not $readme.Contains($need)) { throw "README.md is missing CVar $need" }
 }
 if (-not $readme.Contains('https://github.com/basteez/mumble-speech')) { throw 'README is missing the mumble-speech credit' }
 
@@ -56,9 +150,15 @@ try {
     New-Item -ItemType Directory -Force -Path $game | Out-Null
     New-Item -ItemType Directory -Force -Path (Join-Path $game 'maps') | Out-Null
     Set-Content -LiteralPath (Join-Path $game 'gzdoom.exe') -Value 'stub' -Encoding ascii
+    $uzdoomDir = Join-Path $game 'uzdoom'
+    New-Item -ItemType Directory -Force -Path $uzdoomDir | Out-Null
+    $uzdoomExe = Join-Path $uzdoomDir 'uzdoom.exe'
+    Set-Content -LiteralPath $uzdoomExe -Value 'stub' -Encoding ascii
+    if ((Get-GzdSpaceHulkExe $game) -ne $uzdoomExe) {
+        throw 'Get-GzdSpaceHulkExe did not prefer uzdoom\uzdoom.exe when present'
+    }
+
     Set-Content -LiteralPath (Join-Path $game 'freedoom2.wad') -Value 'stub' -Encoding ascii
-    Set-Content -LiteralPath (Join-Path $game $script:GzdAliensPk3Name) -Value 'stub' -Encoding ascii
-    Set-Content -LiteralPath (Join-Path $game $script:GzdAliensWadName) -Value 'stub' -Encoding ascii
     Set-Content -LiteralPath (Join-Path $game $script:GzdShTestName) -Value 'stub' -Encoding ascii
     Set-Content -LiteralPath (Join-Path $game $script:GzdShTexName) -Value 'stub' -Encoding ascii
     Set-Content -LiteralPath (Join-Path $game $script:GzdNashPk3Name) -Value 'stub' -Encoding ascii
@@ -67,20 +167,6 @@ try {
     $generatedDir = Join-Path (Join-Path $game 'maps') 'generated'
     New-Item -ItemType Directory -Force -Path $generatedDir | Out-Null
     Set-Content -LiteralPath (Join-Path $generatedDir 'spacehulk_run.wad') -Value 'stub' -Encoding ascii
-
-    $aliens = Get-GzdLaunchArgs -GameDir $game -Mode aliens
-    if ($aliens -notcontains '-iwad') { throw 'Aliens launch is missing -iwad' }
-    if ($aliens -notcontains (Join-Path $game $script:GzdAliensPk3Name)) { throw 'Aliens launch is missing the pk3' }
-    if ($aliens -notcontains (Join-Path $game $script:GzdAliensWadName)) { throw 'Aliens launch is missing the mapset wad' }
-    $pk3Index = [array]::IndexOf($aliens, (Join-Path $game $script:GzdAliensPk3Name))
-    $wadIndex = [array]::IndexOf($aliens, (Join-Path $game $script:GzdAliensWadName))
-    if ($pk3Index -gt $wadIndex) { throw 'Aliens pk3 must load before the mapset wad' }
-
-    $aliensOatb = Get-GzdLaunchArgs -GameDir $game -Mode aliens -MapPack oatb
-    if ($aliensOatb -contains (Join-Path $game $script:GzdAliensWadName)) { throw 'OATB pack launch still loaded the Eradication mapset' }
-    $pk3Index = [array]::IndexOf($aliensOatb, (Join-Path $game $script:GzdAliensPk3Name))
-    $oatbIndex = [array]::IndexOf($aliensOatb, (Join-Path (Join-Path $game 'maps') 'oatb.wad'))
-    if ($pk3Index -gt $oatbIndex) { throw 'Aliens pk3 must load before an extra map wad' }
 
     $hulk = Get-GzdLaunchArgs -GameDir $game -Mode spacehulk
     $testIndex = [array]::IndexOf($hulk, (Join-Path $game $script:GzdShTestName))
