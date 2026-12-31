@@ -92,6 +92,30 @@ class SH_ImperialGuard : Actor
 		postCaptured = true;
 	}
 
+	override int DamageMobj(Actor inflictor, Actor source, int damage, Name mod, int flags, double angle)
+	{
+		if (damage > 0 && bFriendly)
+		{
+			Actor attacker = source ? source : inflictor;
+			if (attacker && attacker != self)
+			{
+				if (attacker is "PlayerPawn" || ((attacker is "TerminatorBase" || attacker is "SH_AstartesBase" || attacker is "SH_ImperialGuard") && attacker.bFriendly))
+				{
+					return 0;
+				}
+			}
+			if (inflictor && inflictor != self && inflictor.target && inflictor.target != self)
+			{
+				Actor owner = inflictor.target;
+				if (owner is "PlayerPawn" || ((owner is "TerminatorBase" || owner is "SH_AstartesBase" || owner is "SH_ImperialGuard") && owner.bFriendly))
+				{
+					return 0;
+				}
+			}
+		}
+		return Super.DamageMobj(inflictor, source, damage, mod, flags, angle);
+	}
+
 	void A_GuardHoldThink()
 	{
 		// Keep Guardsmen holding their entrenched perimeter (~220u leash) instead of wandering off
@@ -164,7 +188,7 @@ class SH_PromethiumBarrel : Actor
 		Height 36;
 		Mass 1000;
 		Scale 1.12;
-		Translation "112:127=208:223", "128:143=208:223";
+		Translation "0:255=%[0.08,0.02,0.00]:[1.00,0.52,0.08]";
 		DeathSound "weapons/rocklx";
 		+SOLID
 		+SHOOTABLE

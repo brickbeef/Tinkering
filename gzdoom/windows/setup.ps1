@@ -1,10 +1,8 @@
-# Download GZDoom, Freedoom Phase 2, the two total conversions, and the
-# extra map packs, then put Aliens Eradication and Space Hulk Deathwing
-# TC shortcuts in the project folder.
+# Download GZDoom, Freedoom Phase 2, Space Hulk Deathwing TC, and the
+# extra map packs, then put Space Hulk shortcuts in the project folder.
 [CmdletBinding()]
 param(
     [string]$InstallPath,
-    [string]$AliensZip,
     [string]$SpaceHulkDir,
     [string]$NashGoreZip,
     [switch]$AcceptTos
@@ -53,10 +51,6 @@ This setup downloads free software only:
   Freedoom Phase 2 from https://github.com/freedoom/freedoom/releases
   Extra Doom II map packs from the /idgames mirrors
   DarkDoomZ from https://github.com/caligari87/darkdoomz/releases
-
-Aliens: Eradication TC is tried from ModDB first. Scripted ModDB
-downloads are often blocked, so setup then uses a GitHub zip that
-contains the same pk3 and wad, then a local zip if you already have one.
 
 Space Hulk: Deathwing TC is downloaded from the Google Drive files
 named in the current ZDoom thread. If that fails, put the two pk3
@@ -175,54 +169,6 @@ function Install-GzdFreedoom {
     $wad = Find-GzdFile -Root $stage -FileName 'freedoom2.wad'
     if (-not $wad) { throw 'The Freedoom zip did not contain freedoom2.wad.' }
     Copy-GzdIfNeeded -Source $wad -Destination (Join-Path $GameDir 'freedoom2.wad')
-}
-
-function Install-GzdAliens {
-    param(
-        [string]$GameDir,
-        [string]$LocalZip
-    )
-    if (Test-GzdAliens $GameDir) {
-        Write-GzdLog 'Aliens: Eradication TC is already installed.'
-        return
-    }
-    $cache = Get-GzdCacheDir
-    $zip = $null
-    if ($LocalZip) {
-        if (-not (Test-Path -LiteralPath $LocalZip)) { throw "Aliens zip not found: $LocalZip" }
-        $zip = $LocalZip
-        Write-GzdLog "Using local Aliens zip: $zip"
-    }
-    if (-not $zip) {
-        $found = Find-GzdLocalDrop -GameDir $GameDir -Names @($script:GzdAliensZipName, 'ALIENS_ERADICATION_FIRETEAM_EDITION.zip')
-        if ($found -and $found.ToLowerInvariant().EndsWith('.zip')) {
-            $zip = $found
-            Write-GzdLog "Found a local Aliens zip: $zip"
-        }
-    }
-    if (-not $zip) {
-        $moddb = Join-Path $cache $script:GzdAliensZipName
-        try {
-            Write-GzdLog 'Trying the ModDB download for Aliens: Eradication TC v2.0.'
-            Invoke-GzdDownload -Url $script:GzdAliensModDbStart -Destination $moddb -UserAgent 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
-            if (Test-GzdDownload -Path $moddb -Size $script:GzdAliensZipSize -Sha256 $script:GzdAliensZipSha256 -Md5 $script:GzdAliensZipMd5) {
-                $zip = $moddb
-            }
-            else {
-                Write-GzdLog 'The ModDB file did not match the published checksum.'
-                if (Test-Path -LiteralPath $moddb) { Remove-Item -LiteralPath $moddb -Force }
-            }
-        }
-        catch {
-            Write-GzdLog 'ModDB blocked the scripted download. Trying the GitHub copy of the same pk3 and wad.'
-        }
-    }
-    if (-not $zip) {
-        $github = Join-Path $cache $script:GzdAliensGithubName
-        Get-GzdVerifiedFile -Destination $github -Size $script:GzdAliensGithubSize -Sha256 $script:GzdAliensGithubSha256 -Urls @($script:GzdAliensGithubUrl)
-        $zip = $github
-    }
-    Install-GzdAliensFromZip -Zip $zip -GameDir $GameDir
 }
 
 function Install-GzdSpaceHulk {
@@ -360,7 +306,6 @@ else {
     Write-GzdLog 'freedoom2.wad is already in the game folder.'
 }
 
-Install-GzdAliens -GameDir $destination -LocalZip $AliensZip
 Install-GzdSpaceHulk -GameDir $destination -LocalDir $SpaceHulkDir
 Install-GzdSquadAi -GameDir $destination | Out-Null
 Install-GzdObsidian -GameDir $destination | Out-Null
@@ -377,19 +322,16 @@ $script:LocalConf['GZD_INSTALL'] = $destination
 Write-GzdLocalEnv -Path $envFile
 
 $exe = Get-GzdEngineExe $destination
-Install-GzdShortcut -Name 'Aliens Eradication' -ScriptName 'launch-aliens.ps1' -IconPath $exe
 Install-GzdShortcut -Name 'Space Hulk Deathwing TC' -ScriptName 'launch-spacehulk.ps1' -IconPath $exe
 Install-GzdShortcut -Name 'Space Hulk - Random Mission' -ScriptName 'launch-spacehulk.ps1' -IconPath $exe -ExtraArgs '-GenerateHulk'
 
 Write-Host @"
 
 Project-folder shortcuts:
-  Aliens Eradication         starts the Eradication campaign on Freedoom Phase 2.
   Space Hulk Deathwing TC    opens on the main menu so you can pick a Terminator class.
   Space Hulk - Random Mission  generates a new Obsidian map and warps to MAP01.
 
 Extra maps:
-  launch-aliens.ps1 -MapPack oatb
   launch-spacehulk.ps1 -MapPack sargasso
 
 Game folder: $destination

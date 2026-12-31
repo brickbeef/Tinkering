@@ -1,4 +1,4 @@
-# Shared helpers for the GZDoom Aliens / Space Hulk install on Windows.
+# Shared helpers for the GZDoom Space Hulk install on Windows.
 # Dot-source this file. It does not download or start anything on its own.
 
 Set-StrictMode -Version 3.0
@@ -21,28 +21,6 @@ $script:GzdFdSha256 = '3f9b264f3e3ce503b4fb7f6bdcb1f419d93c7b546f4df3e874dd878db
 $script:GzdFdName = 'freedoom-0.13.0.zip'
 $script:GzdFdLatestApi = 'https://api.github.com/repos/freedoom/freedoom/releases/latest'
 $script:GzdFdChecksumUrl = 'https://github.com/freedoom/freedoom/releases/download/v0.13.0/freedoom-0.13.0-CHECKSUM'
-
-# Official ModDB zip. Size and MD5 are from the ModDB file page.
-# SHA-256 was computed from that zip on 25 December 2026.
-$script:GzdAliensZipName = 'ALIENS_ERADICATION_TC_2_0.zip'
-$script:GzdAliensZipSize = [int64]184818943
-$script:GzdAliensZipMd5 = '7bf8b006da143b1f175543f5965c8dca'
-$script:GzdAliensZipSha256 = 'e26cdba6690d10c652a87f7dc19c22b46e3e7c8e828e86095244c2c457b81199'
-$script:GzdAliensPk3Name = 'ALIENS_ERADICATION_TC_2_0.pk3'
-$script:GzdAliensPk3Size = [int64]122421810
-$script:GzdAliensPk3Sha256 = 'f3f5cbafd0ee6ae8a66753c0664cd13c932cd5c3db7c3c702b1814ccd8547d80'
-$script:GzdAliensWadName = 'ERADICATION_MAPSET_2_0.wad'
-$script:GzdAliensWadSize = [int64]104056094
-$script:GzdAliensWadSha256 = '26f149aa6245bb115b6a9ad8f40b116727468526d7741992ee82fa56e6269b87'
-$script:GzdAliensModDbPage = 'https://www.moddb.com/mods/aliens-eradication-tc/downloads/aliens-eradication-tc-20'
-$script:GzdAliensModDbStart = 'https://www.moddb.com/downloads/start/221330'
-$script:GzdAliensItchPage = 'https://miimoka.itch.io/aliens-eradication-fireteam-edition'
-# GitHub redistributes the same unmodified pk3 and wad. Used only when
-# ModDB blocks a scripted download.
-$script:GzdAliensGithubUrl = 'https://github.com/scandro1d/AliensEradication/releases/download/v1.0/AliensEradication.zip'
-$script:GzdAliensGithubSize = [int64]251213882
-$script:GzdAliensGithubSha256 = '3abf34e0f805d7e11dbfd3a73ce5e37726f95efef26eac78207267c749efb1c9'
-$script:GzdAliensGithubName = 'AliensEradication.zip'
 
 # Live thread on 25 December 2026 pointed at these Google Drive files.
 # The older Dropbox links now return a deleted-file page.
@@ -90,9 +68,7 @@ $script:GzdMapPacks = @{
         Size      = [int64]4180697
         Sha256    = '331aefca59686da3bc996f88a7f1f302d6cf5dde5a7fec87d365b6122113bba2'
         Path      = 'levels/doom2/megawads/oatb.zip'
-        AliensMap = 'MAP01'
         HulkMap   = 'MAP04'
-        Aliens    = $true
         Hulk      = $true
     }
     d2twid = @{
@@ -102,9 +78,7 @@ $script:GzdMapPacks = @{
         Size      = [int64]1964344
         Sha256    = 'e5ef240143640e537ab5b47239967ec9e70ba84a314ee40d3a2acb66757aed32'
         Path      = 'levels/doom2/megawads/d2twid.zip'
-        AliensMap = 'MAP01'
         HulkMap   = 'MAP04'
-        Aliens    = $true
         Hulk      = $true
     }
     doomedinspace = @{
@@ -114,9 +88,7 @@ $script:GzdMapPacks = @{
         Size      = [int64]7233028
         Sha256    = 'ab50aa5c80c96894a37ed8856f691585e2ac150d5b68d7d06160b58401900b7b'
         Path      = 'levels/doom2/Ports/d-f/d_space_v2.zip'
-        AliensMap = 'MAP01'
         HulkMap   = 'MAP04'
-        Aliens    = $true
         Hulk      = $true
     }
     sargasso = @{
@@ -126,9 +98,7 @@ $script:GzdMapPacks = @{
         Size      = [int64]6344082
         Sha256    = '3305350dfd5db4187a6188e38fc49fca9aa646d25aeac5b9785c986d0c91c0d1'
         Path      = 'levels/doom2/Ports/s-u/sargasso.zip'
-        AliensMap = 'MAP01'
         HulkMap   = 'MAP04'
-        Aliens    = $false
         Hulk      = $true
     }
 }
@@ -433,13 +403,6 @@ function Test-GzdEngine {
     return [bool]((Get-GzdEngineExe $GameDir) -and (Get-GzdIwad $GameDir))
 }
 
-function Test-GzdAliens {
-    param([string]$GameDir)
-    $pk3 = Join-Path $GameDir $script:GzdAliensPk3Name
-    $wad = Join-Path $GameDir $script:GzdAliensWadName
-    return ((Test-Path -LiteralPath $pk3) -and (Test-Path -LiteralPath $wad))
-}
-
 function Test-GzdSpaceHulk {
     param([string]$GameDir)
     $test = Join-Path $GameDir $script:GzdShTestName
@@ -486,30 +449,6 @@ function Copy-GzdIfNeeded {
         if ((Get-GzdFileHashHex $Destination) -eq (Get-GzdFileHashHex $Source)) { return }
     }
     Copy-Item -LiteralPath $Source -Destination $Destination -Force
-}
-
-function Install-GzdAliensFromZip {
-    param(
-        [string]$Zip,
-        [string]$GameDir
-    )
-    $stage = Join-Path (Get-GzdCacheDir) 'aliens-extract'
-    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
-    New-Item -ItemType Directory -Force -Path $stage | Out-Null
-    Expand-GzdZip -Zip $Zip -Destination $stage
-    $pk3 = Find-GzdFile -Root $stage -FileName $script:GzdAliensPk3Name
-    $wad = Find-GzdFile -Root $stage -FileName $script:GzdAliensWadName
-    if (-not $pk3 -or -not $wad) {
-        throw "The Aliens zip did not contain $($script:GzdAliensPk3Name) and $($script:GzdAliensWadName)."
-    }
-    if ((Get-GzdFileHashHex $pk3) -ne $script:GzdAliensPk3Sha256) {
-        throw "$($script:GzdAliensPk3Name) did not match the official checksum."
-    }
-    if ((Get-GzdFileHashHex $wad) -ne $script:GzdAliensWadSha256) {
-        throw "$($script:GzdAliensWadName) did not match the official checksum."
-    }
-    Copy-GzdIfNeeded -Source $pk3 -Destination (Join-Path $GameDir $script:GzdAliensPk3Name)
-    Copy-GzdIfNeeded -Source $wad -Destination (Join-Path $GameDir $script:GzdAliensWadName)
 }
 
 function Install-GzdSpaceHulkFromDir {
@@ -682,82 +621,56 @@ function Install-GzdSquadAi {
 function Get-GzdLaunchFiles {
     param(
         [string]$GameDir,
-        [ValidateSet('aliens', 'spacehulk')][string]$Mode,
+        [ValidateSet('spacehulk')][string]$Mode,
         [string]$MapPack = '',
         [string[]]$Extras = @()
     )
     $files = New-Object System.Collections.Generic.List[string]
     $warp = ''
-    if ($Mode -eq 'aliens') {
-        if (-not $MapPack) { $MapPack = 'eradication' }
-        $pk3 = Join-Path $GameDir $script:GzdAliensPk3Name
-        if (-not (Test-Path -LiteralPath $pk3)) { throw "Aliens Eradication is not installed. Run windows\setup.ps1." }
-        $files.Add($pk3)
-        if ($MapPack -eq 'eradication') {
-            $wad = Join-Path $GameDir $script:GzdAliensWadName
-            if (-not (Test-Path -LiteralPath $wad)) { throw "The Eradication mapset is missing. Run windows\setup.ps1." }
-            $files.Add($wad)
-            $warp = 'MAP01'
-        }
-        elseif ($MapPack -eq 'freedoom2') {
-            $warp = 'MAP01'
-        }
-        else {
-            if (-not $script:GzdMapPacks.ContainsKey($MapPack)) { throw "Unknown map pack: $MapPack" }
-            $pack = $script:GzdMapPacks[$MapPack]
-            if (-not $pack.Aliens) { throw "$($pack.Title) is not wired for Aliens Eradication." }
-            $wad = Join-Path (Join-Path $GameDir 'maps') $pack.WadName
-            if (-not (Test-Path -LiteralPath $wad)) { throw "$($pack.Title) is not installed. Run windows\setup.ps1." }
-            $files.Add($wad)
-            $warp = [string]$pack.AliensMap
-        }
+    if (-not $MapPack) { $MapPack = 'testhulk' }
+    $test = Join-Path $GameDir $script:GzdShTestName
+    $tex = Join-Path $GameDir $script:GzdShTexName
+    if (-not (Test-Path -LiteralPath $test) -or -not (Test-Path -LiteralPath $tex)) {
+        throw "Space Hulk Deathwing TC is not installed. Run windows\setup.ps1, or pass -SpaceHulkDir after placing the two pk3 files."
+    }
+    $files.Add($test)
+    $skipSquad = $false
+    foreach ($extra in $Extras) {
+        if ($extra -eq 'nosquadai') { $skipSquad = $true }
+    }
+    if (-not $skipSquad) {
+        $squad = Install-GzdSquadAi -GameDir $GameDir
+        $files.Add($squad)
+    }
+    $files.Add($tex)
+    $nash = Join-Path $GameDir $script:GzdNashPk3Name
+    $skipNash = $false
+    foreach ($extra in $Extras) {
+        if ($extra -eq 'nonashgore') { $skipNash = $true }
+    }
+    if (-not $skipNash -and (Test-Path -LiteralPath $nash)) {
+        $files.Add($nash)
+    }
+    if ($MapPack -eq 'testhulk') {
+        $warp = 'MAP03'
+    }
+    elseif ($MapPack -eq 'freedoom2') {
+        $warp = 'MAP01'
+    }
+    elseif ($MapPack -eq 'generated') {
+        $wad = Get-GzdGeneratedMapPath $GameDir
+        if (-not $wad) { throw "Generated Space Hulk map is missing. Run launch-spacehulk.ps1 -GenerateHulk." }
+        $files.Add($wad)
+        $warp = 'MAP01'
     }
     else {
-        if (-not $MapPack) { $MapPack = 'testhulk' }
-        $test = Join-Path $GameDir $script:GzdShTestName
-        $tex = Join-Path $GameDir $script:GzdShTexName
-        if (-not (Test-Path -LiteralPath $test) -or -not (Test-Path -LiteralPath $tex)) {
-            throw "Space Hulk Deathwing TC is not installed. Run windows\setup.ps1, or pass -SpaceHulkDir after placing the two pk3 files."
-        }
-        $files.Add($test)
-        $skipSquad = $false
-        foreach ($extra in $Extras) {
-            if ($extra -eq 'nosquadai') { $skipSquad = $true }
-        }
-        if (-not $skipSquad) {
-            $squad = Install-GzdSquadAi -GameDir $GameDir
-            $files.Add($squad)
-        }
-        $files.Add($tex)
-        $nash = Join-Path $GameDir $script:GzdNashPk3Name
-        $skipNash = $false
-        foreach ($extra in $Extras) {
-            if ($extra -eq 'nonashgore') { $skipNash = $true }
-        }
-        if (-not $skipNash -and (Test-Path -LiteralPath $nash)) {
-            $files.Add($nash)
-        }
-        if ($MapPack -eq 'testhulk') {
-            $warp = 'MAP03'
-        }
-        elseif ($MapPack -eq 'freedoom2') {
-            $warp = 'MAP01'
-        }
-        elseif ($MapPack -eq 'generated') {
-            $wad = Get-GzdGeneratedMapPath $GameDir
-            if (-not $wad) { throw "Generated Space Hulk map is missing. Run launch-spacehulk.ps1 -GenerateHulk." }
-            $files.Add($wad)
-            $warp = 'MAP01'
-        }
-        else {
-            if (-not $script:GzdMapPacks.ContainsKey($MapPack)) { throw "Unknown map pack: $MapPack" }
-            $pack = $script:GzdMapPacks[$MapPack]
-            if (-not $pack.Hulk) { throw "$($pack.Title) is not wired for Space Hulk Deathwing TC." }
-            $wad = Join-Path (Join-Path $GameDir 'maps') $pack.WadName
-            if (-not (Test-Path -LiteralPath $wad)) { throw "$($pack.Title) is not installed. Run windows\setup.ps1." }
-            $files.Add($wad)
-            $warp = [string]$pack.HulkMap
-        }
+        if (-not $script:GzdMapPacks.ContainsKey($MapPack)) { throw "Unknown map pack: $MapPack" }
+        $pack = $script:GzdMapPacks[$MapPack]
+        if (-not $pack.Hulk) { throw "$($pack.Title) is not wired for Space Hulk Deathwing TC." }
+        $wad = Join-Path (Join-Path $GameDir 'maps') $pack.WadName
+        if (-not (Test-Path -LiteralPath $wad)) { throw "$($pack.Title) is not installed. Run windows\setup.ps1." }
+        $files.Add($wad)
+        $warp = [string]$pack.HulkMap
     }
     foreach ($extra in $Extras) {
         if ($extra -eq 'darkdoomz') {
@@ -775,7 +688,7 @@ function Get-GzdLaunchFiles {
 function Get-GzdLaunchArgs {
     param(
         [string]$GameDir,
-        [ValidateSet('aliens', 'spacehulk')][string]$Mode,
+        [ValidateSet('spacehulk')][string]$Mode,
         [string]$MapPack = '',
         [string[]]$Extras = @(),
         [int]$MissionMode = 0,
@@ -788,6 +701,8 @@ function Get-GzdLaunchArgs {
         [int]$PowerOutages = 1,
         [int]$Chapter = 0,
         [int]$Loadout = 0,
+        [ValidateRange(0, 5)]
+        [int]$MeleeLoadout = 0,
         [int]$GuardAllies = 0,
         [int]$DynamicEvents = 1,
         [ValidateRange(0, 4)]
@@ -867,6 +782,9 @@ function Get-GzdLaunchArgs {
         $args.Add('sh_loadout')
         $args.Add([string]$Loadout)
         $args.Add('+set')
+        $args.Add('sh_melee_loadout')
+        $args.Add([string]([Math]::Max(0, [Math]::Min(5, $MeleeLoadout))))
+        $args.Add('+set')
         $args.Add('sh_guard_allies')
         $args.Add([string]$GuardAllies)
         $args.Add('+set')
@@ -890,8 +808,7 @@ function Get-GzdLaunchArgs {
         $args.Add('+set')
         $args.Add('sh_vet_ranks')
         $args.Add($(if ($VetRanks) { [string]$VetRanks } else { 'none' }))
-        $pcName = 'Tactical Terminator'
-        if ($PlayerClass -and (@('Tactical Terminator', 'Heavy Terminator', 'Apothecary Terminator', 'Librarian Terminator') -contains $PlayerClass)) { $pcName = $PlayerClass }
+        $pcName = Resolve-SHPlayerClass -Name $PlayerClass
         $args.Add('+set')
         $args.Add('playerclass')
         $args.Add($pcName)
@@ -981,63 +898,77 @@ function Install-GzdObsidian {
 function Get-GzdArchitecturePresets {
     return [ordered]@{
         'Space Hulk Corridors' = @{
-            theme                = 'tech'
-            float_size           = '26'
-            hallways             = 'heaps'
-            doors                = 'heaps'
-            big_rooms            = 'few'
-            sub_rooms            = 'some'
-            room_size_multiplier = '0.5'
-            room_area_multiplier = '1.5'
-            room_heights         = 'tall-ish'
-            steepness            = 'some'
-            beams                = 'some'
+            theme                       = 'tech'
+            float_size                  = '26'
+            hallways                    = 'heaps'
+            doors                       = 'some'
+            big_rooms                   = 'few'
+            sub_rooms                   = 'some'
+            room_size_multiplier        = '0.5'
+            room_area_multiplier        = '1.5'
+            room_heights                = 'tall-ish'
+            steepness                   = 'some'
+            beams                       = 'some'
+            float_overall_lighting_mult = '0.48'
+            float_minimum_brightness    = '28'
+            float_maximum_brightness    = '92'
         }
         'Darktide Cathedral' = @{
-            theme                = 'hell'
-            float_size           = '26'
-            hallways             = 'lots'
-            doors                = 'lots'
-            big_rooms            = 'some'
-            sub_rooms            = 'lots'
-            room_size_multiplier = '0.75'
-            room_area_multiplier = '1.6'
-            room_heights         = 'tall'
-            steepness            = 'some'
-            beams                = 'heaps'
+            theme                       = 'hell'
+            float_size                  = '26'
+            hallways                    = 'more'
+            doors                       = 'some'
+            big_rooms                   = 'some'
+            sub_rooms                   = 'more'
+            room_size_multiplier        = '0.75'
+            room_area_multiplier        = '1.6'
+            room_heights                = 'tall'
+            steepness                   = 'some'
+            beams                       = 'heaps'
+            float_overall_lighting_mult = '0.44'
+            float_minimum_brightness    = '22'
+            float_maximum_brightness    = '96'
         }
         'Reactor Vertical' = @{
-            theme                = 'tech'
-            float_size           = '26'
-            hallways             = 'lots'
-            doors                = 'lots'
-            big_rooms            = 'some'
-            sub_rooms            = 'some'
-            room_size_multiplier = '0.6'
-            room_area_multiplier = '1.5'
-            room_heights         = 'tall'
-            steepness            = 'heaps'
-            beams                = 'heaps'
+            theme                       = 'tech'
+            float_size                  = '26'
+            hallways                    = 'more'
+            doors                       = 'some'
+            windows                     = 'some'
+            liquids                     = 'some'
+            big_rooms                   = 'some'
+            sub_rooms                   = 'some'
+            room_size_multiplier        = '0.6'
+            room_area_multiplier        = '1.5'
+            room_heights                = 'tall'
+            steepness                   = 'heaps'
+            beams                       = 'heaps'
+            float_overall_lighting_mult = '0.56'
+            float_minimum_brightness    = '34'
+            float_maximum_brightness    = '118'
         }
         'Mixed Hulk' = @{
-            theme                = 'mostly_tech'
-            float_size           = '26'
-            hallways             = 'lots'
-            doors                = 'lots'
-            big_rooms            = 'some'
-            sub_rooms            = 'some'
-            room_size_multiplier = '0.65'
-            room_area_multiplier = '1.5'
-            room_heights         = 'tall-ish'
-            steepness            = 'some'
-            beams                = 'some'
+            theme                       = 'mostly_tech'
+            float_size                  = '26'
+            hallways                    = 'more'
+            doors                       = 'some'
+            big_rooms                   = 'some'
+            sub_rooms                   = 'some'
+            room_size_multiplier        = '0.65'
+            room_area_multiplier        = '1.5'
+            room_heights                = 'tall-ish'
+            steepness                   = 'some'
+            beams                       = 'some'
+            float_overall_lighting_mult = '0.50'
+            float_minimum_brightness    = '30'
+            float_maximum_brightness    = '102'
         }
         'Hive Underdeck' = @{
             theme                       = 'urban'
             float_size                  = '32'
             hallways                    = 'some'
             doors                       = 'some'
-            big_rooms                   = 'lots'
+            big_rooms                   = 'more'
             sub_rooms                   = 'some'
             liquids                     = 'some'
             cages                       = 'some'
@@ -1045,7 +976,7 @@ function Get-GzdArchitecturePresets {
             room_area_multiplier        = '2.2'
             room_heights                = 'tall'
             steepness                   = 'some'
-            beams                       = 'lots'
+            beams                       = 'more'
             float_overall_lighting_mult = '0.45'
             float_minimum_brightness    = '24'
             float_maximum_brightness    = '88'
@@ -1073,8 +1004,8 @@ function Get-GzdArchitecturePresets {
             hallways                    = 'some'
             doors                       = 'some'
             big_rooms                   = 'heaps'
-            sub_rooms                   = 'lots'
-            symmetry                    = 'lots'
+            sub_rooms                   = 'more'
+            symmetry                    = 'more'
             windows                     = 'some'
             room_size_multiplier        = '1.25'
             room_area_multiplier        = '2.4'
@@ -1208,6 +1139,26 @@ function Get-GzdArchitecturePresets {
             float_overall_lighting_mult = '0.58'
             float_minimum_brightness    = '36'
             float_maximum_brightness    = '122'
+        }
+        'Ruined Hive City' = @{
+            theme                       = 'urban'
+            float_size                  = '42'
+            hallways                    = 'few'
+            doors                       = 'few'
+            outdoors                    = 'heaps'
+            scenics                     = 'more'
+            windows                     = 'heaps'
+            big_rooms                   = 'heaps'
+            sub_rooms                   = 'some'
+            room_size_consistency       = 'mixed'
+            room_size_multiplier        = '1.35'
+            room_area_multiplier        = '2.8'
+            room_heights                = 'tall'
+            steepness                   = 'more'
+            beams                       = 'some'
+            float_overall_lighting_mult = '0.82'
+            float_minimum_brightness    = '56'
+            float_maximum_brightness    = '168'
         }
     }
 }
@@ -1442,7 +1393,7 @@ function Get-GzdScaledObsidianOverrides {
     $bigMode = ($MissionMode -eq 5 -or $MissionMode -eq 6)
     $combined = ($ForceType -eq 2)
     $guard = ($GuardAllies -eq 1)
-    $bigFaction = ($EnemyFaction -eq 3 -or $EnemyFaction -eq 4)
+    $bigFaction = ($EnemyFaction -eq 3 -or $EnemyFaction -eq 4 -or $EnemyFaction -eq 5)
     if ($bigMode -or $combined -or $guard -or $bigFaction) {
         if ($bigMode) { $size += 4 }
         if ($guard) { $size += 3 }
@@ -1474,10 +1425,10 @@ function Get-GzdScaledObsidianOverrides {
         $size = [Math]::Max(10, [Math]::Min(75, $size))
     }
     switch ($MapSizeOverride) {
-        'Compact'  { $size = 24 }
-        'Standard' { $size = 32 }
-        'Large'    { $size = 40 }
-        'Massive'  { $size = 48 }
+        'Compact'  { $size = [Math]::Max(20, 24 + $rng.Next(-2, 3)) }
+        'Standard' { $size = 32 + $rng.Next(-2, 3) }
+        'Large'    { $size = 40 + $rng.Next(-2, 3) }
+        'Massive'  { $size = [Math]::Min(52, 48 + $rng.Next(-2, 3)) }
     }
     $out['float_size'] = [string]$size
 
@@ -1538,20 +1489,29 @@ function Write-LauncherLog {
 function New-SHEngineLogPath {
     param([string]$GameDir)
     $dir = Get-SHLogsDir $GameDir
-    $keep = @(Get-ChildItem -LiteralPath $dir -Filter 'uzdoom-*.log' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending | Select-Object -Skip 9)
-    foreach ($f in $keep) { Remove-Item -LiteralPath $f.FullName -Force -ErrorAction SilentlyContinue }
+    foreach ($pat in @('uzdoom-*.log', 'uzdoom-*.err.log')) {
+        $keep = @(Get-ChildItem -LiteralPath $dir -Filter $pat -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending | Select-Object -Skip 9)
+        foreach ($f in $keep) { Remove-Item -LiteralPath $f.FullName -Force -ErrorAction SilentlyContinue }
+    }
     return (Join-Path $dir ('uzdoom-{0}.log' -f (Get-Date).ToString('yyyyMMdd-HHmmss')))
 }
 
 function Test-SHEngineLogProblem {
-    param([string]$LogPath)
-    if (-not $LogPath -or -not (Test-Path -LiteralPath $LogPath)) { return $null }
-    try {
-        $raw = [System.IO.File]::ReadAllText($LogPath)
-        $m = [regex]::Match($raw, '(?im)^.*(Script error|Fatal Error|Execution could not continue).*$')
-        if ($m.Success) { return $m.Value.Trim() }
+    param(
+        [string]$LogPath,
+        [string]$ErrLogPath = ''
+    )
+    $pattern = '(?im)^.*(Script error|Fatal Error|Execution could not continue|Address could not be mapped|Access violation|Segmentation fault|Unhandled exception|I_FatalError|VM execution aborted|Could not open|W_OpenLump|LoadActors:.*error).*$'
+    foreach ($p in @($LogPath, $ErrLogPath)) {
+        if (-not $p -or -not (Test-Path -LiteralPath $p)) { continue }
+        try {
+            $raw = [System.IO.File]::ReadAllText($p)
+            if (-not $raw) { continue }
+            $m = [regex]::Match($raw, $pattern)
+            if ($m.Success) { return $m.Value.Trim() }
+        }
+        catch { }
     }
-    catch { }
     return $null
 }
 
@@ -1591,6 +1551,33 @@ function Get-SHVisualsPath {
     return (Join-Path $dir 'visuals.json')
 }
 
+function Get-SHPlayerClasses {
+    # Single source of truth matching mods/spacehulk_squad_ai/mapinfo.txt + zscript/classes.zs Player.DisplayName.
+    return @(
+        'Tactical Terminator',
+        'Heavy Terminator',
+        'Apothecary Terminator',
+        'Librarian Terminator',
+        'Standard Astartes',
+        'Chaplain Terminator',
+        'Assault Terminator',
+        'Assault Vanguard'
+    )
+}
+
+function Resolve-SHPlayerClass {
+    param([string]$Name, [string]$Default = 'Tactical Terminator')
+    $valid = @(Get-SHPlayerClasses)
+    if ($Name) {
+        $trimmed = $Name.Trim()
+        foreach ($c in $valid) {
+            if ($c -ieq $trimmed) { return $c }
+        }
+    }
+    if ($Default -and ($valid -contains $Default)) { return $Default }
+    return $valid[0]
+}
+
 function Get-SHVisualsDefaults {
     return [ordered]@{
         spritePack       = 'Classic TC Sprites'
@@ -1604,6 +1591,10 @@ function Get-SHVisualsDefaults {
         auspexAudio      = $true
         hulkAmbience     = $true
         keybindHint      = $true
+        playerClass      = 'Tactical Terminator'
+        loadout          = 0
+        meleeLoadout     = 0
+        classLoadouts    = [ordered]@{}
     }
 }
 
@@ -1616,12 +1607,27 @@ function Read-SHVisuals {
             $j = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
             foreach ($k in @($v.Keys)) {
                 if ($null -ne $j -and ($j.PSObject.Properties.Name -contains $k) -and $null -ne $j.$k) {
-                    if ($v[$k] -is [bool]) { $v[$k] = [bool]$j.$k } else { $v[$k] = [string]$j.$k }
+                    if ($v[$k] -is [bool]) { $v[$k] = [bool]$j.$k }
+                    elseif ($v[$k] -is [int]) { $v[$k] = [Math]::Max(0, [Math]::Min(5, [int]$j.$k)) }
+                    elseif ($k -eq 'classLoadouts') {
+                        $cl = [ordered]@{}
+                        foreach ($prop in $j.classLoadouts.PSObject.Properties) {
+                            $clsKey = Resolve-SHPlayerClass -Name $prop.Name -Default ''
+                            if ($clsKey -and $null -ne $prop.Value) {
+                                $loVal = if ($null -ne $prop.Value.PSObject.Properties['loadout'] -and $null -ne $prop.Value.loadout) { [Math]::Max(0, [Math]::Min(5, [int]$prop.Value.loadout)) } else { 0 }
+                                $mlVal = if ($null -ne $prop.Value.PSObject.Properties['meleeLoadout'] -and $null -ne $prop.Value.meleeLoadout) { [Math]::Max(0, [Math]::Min(5, [int]$prop.Value.meleeLoadout)) } else { 0 }
+                                $cl[$clsKey] = [ordered]@{ loadout = $loVal; meleeLoadout = $mlVal }
+                            }
+                        }
+                        $v[$k] = $cl
+                    }
+                    else { $v[$k] = [string]$j.$k }
                 }
             }
         }
         catch { Write-LauncherLog -GameDir $GameDir -Level 'WARN' -Message ('Could not read visuals.json: ' + $_.Exception.Message) }
     }
+    $v.playerClass = Resolve-SHPlayerClass -Name ([string]$v.playerClass)
     foreach ($hk in @('customArmorHex', 'customTrimHex')) {
         if ($v[$hk] -notmatch '^#[0-9A-Fa-f]{6}$') { $v[$hk] = (Get-SHVisualsDefaults)[$hk] }
     }
@@ -1652,7 +1658,8 @@ function Get-SHChapterCatalog {
 
 function Resolve-SHChapterKey {
     param([string]$GameDir, [System.Collections.IDictionary]$Visuals)
-    $key = ([string]$Visuals.chapter).Trim().ToLowerInvariant()
+    $chRaw = if ($Visuals -is [System.Collections.IDictionary] -and $Visuals.Contains('chapter')) { $Visuals['chapter'] } elseif ($null -ne $Visuals.PSObject.Properties['chapter']) { $Visuals.chapter } else { '' }
+    $key = ([string]$chRaw).Trim().ToLowerInvariant()
     $known = @(Get-SHChapterCatalog | ForEach-Object { $_.Key })
     if ($known -contains $key) { return $key }
     if ([bool]$Visuals.useCustomChapter) { return 'custom' }
@@ -1693,7 +1700,15 @@ function Write-SHChapterTranslationPack {
     $b = [Convert]::ToInt32($h.Substring(4, 2), 16) / 255.0
     $dark = ('{0:0.###},{1:0.###},{2:0.###}' -f ($r * 0.16), ($g * 0.16), ($b * 0.16))
     $light = ('{0:0.###},{1:0.###},{2:0.###}' -f ([Math]::Min(1.6, $r * 1.15)), ([Math]::Min(1.6, $g * 1.15)), ([Math]::Min(1.6, $b * 1.15)))
-    $body = 'SH_CH_CUSTOM = "0:255=%[' + $dark + ']:[' + $light + ']"' + [Environment]::NewLine
+    # Recolor ONLY the neutral greyscale armor ramp (Doom palette 80:111) so visors, lenses,
+    # weapons, gold trim, pure black recesses, and Apothecary whites stay crisp and un-washed.
+    $r1 = [int][Math]::Max(0, [Math]::Min(255, [Math]::Round($r * 42.0)))
+    $g1 = [int][Math]::Max(0, [Math]::Min(255, [Math]::Round($g * 42.0)))
+    $b1 = [int][Math]::Max(0, [Math]::Min(255, [Math]::Round($b * 42.0)))
+    $r2 = [int][Math]::Max(0, [Math]::Min(255, [Math]::Round($r * 255.0)))
+    $g2 = [int][Math]::Max(0, [Math]::Min(255, [Math]::Round($g * 255.0)))
+    $b2 = [int][Math]::Max(0, [Math]::Min(255, [Math]::Round($b * 255.0)))
+    $body = 'SH_CH_CUSTOM = "80:111=[' + $r2 + ',' + $g2 + ',' + $b2 + ']:[' + $r1 + ',' + $g1 + ',' + $b1 + ']"' + [Environment]::NewLine
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force }
@@ -1761,6 +1776,27 @@ function Get-SHVisualLaunchArgs {
         sh_keybind_hint     = $(if ($Visuals.keybindHint) { '1' } else { '0' })
     }
     foreach ($k in $map.Keys) { $sets.Add('+set'); $sets.Add($k); $sets.Add([string]$map[$k]) }
+    # Load optional Weapon Lab tuning (damage, fire rate, magazine size) saved from Armory
+    $wtPath = Join-Path (Join-Path $GameDir 'state') 'weapon_tuning.json'
+    if (Test-Path -LiteralPath $wtPath) {
+        try {
+            $wt = Get-Content -LiteralPath $wtPath -Raw | ConvertFrom-Json
+            foreach ($prop in $wt.PSObject.Properties) {
+                $wk = [string]$prop.Name
+                $wv = $prop.Value
+                if ($null -ne $wv.PSObject.Properties['damage'] -and [int]$wv.damage -gt 0) {
+                    $sets.Add('+set'); $sets.Add("sh_wpn_dmg_$wk"); $sets.Add([string][int]$wv.damage)
+                }
+                if ($null -ne $wv.PSObject.Properties['fireRate'] -and [double]$wv.fireRate -gt 0) {
+                    $sets.Add('+set'); $sets.Add("sh_wpn_rof_$wk"); $sets.Add(([double]$wv.fireRate).ToString('0.00', [System.Globalization.CultureInfo]::InvariantCulture))
+                }
+                if ($null -ne $wv.PSObject.Properties['magSize'] -and [int]$wv.magSize -gt 0) {
+                    $sets.Add('+set'); $sets.Add("sh_wpn_mag_$wk"); $sets.Add([string][int]$wv.magSize)
+                }
+            }
+        }
+        catch { Write-LauncherLog -GameDir $GameDir -Level 'WARN' -Message ('Failed applying weapon_tuning.json CVars: ' + $_.Exception.Message) }
+    }
     return @{ Files = @($files); Sets = @($sets) }
 }
 
@@ -2085,7 +2121,8 @@ function Get-SHChapterTint {
     # Mirrors the in-game chapter recolor. Returns $null when no tint applies
     # (Deathwing / Classic), otherwise dark/light luminance multipliers.
     param([System.Collections.IDictionary]$Visuals)
-    $choice = Get-SHChapterChoice ([string]$Visuals.chapter)
+    $chRaw = if ($Visuals -is [System.Collections.IDictionary] -and $Visuals.Contains('chapter')) { $Visuals['chapter'] } elseif ($null -ne $Visuals.PSObject.Properties['chapter']) { $Visuals.chapter } else { 'ultramarines' }
+    $choice = Get-SHChapterChoice ([string]$chRaw)
     if ([bool]$choice.Classic) { return $null }
     if ([bool]$choice.Custom) {
         $hex = if ($choice.Key -ne 'custom' -and $choice.Armor) { [string]$choice.Armor } else { [string]$Visuals.customArmorHex }
@@ -2118,19 +2155,38 @@ function Copy-SHTintedBitmap {
             $g.DrawImage($Source, 0, 0, $Source.Width, $Source.Height)
             return $dest
         }
+        # Selective armor-only tint: draw original first, then recolor only low-saturation
+        # neutral grey pixels so visors, plasma glows, gold trim, and black outlines remain crisp.
+        $g.DrawImage($Source, 0, 0, $Source.Width, $Source.Height)
         $d = $Tint.Dark; $l = $Tint.Light
-        $kr = 0.299; $kg = 0.587; $kb = 0.114
-        $m = New-Object System.Drawing.Imaging.ColorMatrix
-        $m.Matrix00 = [single]($kr * ($l[0] - $d[0])); $m.Matrix01 = [single]($kr * ($l[1] - $d[1])); $m.Matrix02 = [single]($kr * ($l[2] - $d[2]))
-        $m.Matrix10 = [single]($kg * ($l[0] - $d[0])); $m.Matrix11 = [single]($kg * ($l[1] - $d[1])); $m.Matrix12 = [single]($kg * ($l[2] - $d[2]))
-        $m.Matrix20 = [single]($kb * ($l[0] - $d[0])); $m.Matrix21 = [single]($kb * ($l[1] - $d[1])); $m.Matrix22 = [single]($kb * ($l[2] - $d[2]))
-        $m.Matrix33 = 1
-        $m.Matrix40 = [single]$d[0]; $m.Matrix41 = [single]$d[1]; $m.Matrix42 = [single]$d[2]
-        $ia = New-Object System.Drawing.Imaging.ImageAttributes
-        $ia.SetColorMatrix($m)
-        $rect = New-Object System.Drawing.Rectangle(0, 0, $Source.Width, $Source.Height)
-        $g.DrawImage($Source, $rect, 0, 0, $Source.Width, $Source.Height, [System.Drawing.GraphicsUnit]::Pixel, $ia)
-        $ia.Dispose()
+        $w = $dest.Width; $h = $dest.Height
+        $rect = New-Object System.Drawing.Rectangle(0, 0, $w, $h)
+        $bmpData = $dest.LockBits($rect, [System.Drawing.Imaging.ImageLockMode]::ReadWrite, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        try {
+            $byteCount = [Math]::Abs($bmpData.Stride) * $h
+            $bytes = New-Object byte[] $byteCount
+            [System.Runtime.InteropServices.Marshal]::Copy($bmpData.Scan0, $bytes, 0, $byteCount)
+            for ($i = 0; $i -lt $bytes.Length; $i += 4) {
+                $a = $bytes[$i + 3]
+                if ($a -lt 24) { continue }
+                $bb = [int]$bytes[$i]
+                $gg = [int]$bytes[$i + 1]
+                $rr = [int]$bytes[$i + 2]
+                $maxC = [Math]::Max($rr, [Math]::Max($gg, $bb))
+                $minC = [Math]::Min($rr, [Math]::Min($gg, $bb))
+                if (($maxC - $minC) -gt 32) { continue }
+                $lum = (0.299 * $rr + 0.587 * $gg + 0.114 * $bb) / 255.0
+                if ($lum -lt 0.10 -or $lum -gt 0.90) { continue }
+                $nr = [int][Math]::Max(0, [Math]::Min(255, [Math]::Round(($d[0] + ($l[0] - $d[0]) * $lum) * 255.0)))
+                $ng = [int][Math]::Max(0, [Math]::Min(255, [Math]::Round(($d[1] + ($l[1] - $d[1]) * $lum) * 255.0)))
+                $nb = [int][Math]::Max(0, [Math]::Min(255, [Math]::Round(($d[2] + ($l[2] - $d[2]) * $lum) * 255.0)))
+                $bytes[$i]     = [byte]$nb
+                $bytes[$i + 1] = [byte]$ng
+                $bytes[$i + 2] = [byte]$nr
+            }
+            [System.Runtime.InteropServices.Marshal]::Copy($bytes, 0, $bmpData.Scan0, $byteCount)
+        }
+        finally { $dest.UnlockBits($bmpData) }
     }
     finally { $g.Dispose() }
     return $dest
@@ -2143,9 +2199,57 @@ function Get-SHUnitPreview {
     if (-not $GameDir) { $GameDir = Get-GzdDefaultGameDir }
     $bytes = $null
     $source = 'CLASSIC'
+    # Honor saved Asset Picker overrides so the main Armory preview strip and
+    # Full Roster Preview stay 100% in sync with what you picked in the popout.
+    $effectivePack = [string]$Unit.Pack
+    $forceClassic = $false
+    if (Get-Command Read-SHAssetOverrides -ErrorAction SilentlyContinue) {
+        try {
+            $ovAll = Read-SHAssetOverrides -GameDir $GameDir
+            if ($null -ne $ovAll -and $ovAll.Count -gt 0) {
+                $uk = ([string]$Unit.Key).ToLowerInvariant()
+                $candidates = @($uk)
+                switch ($uk) {
+                    'terminator' { $candidates += @('all_terminators', 'terminators', 'term_all', 'stormbolter', 'stormbolter_term', 'term_sb') }
+                    'genestealer' { $candidates += @('genestealer1', 'stealer') }
+                    'neophyte'    { $candidates += @('cult_neophyte') }
+                    'acolyte'     { $candidates += @('cult_acolyte') }
+                    'magus'       { $candidates += @('cult_magus') }
+                    'traitor'     { $candidates += @('traitor_marine', 'chaos_marine') }
+                    'chaoslord'   { $candidates += @('chaos_lord') }
+                    'orkboy'      { $candidates += @('ork_boy', 'boy') }
+                    'orknob'      { $candidates += @('ork_nob', 'nob') }
+                    'warboss'     { $candidates += @('ork_warboss') }
+                    'broodlord'   { $candidates += @('brood_lord') }
+                    'patriarch'   { $candidates += @('cult_patriarch') }
+                }
+                $hit = $null
+                foreach ($ck in $candidates) {
+                    if ($ovAll.Contains($ck)) { $hit = $ovAll[$ck]; break }
+                }
+                if ($null -eq $hit) {
+                    # Also match case-insensitively across override keys
+                    foreach ($ok in $ovAll.Keys) {
+                        $ol = ([string]$ok).ToLowerInvariant()
+                        if ($candidates -contains $ol) { $hit = $ovAll[$ok]; break }
+                    }
+                }
+                if ($null -ne $hit -and $null -ne $hit.sprite) {
+                    $ovSpr = ([string]$hit.sprite).Trim().ToUpperInvariant()
+                    if ($ovSpr -eq 'CLASSIC') {
+                        $forceClassic = $true
+                        $effectivePack = ''
+                    }
+                    elseif ($ovSpr) {
+                        $effectivePack = $ovSpr
+                    }
+                }
+            }
+        } catch { }
+    }
     $packPath = Resolve-SHPackPath -GameDir $GameDir -Kind sprite -Name $SpritePack
-    if ($packPath -and $Unit.Pack) {
-        $prefix = [string]$Unit.Pack
+    if (-not $forceClassic -and $packPath -and $effectivePack) {
+        $prefix = $effectivePack
         $frame = if ($prefix -eq 'EGGS') { 'A0' } else { 'A1' }
         $bytes = Get-SHArchiveEntryBytes -Archive $packPath -Pattern ('(?i)^' + $prefix + $frame + '\.(png|jpg)$')
         if (-not $bytes) { $bytes = Get-SHArchiveEntryBytes -Archive $packPath -Pattern ('(?i)^' + $prefix + 'A[1-8]?[A-Z0-9]*\.(png|jpg|lmp)?$') }
@@ -2167,7 +2271,7 @@ function Get-SHUnitPreview {
         return @{ Bitmap = $null; Source = $source; Missing = $true }
     }
     $applyTint = [bool]$Unit.Loyalist -and $null -ne $Tint
-    if ($applyTint -and $Unit.ContainsKey('Apothecary') -and [bool]$Unit.Apothecary -and -not [bool]$Tint.Custom) { $applyTint = $false }
+    if ($applyTint -and $Unit.ContainsKey('Apothecary') -and [bool]$Unit.Apothecary) { $applyTint = $false }
     if ($applyTint) {
         $tinted = Copy-SHTintedBitmap -Source $bmp -Tint $Tint
         $bmp.Dispose()

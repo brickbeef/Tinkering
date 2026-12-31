@@ -64,6 +64,8 @@ class SpaceHulkFriendlyFireShield : Inventory
 		}
 		if (Owner is "PlayerPawn")
 		{
+			// Prevent friendly-fire hitscans (especially with NashGore) from spawning blinding red blood cubes in the camera.
+			Owner.bNoBlood = true;
 			// Slim collision box + higher step clearance so Terminators glide past corners/doorways
 			if (Owner.radius > 11.0 || Owner.height > 52.0)
 			{
@@ -87,7 +89,25 @@ class SpaceHulkFriendlyFireShield : Inventory
 
 	override void ModifyDamage(int damage, Name damageType, out int newdamage, bool passive, Actor inflictor, Actor source, int flags)
 	{
-		if (!passive || damage <= 0 || !Owner)
+		if (damage <= 0 || !Owner)
+		{
+			return;
+		}
+		// Vampire melee lifesteal for allied melee Marines/Terminators (Hammer, Claws, Chainsword, Force Sword)
+		if (!passive && Owner.bFriendly && Owner.bIsMonster && !(Owner is "PlayerPawn") && Owner.health > 0)
+		{
+			if (damageType == 'Melee' || damageType == 'Electric')
+			{
+				int maxHp = Owner.SpawnHealth();
+				if (maxHp > 0 && Owner.health < maxHp)
+				{
+					int heal = clamp(damage / 4, 4, 18);
+					Owner.health = min(maxHp, Owner.health + heal);
+				}
+			}
+			return;
+		}
+		if (!passive)
 		{
 			return;
 		}
@@ -200,6 +220,20 @@ class SpaceHulkAmmoCache : Inventory
 		Inventory.PickupMessage "Ammo cache resupplied.";
 		Inventory.PickupSound "misc/i_pkup";
 	}
+	override void PostBeginPlay()
+	{
+		Super.PostBeginPlay();
+		CVar inf = CVar.FindCVar("sh_unlimited_reserve");
+		if (inf && inf.GetBool())
+		{
+			Destroy();
+			return;
+		}
+		// Scale down high-res AMMOA0.png override sprite so it reads as a compact floor supply box
+		double s = frandom(0.22, 0.28);
+		A_SetScale(s, s);
+		SetOrigin((pos.x, pos.y, floorz), false);
+	}
 	States
 	{
 		Spawn:
@@ -209,10 +243,14 @@ class SpaceHulkAmmoCache : Inventory
 	override bool TryPickup(in out Actor toucher)
 	{
 		if (!toucher) return false;
+		CVar inf = CVar.FindCVar("sh_unlimited_reserve");
+		if (inf && inf.GetBool()) return false;
 		bool gave = false;
-		if (toucher.CountInv("BolterMag") < 200) { toucher.GiveInventory("BolterMag", 40); gave = true; }
-		if (toucher.CountInv("AssaultCannonBox") < 800) { toucher.GiveInventory("AssaultCannonBox", 200); gave = true; }
-		if (toucher.CountInv("FlamerTank") < 1800) { toucher.GiveInventory("FlamerTank", 300); gave = true; }
+		if (toucher.FindInventory("Stormbolter") && toucher.CountInv("StormbolterMag") < 240) { toucher.GiveInventory("StormbolterMag", 40); gave = true; }
+		if (toucher.FindInventory("AssaultCannon") && toucher.CountInv("AssaultCannonBox") < 800) { toucher.GiveInventory("AssaultCannonBox", 200); gave = true; }
+		if (toucher.FindInventory("HeavyFlamer") && toucher.CountInv("LargeFlamerTank") < 1800) { toucher.GiveInventory("LargeFlamerTank", 300); gave = true; }
+		if (toucher.FindInventory("SH_PlasmaGun") && toucher.CountInv("SH_PlasmaAmmo") < 240) { toucher.GiveInventory("SH_PlasmaAmmo", 40); gave = true; }
+		if (toucher.FindInventory("SH_MeltaGun") && toucher.CountInv("SH_MeltaAmmo") < 12) { toucher.GiveInventory("SH_MeltaAmmo", 3); gave = true; }
 		if (!gave) return false;
 		GoAwayAndDie();
 		return true;
@@ -255,6 +293,47 @@ class SpaceHulkMedicaePack : Inventory
 	}
 }
 
+// Class-safe armor repair pickup: restores armor up to the player's class cap
+// without ever downgrading Terminator Crux plate (65%/70%) to Doom GreenArmor/BlueArmor.
+class SpaceHulkArmorRepair : Inventory
+{
+	Default
+	{
+		Inventory.PickupMessage "Armor plating reinforced.";
+		Inventory.PickupSound "misc/armor_pkup";
+	}
+	States
+	{
+		Spawn:
+			ARM1 AB 6;
+			Loop;
+	}
+	override bool TryPickup(in out Actor toucher)
+	{
+		if (!toucher) return false;
+		int maxAmt = 100;
+		double savePct = 0.50;
+		if (toucher is "SpaceHulkHeavy") { maxAmt = 180; savePct = 0.70; }
+		else if (toucher is "SpaceHulkTactical" || toucher is "SpaceHulkApothecary" || toucher is "SpaceHulkLibrarian") { maxAmt = 150; savePct = 0.65; }
+		else if (toucher is "SpaceHulkAstartes") { maxAmt = 100; savePct = 0.50; }
+
+		BasicArmor ba = BasicArmor(toucher.FindInventory("BasicArmor"));
+		if (!ba)
+		{
+			toucher.GiveInventory("SpaceHulkPowerArmor", 1);
+			ba = BasicArmor(toucher.FindInventory("BasicArmor"));
+		}
+		if (!ba) return false;
+		if (ba.Amount >= maxAmt && ba.SavePercent >= savePct) return false;
+
+		ba.Amount = min(maxAmt, ba.Amount + 45);
+		if (ba.SavePercent < savePct) ba.SavePercent = savePct;
+		if (ba.MaxAmount < maxAmt) ba.MaxAmount = maxAmt;
+		GoAwayAndDie();
+		return true;
+	}
+}
+
 
 class SpaceHulkPanicPowerfist : CustomInventory
 {
@@ -274,6 +353,11 @@ class SpaceHulkPanicPowerfist : CustomInventory
 			{
 				A_OverlayOffset(-11, 0, 32);
 				A_OverlayFlags(-11, PSPF_ADDBOB, true);
+				if (player && player.FindPSprite(-10))
+				{
+					A_OverlayFlags(-10, PSPF_ALPHA | PSPF_FORCEALPHA, true);
+					A_OverlayAlpha(-10, 0.0);
+				}
 				A_StartSound("powerfist/fire", 10);
 			}
 			PFIA B 2;
@@ -294,6 +378,14 @@ class SpaceHulkPanicPowerfist : CustomInventory
 			PFIA H 2;
 			PFIA I 2;
 			PFIA J 2;
+			TNT1 A 0
+			{
+				if (player && player.FindPSprite(-10))
+				{
+					A_OverlayAlpha(-10, 1.0);
+					A_OverlayFlags(-10, PSPF_ALPHA | PSPF_FORCEALPHA, false);
+				}
+			}
 			Stop;
 	}
 }
@@ -316,6 +408,11 @@ class SpaceHulkPanicForcesword : CustomInventory
 			{
 				A_OverlayOffset(-11, 0, 32);
 				A_OverlayFlags(-11, PSPF_ADDBOB, true);
+				if (player && player.FindPSprite(-10))
+				{
+					A_OverlayFlags(-10, PSPF_ALPHA | PSPF_FORCEALPHA, true);
+					A_OverlayAlpha(-10, 0.0);
+				}
 				A_StartSound("forcesword/fire", 10);
 			}
 			FSWA B 2;
@@ -339,6 +436,14 @@ class SpaceHulkPanicForcesword : CustomInventory
 			FSWA K 2;
 			FSWA L 2;
 			FSWA M 2;
+			TNT1 A 0
+			{
+				if (player && player.FindPSprite(-10))
+				{
+					A_OverlayAlpha(-10, 1.0);
+					A_OverlayFlags(-10, PSPF_ALPHA | PSPF_FORCEALPHA, false);
+				}
+			}
 			Stop;
 	}
 }
@@ -361,6 +466,11 @@ class SpaceHulkPanicChainfist : CustomInventory
 			{
 				A_OverlayOffset(-11, 0, 32);
 				A_OverlayFlags(-11, PSPF_ADDBOB, true);
+				if (player && player.FindPSprite(-10))
+				{
+					A_OverlayFlags(-10, PSPF_ALPHA | PSPF_FORCEALPHA, true);
+					A_OverlayAlpha(-10, 0.0);
+				}
 				A_StartSound("chainfist/start", 5);
 			}
 			CHFA B 2;
@@ -378,6 +488,14 @@ class SpaceHulkPanicChainfist : CustomInventory
 			}
 			CHFA G 2;
 			CHFA H 2;
+			TNT1 A 0
+			{
+				if (player && player.FindPSprite(-10))
+				{
+					A_OverlayAlpha(-10, 1.0);
+					A_OverlayFlags(-10, PSPF_ALPHA | PSPF_FORCEALPHA, false);
+				}
+			}
 			Stop;
 	}
 }

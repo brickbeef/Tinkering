@@ -58,7 +58,7 @@ class SpaceHulkSquadHandler : EventHandler
 	const CHAT_CONTACT = 140;
 	const CHAT_FLANK = 105;
 	const CHAT_KILL = 90;
-	const CHAT_DAMAGE = 175;
+	const CHAT_DAMAGE = 280;
 	const CHAT_DOWN = 40;
 	const CHAT_ORDER = 35;
 	const CHAT_CLEAR = 245;
@@ -186,6 +186,11 @@ class SpaceHulkSquadHandler : EventHandler
 			e.Replacement = 'SpaceHulkMedicaePack';
 			return;
 		}
+		if (cls == 'GreenArmor' || cls == 'BlueArmor' || cls == 'ArmorBonus')
+		{
+			e.Replacement = 'SpaceHulkArmorRepair';
+			return;
+		}
 		if (cls == 'Genestealer2')
 		{
 			e.Replacement = 'Genestealer1';
@@ -297,7 +302,7 @@ class SpaceHulkSquadHandler : EventHandler
 			regroupUntil = level.time + 105;
 			BarkOrder("regroup");
 		}
-		else if (e.Name ~== "sh_medicae")
+		else if (e.Name ~== "sh_medicae" || e.Name ~== "sh_use_stimm")
 		{
 			PlayerPawn mp = GetLivePlayer();
 			if (mp)
@@ -308,18 +313,56 @@ class SpaceHulkSquadHandler : EventHandler
 				{
 					PushFeed("[Medicae] No stimm charges remaining.");
 				}
-				else if (mp.health >= maxHp)
-				{
-					PushFeed("[Medicae] Vitals already at 100%.");
-				}
 				else
 				{
-					mp.TakeInventory("SpaceHulkMedicaeCharge", 1);
-					int nextHp = min(maxHp, mp.health + 40);
-					mp.health = nextHp;
-					if (mp.player) mp.player.health = nextHp;
-					mp.A_StartSound("misc/i_pkup", CHAN_ITEM);
-					PushFeed(String.Format("[Medicae] Narthecium stimm applied (+40 HP, %d left).", mp.CountInv("SpaceHulkMedicaeCharge")));
+					bool isApoth = (mp is "SpaceHulkApothecary");
+					int healedAllies = 0;
+					if (isApoth)
+					{
+						ThinkerIterator it = ThinkerIterator.Create("Actor");
+						Actor mo;
+						while (mo = Actor(it.Next()))
+						{
+							if (!mo || mo.bDestroyed || mo == mp || !mo.bFriendly || mo.health <= 0) continue;
+							if (mp.Distance3D(mo) <= 260.0 && mo.health < mo.SpawnHealth())
+							{
+								mo.GiveBody(35, mo.SpawnHealth());
+								healedAllies++;
+								for (int hp = 0; hp < 8; hp++)
+								{
+									double ha = hp * 45.0;
+									mo.A_SpawnParticle(0x22FF88, SPF_FULLBRIGHT, 18, 6, ha, cos(ha) * 14.0, sin(ha) * 14.0, 24.0, 0, 0, frandom(1.5, 3.0), 0, 0, 0, 0.95, -1);
+								}
+							}
+						}
+					}
+					if (mp.health >= maxHp && healedAllies == 0)
+					{
+						PushFeed(isApoth ? "[Medicae] Squad vitals already at 100%." : "[Medicae] Vitals already at 100%.");
+					}
+					else
+					{
+						mp.TakeInventory("SpaceHulkMedicaeCharge", 1);
+						if (mp.health < maxHp)
+						{
+							int nextHp = min(maxHp, mp.health + 40);
+							mp.health = nextHp;
+							if (mp.player) mp.player.health = nextHp;
+						}
+						if (isApoth)
+						{
+							for (int hp = 0; hp < 20; hp++)
+							{
+								double ha = hp * 18.0;
+								mp.A_SpawnParticle(0x22FF88, SPF_FULLBRIGHT, 20, 6, ha, cos(ha) * 18.0, sin(ha) * 18.0, 26.0, cos(ha) * 6.5, sin(ha) * 6.5, frandom(0.5, 1.8), 0, 0, 0, 0.95, -1);
+							}
+						}
+						mp.A_StartSound("misc/i_pkup", CHAN_ITEM);
+						if (healedAllies > 0)
+							PushFeed(String.Format("[Medicae] Narthecium pulse! Healed %d allies (%d left).", healedAllies, mp.CountInv("SpaceHulkMedicaeCharge")));
+						else
+							PushFeed(String.Format("[Medicae] Narthecium stimm applied (+40 HP, %d left).", mp.CountInv("SpaceHulkMedicaeCharge")));
+					}
 				}
 			}
 		}
@@ -808,19 +851,25 @@ class SpaceHulkSquadHandler : EventHandler
 		int added = 0;
 		for (int k = 0; k < 2; k++)
 		{
-			double ang = k * 180.0 + frandom(-25.0, 25.0);
-			Vector3 sp = dropPos + (cos(ang) * 34.0, sin(ang) * 34.0, 0);
-			Actor mate = Actor.Spawn("SH_AstartesTactical", sp, ALLOW_REPLACE);
-			if (mate && !mate.TestMobjLocation())
+			bool placed = false;
+			for (int attempt = 0; attempt < 8 && !placed; attempt++)
 			{
-				mate.SetOrigin(dropPos, false);
-			}
-			if (mate)
-			{
-				mate.bFriendly = true;
+				double ang = k * 180.0 + attempt * 45.0 + frandom(-15.0, 15.0);
+				double dist = (attempt < 4) ? 36.0 : 64.0;
+				Vector3 sp = dropPos + (cos(ang) * dist, sin(ang) * dist, 0);
+				if (!Level.IsPointInLevel(sp)) continue;
+				Actor mate = Actor.Spawn("SH_AstartesTactical", sp, ALLOW_REPLACE);
+				if (!mate) continue;
 				mate.SetOrigin((mate.pos.x, mate.pos.y, mate.floorz), false);
+				if (!mate.TestMobjLocation())
+				{
+					mate.Destroy();
+					continue;
+				}
+				mate.bFriendly = true;
 				SH_ChapterHelper.ApplyChapterArmor(mate);
 				added++;
+				placed = true;
 			}
 		}
 		RefreshTracked();
@@ -982,6 +1031,23 @@ class SpaceHulkSquadHandler : EventHandler
 		return false;
 	}
 
+	bool IsPlayerInLineOfFire(Actor mate, PlayerPawn player, Actor tgt)
+	{
+		if (!mate || !player || !tgt || player.health <= 0 || tgt.health <= 0)
+		{
+			return false;
+		}
+		double distPlayer = mate.Distance2D(player);
+		double distTarget = mate.Distance2D(tgt);
+		if (distPlayer + 12.0 >= distTarget)
+		{
+			return false;
+		}
+		double cone = (distPlayer < 160.0) ? 26.0 : 18.0;
+		double delta = abs(Actor.deltaangle(mate.AngleTo(tgt), mate.AngleTo(player)));
+		return (delta < cone && mate.CheckSight(player));
+	}
+
 	void UpdateFriendlyFireGuard(Actor mate, PlayerPawn player)
 	{
 		if (!mate.target || mate.target.health <= 0)
@@ -997,23 +1063,32 @@ class SpaceHulkSquadHandler : EventHandler
 			return;
 		}
 
-		double distPlayer = mate.Distance3D(player);
-		double distTarget = mate.Distance3D(mate.target);
-		if (distPlayer + 8 >= distTarget)
-		{
-			return;
-		}
-		double delta = abs(Actor.deltaangle(mate.AngleTo(mate.target), mate.AngleTo(player)));
-		if (delta < 14 && mate.CheckSight(player))
+		if (IsPlayerInLineOfFire(mate, player, mate.target))
 		{
 			Actor alt = FindClosestThreat(mate, player, true);
-			if (alt)
+			if (alt && alt != mate.target && !IsPlayerInLineOfFire(mate, player, alt))
 			{
 				mate.target = alt;
+				return;
 			}
-			else if (squadOrder != ORDER_HOLD)
+			// No clear alternate target: cease fire immediately from both Missile and MissileWalk
+			// so we don't blast the player in the back.
+			mate.target = null;
+			State ms = mate.ResolveState("Missile");
+			State mw = mate.ResolveState("MissileWalk");
+			State seeSt = mate.ResolveState("See");
+			if (seeSt && mate.CurState
+				&& ((ms && mate.InStateSequence(mate.CurState, ms))
+					|| (mw && mate.InStateSequence(mate.CurState, mw))))
 			{
-				mate.A_Face(mate.target);
+				mate.SetState(seeSt);
+			}
+			double sideAng = mate.AngleTo(player) + ((mate.pos.x + mate.pos.y) >= 0 ? 90.0 : -90.0);
+			Vector2 step = mate.pos.xy + (cos(sideAng) * 8.0, sin(sideAng) * 8.0);
+			if (!mate.TryMove(step, true))
+			{
+				sideAng = mate.AngleTo(player) + ((mate.pos.x + mate.pos.y) >= 0 ? -90.0 : 90.0);
+				mate.TryMove(mate.pos.xy + (cos(sideAng) * 8.0, sin(sideAng) * 8.0), true);
 			}
 		}
 	}
@@ -1099,7 +1174,7 @@ class SpaceHulkSquadHandler : EventHandler
 					|| (mw && mate.InStateSequence(st, mw))
 					|| (ml && mate.InStateSequence(st, ml))
 					|| (pn && mate.InStateSequence(st, pn));
-				if (!busy && ms && dMate > 64.0)
+				if (!busy && ms && dMate > 64.0 && !IsPlayerInLineOfFire(mate, player, threat))
 				{
 					mate.A_FaceTarget();
 					mate.SetState(ms);
@@ -1310,7 +1385,7 @@ class SpaceHulkSquadHandler : EventHandler
 		{
 			return true;
 		}
-		return (a is "TerminatorBase" || a is "SH_AstartesBase") && a.bFriendly;
+		return (a is "TerminatorBase" || a is "SH_AstartesBase" || a is "SH_ImperialGuard") && a.bFriendly;
 	}
 
 	bool IsHostileMonster(Actor a)
@@ -1724,10 +1799,10 @@ class SpaceHulkSquadHandler : EventHandler
 		angles[6] = 315;
 		angles[7] = 0;
 		double dists[4];
-		dists[0] = 56 + (index * 12);
-		dists[1] = 88;
-		dists[2] = 120;
-		dists[3] = 40;
+		dists[0] = 56 + (index * 10);
+		dists[1] = 84;
+		dists[2] = 40;
+		dists[3] = 112;
 
 		Vector3 saved = mate.pos;
 		for (int d = 0; d < 4; d++)
@@ -1739,8 +1814,14 @@ class SpaceHulkSquadHandler : EventHandler
 				cand.x = player.pos.x + cos(ang) * dists[d];
 				cand.y = player.pos.y + sin(ang) * dists[d];
 				cand.z = player.pos.z;
+				if (!Level.IsPointInLevel(cand)) continue;
 				mate.SetOrigin(cand, false);
-				if (mate.TestMobjLocation() && mate.Distance2D(player) > player.radius + mate.radius + 6)
+				mate.SetOrigin((mate.pos.x, mate.pos.y, mate.floorz), false);
+				if (mate.ceilingz - mate.floorz < mate.height) continue;
+				if (abs(mate.floorz - player.pos.z) > 40.0) continue;
+				if (mate.TestMobjLocation()
+					&& mate.CheckSight(player)
+					&& mate.Distance2D(player) > player.radius + mate.radius + 6)
 				{
 					foundSpot = mate.pos;
 					mate.SetOrigin(saved, false);
@@ -1754,12 +1835,21 @@ class SpaceHulkSquadHandler : EventHandler
 
 	bool TryRelocate(Actor mate, Vector3 dest, PlayerPawn player, bool allowPlayerNear)
 	{
+		if (!Level.IsPointInLevel(dest))
+		{
+			return false;
+		}
 		Vector3 saved = mate.pos;
 		mate.SetOrigin(dest, false);
-		bool clear = mate.TestMobjLocation();
+		mate.SetOrigin((mate.pos.x, mate.pos.y, mate.floorz), false);
+		bool clear = (mate.ceilingz - mate.floorz >= mate.height) && mate.TestMobjLocation();
 		if (clear && player)
 		{
-			if (mate.Distance2D(player) < player.radius + mate.radius + 4)
+			if (!mate.CheckSight(player) || abs(mate.floorz - player.pos.z) > 40.0)
+			{
+				clear = false;
+			}
+			else if (mate.Distance2D(player) < player.radius + mate.radius + 4)
 			{
 				clear = false;
 			}
@@ -2492,18 +2582,22 @@ class SpaceHulkSquadHandler : EventHandler
 
 	string PickContactLine(string role, bool stealer)
 	{
-		int n = random(0, 2);
+		int n = random(0, 4);
 		if (role == "sergeant")
 		{
 			if (stealer)
 			{
 				if (n == 0) return "Genestealer contact, close!";
 				if (n == 1) return "Xenos in the corridor - weapons free!";
-				return "Contact front! Hold the line!";
+				if (n == 2) return "Contact front! Hold the line!";
+				if (n == 3) return "Brood movement ahead! Interlock fire!";
+				return "For the Chapter! Drop them before they close!";
 			}
 			if (n == 0) return "Contact. Engage.";
 			if (n == 1) return "Targets sighted. Fire at will.";
-			return "Hostiles ahead. Tighten formation.";
+			if (n == 2) return "Hostiles ahead. Tighten formation.";
+			if (n == 3) return "Breach contact! Keep the lane sealed!";
+			return "Check your arcs. Enemy spotted.";
 		}
 		if (role == "cannon")
 		{
@@ -2511,11 +2605,15 @@ class SpaceHulkSquadHandler : EventHandler
 			{
 				if (n == 0) return "Cannon up - stealers closing!";
 				if (n == 1) return "I have them. Suppressing!";
-				return "Pack contact! Keep them off the Sergeant!";
+				if (n == 2) return "Pack contact! Keep them off the Sergeant!";
+				if (n == 3) return "Barrels hot! Let them eat shells!";
+				return "Feeding the belt - stay clear of my lane!";
 			}
 			if (n == 0) return "Assault cannon spinning. Contact.";
 			if (n == 1) return "Laying down fire!";
-			return "Targets in the open. Suppressing.";
+			if (n == 2) return "Targets in the open. Suppressing.";
+			if (n == 3) return "Heavy contact. Pinning them down!";
+			return "Rotary spooling up - clear the sightline!";
 		}
 		if (role == "flamer")
 		{
@@ -2523,11 +2621,15 @@ class SpaceHulkSquadHandler : EventHandler
 			{
 				if (n == 0) return "Flamers ready - burn them out!";
 				if (n == 1) return "Close contact! Stand clear of the cone!";
-				return "Stealers in the pipe. Lighting them up!";
+				if (n == 2) return "Stealers in the pipe. Lighting them up!";
+				if (n == 3) return "Promethium hot! Purge the hatch!";
+				return "Give them fire, brothers!";
 			}
 			if (n == 0) return "Heavy flamer ready. Contact.";
 			if (n == 1) return "I will wash that corridor.";
-			return "Close targets. Flamer up.";
+			if (n == 2) return "Close targets. Flamer up.";
+			if (n == 3) return "Pilot lit. Pushing up.";
+			return "Hostiles ahead - cleansing with flame.";
 		}
 		if (role == "hammer" || role == "claws")
 		{
@@ -2535,151 +2637,257 @@ class SpaceHulkSquadHandler : EventHandler
 			{
 				if (n == 0) return "They want close work. I am ready.";
 				if (n == 1) return "Contact! Let them come to the hammer!";
-				return "Melee range - hold them here!";
+				if (n == 2) return "Melee range - hold them here!";
+				if (n == 3) return "Steel and thunder! Stepping forward!";
+				return "Let the xenos break against my shield!";
 			}
 			if (n == 0) return "Contact. Closing.";
 			if (n == 1) return "I see them. Moving in.";
-			return "Hostiles. Shield up.";
+			if (n == 2) return "Hostiles. Shield up.";
+			if (n == 3) return "Point man engaging!";
+			return "No mercy. Advancing.";
+		}
+		if (role == "librarian")
+		{
+			if (stealer)
+			{
+				if (n == 0) return "The Hive Mind stirs ahead. Brace!";
+				if (n == 1) return "Psychic static! Stealers on approach!";
+				if (n == 2) return "I feel their hunger. Strike now!";
+				if (n == 3) return "Warp-sight clear - xenos in the dark!";
+				return "Hold your minds steady! They are close!";
+			}
+			if (n == 0) return "Taint detected ahead. Engaging.";
+			if (n == 1) return "Heretics and filth in the warp-glow.";
+			if (n == 2) return "Staff charged. Hostiles sighted.";
+			if (n == 3) return "Foul signatures dead ahead.";
+			return "My will be the blade. Contact!";
+		}
+		if (role == "apothecary")
+		{
+			if (stealer)
+			{
+				if (n == 0) return "Bio-signs spiking! Stealers inbound!";
+				if (n == 1) return "Stay upright, brothers - xenos closing!";
+				if (n == 2) return "Chitin signatures ahead. Engaging!";
+				if (n == 3) return "Contact! Do not get flanked!";
+				return "Clearing the corridor to protect the gene-seed!";
+			}
+			if (n == 0) return "Hostiles sighted. Covering the rear.";
+			if (n == 1) return "Vitals steady. Engaging targets.";
+			if (n == 2) return "Contact. I have your flank, brother.";
+			if (n == 3) return "Enemy in range. Firing.";
+			return "Keep the line intact!";
 		}
 		if (stealer)
 		{
 			if (n == 0) return "Genestealers! Storm bolter tracking!";
 			if (n == 1) return "Contact close - cutting them down!";
-			return "Xenos on the rush. Firing!";
+			if (n == 2) return "Xenos on the rush. Firing!";
+			if (n == 3) return "Claws in the dark! Open fire!";
+			return "More xenos! Keep firing!";
 		}
 		if (n == 0) return "Contact. Bolter on target.";
 		if (n == 1) return "I have a shot.";
-		return "Hostile spotted. Engaging.";
+		if (n == 2) return "Hostile spotted. Engaging.";
+		if (n == 3) return "Enemy sighted down-corridor.";
+		return "Target acquired. Firing.";
 	}
 
 	string PickFlankLine(string role, bool playerRear)
 	{
-		int n = random(0, 2);
+		int n = random(0, 4);
 		if (playerRear)
 		{
 			if (n == 0) return "Watch your six - contact behind you!";
 			if (n == 1) return "Brother, they are on your back!";
-			return "Rear contact! Turn around!";
+			if (n == 2) return "Rear contact! Turn around!";
+			if (n == 3) return "Behind you, Sergeant! Moving to intercept!";
+			return "Check your rear auspex! Closing fast!";
 		}
 		if (role == "cannon")
 		{
 			if (n == 0) return "Flank contact! Swinging the cannon!";
 			if (n == 1) return "They are on my left - covering!";
-			return "Side corridor contact!";
+			if (n == 2) return "Side corridor contact!";
+			if (n == 3) return "Crossfire on the flank - spraying the mouth!";
+			return "Covering the vent breach!";
+		}
+		if (role == "librarian")
+		{
+			if (n == 0) return "Ambush from the side! My ward is up!";
+			if (n == 1) return "They slip through the shadows on our flank!";
+			if (n == 2) return "Unseen movement - side passage!";
+			if (n == 3) return "Watch the bulkhead to our side!";
+			return "A shadow approaches from the flank!";
 		}
 		if (n == 0) return "Contact on the flank!";
 		if (n == 1) return "They are coming around us!";
-		return "Watch the side passage!";
+		if (n == 2) return "Watch the side passage!";
+		if (n == 3) return "Flankers in the junction!";
+		return "Cross-corridor movement! Seal it!";
 	}
 
 	string PickKillLine(string role)
 	{
-		int n = random(0, 2);
+		int n = random(0, 4);
 		if (role == "sergeant")
 		{
 			if (n == 0) return "Target down. Next.";
 			if (n == 1) return "One less xenos.";
-			return "Clean kill. Keep moving.";
+			if (n == 2) return "Clean kill. Keep moving.";
+			if (n == 3) return "Purged. Stay on the objective.";
+			return "Good firing discipline. Advance.";
 		}
 		if (role == "cannon")
 		{
 			if (n == 0) return "Shredded. Cannon holds.";
 			if (n == 1) return "That one is paste.";
-			return "Suppressed and dropped.";
+			if (n == 2) return "Suppressed and dropped.";
+			if (n == 3) return "Torn to ribbons.";
+			return "Next target, step up!";
 		}
 		if (role == "flamer")
 		{
 			if (n == 0) return "Burned out. Next corridor.";
 			if (n == 1) return "Ashes. Moving up.";
-			return "Flamer took that one.";
+			if (n == 2) return "Flamer took that one.";
+			if (n == 3) return "Reduced to cinders.";
+			return "Smells like victory.";
+		}
+		if (role == "librarian")
+		{
+			if (n == 0) return "Returned to the void.";
+			if (n == 1) return "Mind shattered. Target down.";
+			if (n == 2) return "The Emperor judges that one.";
+			if (n == 3) return "Psychic echo silenced.";
+			return "One fewer taint upon this hulk.";
+		}
+		if (role == "apothecary")
+		{
+			if (n == 0) return "Vital signs terminated.";
+			if (n == 1) return "Specimen neutralized.";
+			if (n == 2) return "Target down. Squad status nominal.";
+			if (n == 3) return "Clean elimination.";
+			return "That threat is cleared.";
 		}
 		if (n == 0) return "Target down.";
 		if (n == 1) return "Xenos down, brother.";
-		return "That one is finished.";
+		if (n == 2) return "That one is finished.";
+		if (n == 3) return "Confirmed kill.";
+		return "Dropped! Re-acquiring.";
 	}
 
 	string PickPlayerAssistLine(string role)
 	{
-		int n = random(0, 2);
+		int n = random(0, 4);
 		if (n == 0) return "Good kill, brother!";
 		if (n == 1) return "Fine shot. That one was close.";
-		if (role == "sergeant") return "Well struck. Keep that pace.";
-		return "You saved the line there.";
+		if (n == 2) return (role == "sergeant") ? "Well struck. Keep that pace." : "You saved the line there.";
+		if (n == 3) return "Right on time! Owe you one.";
+		return "Textbook execution, brother.";
 	}
 
 	string PickDamageLine(string role, bool low)
 	{
-		int n = random(0, 2);
+		int n = random(0, 4);
 		if (low)
 		{
 			if (n == 0) return "Armor is failing - below forty!";
 			if (n == 1) return "I am badly hit. Seals cracking!";
-			return "Need a moment. Armor critical!";
+			if (n == 2) return "Need a moment. Armor critical!";
+			if (n == 3) return "Servos grinding! Still fighting!";
+			return "Breach in the chestplate! Cover me!";
 		}
 		if (role == "flamer")
 		{
 			if (n == 0) return "Heavy hit - still standing!";
 			if (n == 1) return "They tagged the tanks. I am fine.";
-			return "Armor rang. Holding.";
+			if (n == 2) return "Armor rang. Holding.";
+			if (n == 3) return "Check the fuel seals - still burning!";
+			return "Glancing blow. Returning fire.";
+		}
+		if (role == "apothecary")
+		{
+			if (n == 0) return "Minor breach. Narthecium active.";
+			if (n == 1) return "Taking fire - keep them off me!";
+			if (n == 2) return "Plate scratched. Still operational.";
+			if (n == 3) return "Heavy impact! Continuing support.";
+			return "No fatal damage. Holding.";
 		}
 		if (n == 0) return "Taking fire! Armor holding.";
 		if (n == 1) return "Heavy impact - still in the fight.";
-		return "Hit hard. I can continue.";
+		if (n == 2) return "Hit hard. I can continue.";
+		if (n == 3) return "Ceramite cracked. Holding my post.";
+		return "Took a hit! Still on target.";
 	}
 
 	string PickRegenLine(string role)
 	{
-		int n = random(0, 1);
+		int n = random(0, 2);
 		if (role == "sergeant")
 		{
 			if (n == 0) return "Armor seals reseating. Ready.";
-			return "Plate integrity returning.";
+			if (n == 1) return "Plate integrity returning.";
+			return "Pressure stabilized. Back on point.";
 		}
 		if (n == 0) return "Armor seals repaired.";
-		return "Plate is knitting. Back in it.";
+		if (n == 1) return "Plate is knitting. Back in it.";
+		return "Diagnostics green again.";
 	}
 
 	string PickClearLine(string role)
 	{
-		int n = random(0, 2);
+		int n = random(0, 4);
 		if (n == 0) return "Corridor clear. Status green.";
 		if (n == 1) return "No contacts. Reform on me.";
-		return "Skirmish over. Check your brothers.";
+		if (n == 2) return "Skirmish over. Check your brothers.";
+		if (n == 3) return "Auspex is quiet... for now.";
+		return "Area secure. Check magazines and advance.";
 	}
 
 	string PickOrderLine(string role, string order)
 	{
-		int n = random(0, 1);
+		int n = random(0, 2);
 		if (order == "follow")
 		{
 			if (n == 0) return "Advancing. Stay in formation.";
-			return "Move with me. Eyes open.";
+			if (n == 1) return "Move with me. Eyes open.";
+			return "Push forward! Watch the corners.";
 		}
 		if (order == "hold")
 		{
 			if (n == 0) return "Hold here. Overwatch.";
-			return "Anchor this junction. Watch the dark.";
+			if (n == 1) return "Anchor this junction. Watch the dark.";
+			return "Lock down this corridor. Weapons raised.";
 		}
 		if (n == 0) return "Regroup on my position.";
-		return "Close on me. Now.";
+		if (n == 1) return "Close on me. Now.";
+		return "Fall back to my beacon!";
 	}
 
 	string PickOrderAck(string role, string order)
 	{
+		int n = random(0, 1);
 		if (order == "follow")
 		{
-			if (role == "cannon") return "Cannon following.";
-			if (role == "flamer") return "Flamer with you.";
-			return "Acknowledged. Moving.";
+			if (role == "cannon") return (n == 0) ? "Cannon following." : "Heavy weapons moving up.";
+			if (role == "flamer") return (n == 0) ? "Flamer with you." : "On your six, tanks full.";
+			if (role == "librarian") return (n == 0) ? "Moving with the squad." : "I follow your lead.";
+			if (role == "apothecary") return (n == 0) ? "Right behind you." : "Tracking squad vitals.";
+			return (n == 0) ? "Acknowledged. Moving." : "Copy. Advancing.";
 		}
 		if (order == "hold")
 		{
-			if (role == "cannon") return "Overwatch set. I have the lane.";
-			if (role == "flamer") return "Holding. Flamer covering the mouth.";
-			return "Holding position.";
+			if (role == "cannon") return (n == 0) ? "Overwatch set. I have the lane." : "Bracing. Nothing gets past me.";
+			if (role == "flamer") return (n == 0) ? "Holding. Flamer covering the mouth." : "Ready to burn anything that moves.";
+			if (role == "librarian") return (n == 0) ? "Holding the ward here." : "Vigilant. Watching the dark.";
+			if (role == "apothecary") return (n == 0) ? "Securing the rear." : "Holding position.";
+			return (n == 0) ? "Holding position." : "Standing fast.";
 		}
-		if (role == "cannon") return "Collapsing back to you.";
-		return "Coming in.";
+		if (role == "cannon") return (n == 0) ? "Collapsing back to you." : "Moving to rally point.";
+		if (role == "librarian") return (n == 0) ? "Converging on your signal." : "Returning to formation.";
+		return (n == 0) ? "Coming in." : "Regrouping now.";
 	}
 
 	void BarkNamed(SpaceHulkSquadTrack rec, int category, string line)
@@ -2693,10 +2901,10 @@ class SpaceHulkSquadHandler : EventHandler
 		{
 			tag = "Squad";
 		}
-		BarkCategory(category, "["..tag.."] "..line);
+		BarkCategory(category, "["..tag.."] "..line, rec.role);
 	}
 
-	void BarkCategory(int category, string msg)
+	void BarkCategory(int category, string msg, string speakerRole = "")
 	{
 		if (!GetChatterEnabled())
 		{
@@ -2729,18 +2937,27 @@ class SpaceHulkSquadHandler : EventHandler
 		PushFeed(msg);
 		if (vox)
 		{
-			string role = "bolter";
-			if (msg.IndexOf("Sgt. Gideon") >= 0) role = "sergeant";
-			else if (msg.IndexOf("Barachiel") >= 0) role = "cannon";
-			else if (msg.IndexOf("Nahaman") >= 0) role = "flamer";
-			else if (msg.IndexOf("Claudio") >= 0) role = "bolter";
-			else if (msg.IndexOf("Leon") >= 0) role = "hammer";
-			vox.PlayBurst(role, 3);
+			string role = speakerRole;
+			if (!role || role.Length() == 0)
+			{
+				role = "bolter";
+				if (msg.IndexOf("Sgt. Gideon") >= 0) role = "sergeant";
+				else if (msg.IndexOf("Barachiel") >= 0) role = "cannon";
+				else if (msg.IndexOf("Nahaman") >= 0) role = "flamer";
+				else if (msg.IndexOf("Malakor") >= 0 || msg.IndexOf("Apothecary") >= 0) role = "apothecary";
+				else if (msg.IndexOf("Leon") >= 0) role = "hammer";
+			}
+			int syl = clamp(2 + msg.Length() / 16, 2, 6);
+			bool urgent = (category == CAT_DOWN || category == CAT_ORDER);
+			vox.PlayBurst(role, syl, urgent);
 		}
-		PlayerPawn player = GetLivePlayer();
-		if (player)
+		if (category == CAT_DOWN)
 		{
-			player.A_Print(msg, 2.5);
+			PlayerPawn player = GetLivePlayer();
+			if (player)
+			{
+				player.A_Print(msg, 2.5);
+			}
 		}
 	}
 

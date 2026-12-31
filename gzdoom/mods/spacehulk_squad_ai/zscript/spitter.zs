@@ -96,7 +96,10 @@ class SpaceHulkBroodNest : Actor
 	override void Die(Actor source, Actor inflictor, int dmgflags, Name MeansOfDeath)
 	{
 		A_RemoveLight("nestglow");
-		A_StartSound("genestealer/death", CHAN_BODY, CHANF_DEFAULT, 1.0, ATTN_NORM, 0.72);
+		A_StartSound("genestealer/die", CHAN_BODY, CHANF_DEFAULT, 1.0, ATTN_NORM, 0.72);
+		A_StartSound("hulk/xenos/eggpop", CHAN_BODY, CHANF_DEFAULT, 0.95, ATTN_NORM, 0.92);
+		A_StartSound("hulk/gore/splat", CHAN_AUTO, CHANF_DEFAULT, 0.78, ATTN_NORM, 0.95);
+		A_StartSound("hulk/xenos/screech", CHAN_VOICE, CHANF_DEFAULT, 0.90, ATTN_NORM, 0.85);
 		for (int i = 0; i < 28; i++)
 		{
 			A_SpawnParticle(0xD455FF, SPF_FULLBRIGHT, 28, 10, frandom(0, 360), frandom(-20, 20), frandom(-20, 20), frandom(8, 48), frandom(-6, 6), frandom(-6, 6), frandom(2, 7), 0, 0, -0.22, 1.0, -1);

@@ -17,8 +17,10 @@ param(
     [int]$EnemyFaction = 0,
     [ValidateRange(0, 4)]
     [int]$Chapter = 0,
-    [ValidateRange(0, 3)]
+    [ValidateRange(0, 5)]
     [int]$Loadout = 0,
+    [ValidateRange(0, 5)]
+    [int]$MeleeLoadout = 0,
     [switch]$GuardAllies,
     [switch]$NoDynamicEvents,
     [string]$VetRanks = '',
@@ -28,7 +30,7 @@ param(
     [string]$Lighting = 'Dim Gothic',
     [ValidateRange(0, 4)]
     [int]$ReqPerk = 0,
-    [ValidateSet(1, 3)]
+    [ValidateSet(1, 3, 4)]
     [int]$OperationStages = 1,
     [switch]$NoPowerOutages,
     [string]$Seed = '',
@@ -49,23 +51,30 @@ param(
     [bool]$AiDirector = $true,
     [ValidateRange(0, 1)]
     [int]$BossIntensity = 0,
-    [ValidateSet('Tactical Terminator', 'Heavy Terminator', 'Apothecary Terminator', 'Librarian Terminator')]
     [string]$PlayerClass = 'Tactical Terminator'
 )
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib\Common.ps1')
+if ((Get-SHPlayerClasses) -notcontains $PlayerClass) {
+    throw ("Invalid -PlayerClass '{0}'. Valid classes: {1}" -f $PlayerClass, ((Get-SHPlayerClasses) -join ', '))
+}
 $script:SHAssetPickerUiLib = Join-Path $PSScriptRoot 'lib\AssetPickerUI.ps1'
 if (Test-Path -LiteralPath $script:SHAssetPickerUiLib) { . $script:SHAssetPickerUiLib }
 
 trap {
     $errText = ($_ | Out-String).Trim()
     Write-LauncherLog -Level 'ERROR' -Message ('Launcher error: ' + $errText + ' (line ' + $_.InvocationInfo.ScriptLineNumber + ')')
-    try {
-        Add-Type -AssemblyName System.Windows.Forms
-        [System.Windows.Forms.MessageBox]::Show(('The Space Hulk launcher hit an error:' + [Environment]::NewLine + [Environment]::NewLine + $errText + [Environment]::NewLine + [Environment]::NewLine + 'Details were saved to game\logs\launcher.log.'), 'Space Hulk Launcher Error', 'OK', 'Error') | Out-Null
-    } catch { }
+    if (-not ($GenerateOnly -or $DryRun)) {
+        try {
+            Add-Type -AssemblyName System.Windows.Forms
+            [System.Windows.Forms.MessageBox]::Show(('The Space Hulk launcher hit an error:' + [Environment]::NewLine + [Environment]::NewLine + $errText + [Environment]::NewLine + [Environment]::NewLine + 'Details were saved to game\logs\launcher.log.'), 'Space Hulk Launcher Error', 'OK', 'Error') | Out-Null
+        } catch { }
+    }
+    else {
+        [Console]::Error.WriteLine('LAUNCHER_ERROR: ' + $errText)
+    }
     break
 }
 Write-LauncherLog -Message ('Launcher started (pid {0})' -f $PID)
@@ -93,6 +102,7 @@ $script:EnemyFactions = @(
     @{ Id = 2; Name = 'Mixed Brood (50/50 Genestealers + Cultists)'; Short = 'Mixed Brood' }
     @{ Id = 3; Name = 'Chaos Warband (Traitor Marines, Cultists & Chaos Lord)'; Short = 'Chaos Warband' }
     @{ Id = 4; Name = 'Ork Boarding Party (Boyz, Nobz & Ork Warboss)'; Short = 'Ork Boarding Party' }
+    @{ Id = 5; Name = 'Exterminatus (Chaos, Orks & Mixed Brood Combined)'; Short = 'Exterminatus' }
 )
 
 
@@ -105,10 +115,12 @@ $script:Chapters = @(
 )
 
 $script:Loadouts = @(
-    @{ Id = 0; Name = 'Balanced (Stormbolter)'; Short = 'Balanced' }
-    @{ Id = 1; Name = 'Heavy Assault (Assault Cannon + Devastators)'; Short = 'Heavy Assault' }
-    @{ Id = 2; Name = 'Purge (Heavy Flamer + Assault Squad)'; Short = 'Purge' }
-    @{ Id = 3; Name = 'Spearhead (Precision + Plasma Devastators)'; Short = 'Spearhead' }
+    @{ Id = 0; Name = 'Class Default (Keep Weapon)'; Short = 'Class Default' }
+    @{ Id = 1; Name = 'Heavy Assault (Assault Cannon)'; Short = 'Heavy Assault' }
+    @{ Id = 2; Name = 'Purge (Heavy Flamer)'; Short = 'Purge' }
+    @{ Id = 3; Name = 'Spearhead (Bolter + Cannon)'; Short = 'Spearhead' },
+    @{ Id = 4; Name = 'Plasma Gun (SH_PlasmaGun)'; Short = 'Plasma Gun' },
+    @{ Id = 5; Name = 'Melta Gun (SH_MeltaGun)'; Short = 'Melta Gun' }
 )
 
 function Test-IsWarfrontArch {
@@ -341,7 +353,7 @@ function Read-CampaignState {
         $rp = if ($null -ne $parsed.PSObject.Properties['requisitionPoints']) { [int]$parsed.requisitionPoints } else { $purgedUnique.Count }
         $perk = if ($null -ne $parsed.PSObject.Properties['activePerk']) { [Math]::Max(0, [Math]::Min(4, [int]$parsed.activePerk)) } else { 0 }
         $chap = if ($null -ne $parsed.PSObject.Properties['chapter']) { [Math]::Max(0, [Math]::Min(4, [int]$parsed.chapter)) } else { 0 }
-        $load = if ($null -ne $parsed.PSObject.Properties['loadout']) { [Math]::Max(0, [Math]::Min(3, [int]$parsed.loadout)) } else { 0 }
+        $load = if ($null -ne $parsed.PSObject.Properties['loadout']) { [Math]::Max(0, [Math]::Min(5, [int]$parsed.loadout)) } else { 0 }
         $roster = [ordered]@{}
         if ($null -ne $parsed.PSObject.Properties['squadRoster'] -and $null -ne $parsed.squadRoster) {
             foreach ($prop in $parsed.squadRoster.PSObject.Properties) {
@@ -376,7 +388,7 @@ function Read-CampaignState {
             underAttack           = @($uaList | Sort-Object -Unique)
             counterAttacksEnabled = $(if ($null -ne $parsed.PSObject.Properties['counterAttacksEnabled']) { [bool]$parsed.counterAttacksEnabled } else { $true })
             pendingDeployment     = $pending
-            playerClass           = $(if ($null -ne $parsed.PSObject.Properties['playerClass'] -and (@('Tactical Terminator', 'Heavy Terminator', 'Apothecary Terminator', 'Librarian Terminator') -contains [string]$parsed.playerClass)) { [string]$parsed.playerClass } else { 'Tactical Terminator' })
+            playerClass           = $(if ($null -ne $parsed.PSObject.Properties['playerClass']) { Resolve-SHPlayerClass -Name ([string]$parsed.playerClass) } else { 'Tactical Terminator' })
         }
     }
     catch { return $default }
@@ -434,6 +446,7 @@ function ConvertTo-SeedRecord {
         guardAllies  = [int](& $get 'guardAllies' 0)
         chapter      = [int](& $get 'chapter' 0)
         loadout      = [int](& $get 'loadout' 0)
+        meleeLoadout = [Math]::Max(0, [Math]::Min(5, [int](& $get 'meleeLoadout' 0)))
         swarm        = [int](& $get 'swarm' 2)
         lighting     = [string](& $get 'lighting' 'Dim Gothic')
         mutator       = [int](& $get 'mutator' 0)
@@ -443,8 +456,8 @@ function ConvertTo-SeedRecord {
         squadStance   = [Math]::Max(0, [Math]::Min(2, [int](& $get 'squadStance' 0)))
         aiDirector    = [bool](& $get 'aiDirector' $true)
         bossIntensity = [Math]::Max(0, [Math]::Min(1, [int](& $get 'bossIntensity' 0)))
-        playerClass   = $(if (@('Tactical Terminator', 'Heavy Terminator', 'Apothecary Terminator', 'Librarian Terminator') -contains [string](& $get 'playerClass' '')) { [string](& $get 'playerClass' '') } else { 'Tactical Terminator' })
-        operationStages = $(if ([int](& $get 'operationStages' 1) -eq 3) { 3 } else { 1 })
+        playerClass   = Resolve-SHPlayerClass -Name ([string](& $get 'playerClass' ''))
+        operationStages = $(if ([int](& $get 'operationStages' 1) -ge 4) { 4 } elseif ([int](& $get 'operationStages' 1) -eq 3) { 3 } else { 1 })
         powerOutages    = $(if ([int](& $get 'powerOutages' 1) -eq 0) { 0 } else { 1 })
         lore            = [int](& $get 'lore' 0)
         sector       = [int](& $get 'sector' 0)
@@ -665,6 +678,7 @@ function Invoke-SpaceHulkDeploy {
         [int]$PowerOut = 1,
         [int]$ChapterId = 0,
         [int]$LoadoutId = 0,
+        [int]$MeleeLoadoutId = 0,
         [int]$GuardFlag = 0,
         [int]$DynamicFlag = 1,
         [int]$MutatorId = 0,
@@ -709,40 +723,43 @@ function Invoke-SpaceHulkDeploy {
     $biomeNote = if ($requestedArch -eq 'Random Biome') { ' (Random Biome)' } else { '' }
     & $report ('MAP SEED: {0} | BIOME: {1}{2} | float_size={3} big_rooms={4} room_size_multiplier={5}' -f $MapSeed, $ArchName, $biomeNote, $overrides['float_size'], $(if ($overrides.ContainsKey('big_rooms')) { $overrides['big_rooms'] } else { 'default' }), $(if ($overrides.ContainsKey('room_size_multiplier')) { $overrides['room_size_multiplier'] } else { 'default' }))
 
-    try {
-        Save-LastSeed -GameDir $GameDir -Record ([ordered]@{
-            label        = ''
-            seed         = $MapSeed
-            biome        = $ArchName
-            mode         = $RunMode
-            missionMode  = $MissionId
-            enemyFaction = $FactionId
-            forceType    = $ForceId
-            guardAllies  = $GuardFlag
-            chapter      = $ChapterId
-            loadout      = $LoadoutId
-            swarm        = $SwarmLvl
-            lighting     = $LightName
-            mutator       = $MutatorId
-            mapSize       = $MapSize
-            lightingMood  = $LightMood
-            squadSize     = $SquadSz
-            squadStance   = $StanceId
-            aiDirector    = $DirectorOn
-            bossIntensity = $BossInt
-            playerClass   = $PlayerClassName
-            operationStages = $(if ([int]$OpStages -eq 3) { 3 } else { 1 })
-            powerOutages    = $(if ([int]$PowerOut -eq 0) { 0 } else { 1 })
-            sector       = $(if ($SectorIndexForSeed -gt 0) { $SectorIndexForSeed } else { $CampaignSec })
-            savedAt      = (Get-Date).ToString('s')
-        })
+    if (-not $IsDryRun -and -not $OnlyGenerate) {
+        try {
+            Save-LastSeed -GameDir $GameDir -Record ([ordered]@{
+                label        = ''
+                seed         = $MapSeed
+                biome        = $ArchName
+                mode         = $RunMode
+                missionMode  = $MissionId
+                enemyFaction = $FactionId
+                forceType    = $ForceId
+                guardAllies  = $GuardFlag
+                chapter      = $ChapterId
+                loadout      = $LoadoutId
+                meleeLoadout = $MeleeLoadoutId
+                swarm        = $SwarmLvl
+                lighting     = $LightName
+                mutator       = $MutatorId
+                mapSize       = $MapSize
+                lightingMood  = $LightMood
+                squadSize     = $SquadSz
+                squadStance   = $StanceId
+                aiDirector    = $DirectorOn
+                bossIntensity = $BossInt
+                playerClass   = $PlayerClassName
+                operationStages = $(if ([int]$OpStages -ge 4) { 4 } elseif ([int]$OpStages -eq 3) { 3 } else { 1 })
+                powerOutages    = $(if ([int]$PowerOut -eq 0) { 0 } else { 1 })
+                sector       = $(if ($SectorIndexForSeed -gt 0) { $SectorIndexForSeed } else { $CampaignSec })
+                savedAt      = (Get-Date).ToString('s')
+            })
+        }
+        catch { & $report ('Could not save last seed: ' + $_.Exception.Message) }
     }
-    catch { & $report ('Could not save last seed: ' + $_.Exception.Message) }
 
     $engineLogPath = New-SHEngineLogPath -GameDir $GameDir
     $visLaunch = Get-SHVisualLaunchArgs -GameDir $GameDir
     Write-LauncherLog -GameDir $GameDir -Message ('Deploy requested ({0}, seed {1}) engine log {2}' -f $RunMode, $MapSeed, $engineLogPath)
-    $launchArgs = Get-GzdLaunchArgs -GameDir $GameDir -Mode spacehulk -MapPack generated -Extras @('darkdoomz') -MissionMode $MissionId -SwarmLevel $SwarmLvl -ForceType $ForceId -EnemyFaction $FactionId -ReqPerk $PerkId -OperationStages $OpStages -CampaignSector $CampaignSec -PowerOutages $PowerOut -Chapter $ChapterId -Loadout $LoadoutId -GuardAllies $GuardFlag -DynamicEvents $DynamicFlag -Mutator $MutatorId -SquadSize $SquadSz -SquadStance $StanceId -AiDirector $DirectorOn -BossIntensity $BossInt -VetRanks $VetRanksArg -PlayerClass $PlayerClassName -LogFile $LogFilePath -EngineLog $engineLogPath -OverlayFiles @($visLaunch.Files) -ExtraSets @($visLaunch.Sets)
+    $launchArgs = Get-GzdLaunchArgs -GameDir $GameDir -Mode spacehulk -MapPack generated -Extras @('darkdoomz') -MissionMode $MissionId -SwarmLevel $SwarmLvl -ForceType $ForceId -EnemyFaction $FactionId -ReqPerk $PerkId -OperationStages $OpStages -CampaignSector $CampaignSec -PowerOutages $PowerOut -Chapter $ChapterId -Loadout $LoadoutId -MeleeLoadout $MeleeLoadoutId -GuardAllies $GuardFlag -DynamicEvents $DynamicFlag -Mutator $MutatorId -SquadSize $SquadSz -SquadStance $StanceId -AiDirector $DirectorOn -BossIntensity $BossInt -VetRanks $VetRanksArg -PlayerClass $PlayerClassName -LogFile $LogFilePath -EngineLog $engineLogPath -OverlayFiles @($visLaunch.Files) -ExtraSets @($visLaunch.Sets)
     $quoted = foreach ($item in $launchArgs) { if ($item -match '\s') { '"' + $item + '"' } else { $item } }
 
     if ($IsDryRun) {
@@ -765,8 +782,10 @@ function Invoke-SpaceHulkDeploy {
     & $report 'Deploying Imperial forces into UZDoom...'
     $workDir = Split-Path -Parent $exe
     $stdoutTarget = if ($LogFilePath) { $LogFilePath } else { $engineLogPath }
-    $proc = Start-Process -FilePath $exe -WorkingDirectory $workDir -ArgumentList ($quoted -join ' ') -RedirectStandardOutput $stdoutTarget -PassThru
-    return [pscustomobject]@{ ConfigPath = $cfgPath; GeneratedMap = $written; LaunchArgs = $launchArgs; Process = $proc; EngineLog = $stdoutTarget }
+    $stderrTarget = if ($LogFilePath) { ($engineLogPath -replace '\.log$', '.err.log') } else { ($stdoutTarget -replace '\.log$', '.err.log') }
+    if (Test-Path -LiteralPath $stderrTarget) { Remove-Item -LiteralPath $stderrTarget -Force -ErrorAction SilentlyContinue }
+    $proc = Start-Process -FilePath $exe -WorkingDirectory $workDir -ArgumentList ($quoted -join ' ') -RedirectStandardOutput $stdoutTarget -RedirectStandardError $stderrTarget -PassThru
+    return [pscustomobject]@{ ConfigPath = $cfgPath; GeneratedMap = $written; LaunchArgs = $launchArgs; Process = $proc; EngineLog = $stdoutTarget; EngineErrLog = $stderrTarget }
 }
 
 $installDir = Get-GzdSavedInstall
@@ -797,15 +816,15 @@ if ($null -ne $script:ReplayRecord) {
     $Architecture = [string]$rr.biome
     if (-not $script:ArchitecturePresets.Contains($Architecture)) { $Architecture = 'Space Hulk Corridors' }
     $MissionMode = [Math]::Max(0, [Math]::Min(6, [int]$rr.missionMode))
-    $EnemyFaction = [Math]::Max(0, [Math]::Min(4, [int]$rr.enemyFaction))
+    $EnemyFaction = [Math]::Max(0, [Math]::Min(5, [int]$rr.enemyFaction))
     $ForceType = [Math]::Max(0, [Math]::Min(2, [int]$rr.forceType))
     $GuardAllies = ([int]$rr.guardAllies -eq 1)
     $Chapter = [Math]::Max(0, [Math]::Min(4, [int]$rr.chapter))
-    $Loadout = [Math]::Max(0, [Math]::Min(3, [int]$rr.loadout))
+    $Loadout = [Math]::Max(0, [Math]::Min(5, [int]$rr.loadout))
     $SwarmIntensity = [Math]::Max(1, [Math]::Min(3, [int]$rr.swarm))
     if (@('Pitch Black', 'Dim Gothic', 'Classic Lit') -contains [string]$rr.lighting) { $Lighting = [string]$rr.lighting }
     if (-not $PSBoundParameters.ContainsKey('Mutator')) { $Mutator = [Math]::Max(0, [Math]::Min(4, [int]$rr.mutator)) }
-    if ([int]$rr.operationStages -eq 3) { $OperationStages = 3 } else { $OperationStages = 1 }
+    if ([int]$rr.operationStages -ge 4) { $OperationStages = 4 } elseif ([int]$rr.operationStages -eq 3) { $OperationStages = 3 } else { $OperationStages = 1 }
     if ([int]$rr.powerOutages -eq 0) { $NoPowerOutages = $true }
     if (@('Auto', 'Compact', 'Standard', 'Large', 'Massive') -contains [string]$rr.mapSize) { $MapSizeOverride = [string]$rr.mapSize }
     if (@('Default', 'Pitch Black', 'Grimdark', 'Standard', 'Bright') -contains [string]$rr.lightingMood) { $LightingMood = [string]$rr.lightingMood }
@@ -813,7 +832,7 @@ if ($null -ne $script:ReplayRecord) {
     $SquadStance = [Math]::Max(0, [Math]::Min(2, [int]$rr.squadStance))
     $AiDirector = [bool]$rr.aiDirector
     $BossIntensity = [Math]::Max(0, [Math]::Min(1, [int]$rr.bossIntensity))
-    if (@('Tactical Terminator', 'Heavy Terminator', 'Apothecary Terminator', 'Librarian Terminator') -contains [string]$rr.playerClass) { $PlayerClass = [string]$rr.playerClass }
+    $PlayerClass = Resolve-SHPlayerClass -Name ([string]$rr.playerClass)
     Write-Output ('REPLAY {0}' -f (Format-SeedRecordLine -Index ([Math]::Max(0, $FavoriteIndex)) -Record $rr))
 }
 
@@ -824,14 +843,14 @@ if ($GenerateOnly -or $DryRun) {
         $pwr = if ($NoPowerOutages) { 0 } else { 1 }
         $gFlag = if ($GuardAllies -or (Test-IsWarfrontArch $sec.Architecture)) { 1 } else { 0 }
         $dFlag = if ($NoDynamicEvents) { 0 } else { 1 }
-        $res = Invoke-SpaceHulkDeploy -GameDir $installDir -MissionId $sec.MissionMode -ArchName $sec.Architecture -ForceId $sec.ForceType -FactionId $sec.EnemyFaction -SwarmLvl $sec.SwarmLevel -LightName $sec.Lighting -PerkId $ReqPerk -OpStages $OperationStages -CampaignSec $sec.Index -PowerOut $pwr -ChapterId $Chapter -LoadoutId $Loadout -GuardFlag $gFlag -DynamicFlag $dFlag -MutatorId $Mutator -MapSize $MapSizeOverride -LightMood $LightingMood -SquadSz $SquadSize -StanceId $SquadStance -DirectorOn $AiDirector -BossInt $BossIntensity -VetRanksArg $VetRanks -PlayerClassName $PlayerClass -MapSeed $Seed -RunMode 'Campaign' -OnlyGenerate:$GenerateOnly -IsDryRun:$DryRun
+        $res = Invoke-SpaceHulkDeploy -GameDir $installDir -MissionId $sec.MissionMode -ArchName $sec.Architecture -ForceId $sec.ForceType -FactionId $sec.EnemyFaction -SwarmLvl $sec.SwarmLevel -LightName $sec.Lighting -PerkId $ReqPerk -OpStages $OperationStages -CampaignSec $sec.Index -PowerOut $pwr -ChapterId $Chapter -LoadoutId $Loadout -MeleeLoadoutId $MeleeLoadout -GuardFlag $gFlag -DynamicFlag $dFlag -MutatorId $Mutator -MapSize $MapSizeOverride -LightMood $LightingMood -SquadSz $SquadSize -StanceId $SquadStance -DirectorOn $AiDirector -BossInt $BossIntensity -VetRanksArg $VetRanks -PlayerClassName $PlayerClass -MapSeed $Seed -RunMode 'Campaign' -OnlyGenerate:$GenerateOnly -IsDryRun:$DryRun
         Write-Output ('CAMPAIGN_OK Sector={0} Mode={1} Force={2} Faction={3} Swarm={4} Map={5}' -f $sec.Title, $sec.MissionMode, $sec.ForceType, $sec.EnemyFaction, $sec.SwarmLevel, $res.GeneratedMap)
     }
     else {
         $pwr = if ($NoPowerOutages) { 0 } else { 1 }
         $gFlag = if ($GuardAllies -or (Test-IsWarfrontArch $Architecture)) { 1 } else { 0 }
         $dFlag = if ($NoDynamicEvents) { 0 } else { 1 }
-        $res = Invoke-SpaceHulkDeploy -GameDir $installDir -MissionId $MissionMode -ArchName $Architecture -ForceId $ForceType -FactionId $EnemyFaction -SwarmLvl $SwarmIntensity -LightName $Lighting -PerkId $ReqPerk -OpStages $OperationStages -PowerOut $pwr -ChapterId $Chapter -LoadoutId $Loadout -GuardFlag $gFlag -DynamicFlag $dFlag -MutatorId $Mutator -MapSize $MapSizeOverride -LightMood $LightingMood -SquadSz $SquadSize -StanceId $SquadStance -DirectorOn $AiDirector -BossInt $BossIntensity -VetRanksArg $VetRanks -PlayerClassName $PlayerClass -MapSeed $Seed -RunMode 'Skirmish' -OnlyGenerate:$GenerateOnly -IsDryRun:$DryRun
+        $res = Invoke-SpaceHulkDeploy -GameDir $installDir -MissionId $MissionMode -ArchName $Architecture -ForceId $ForceType -FactionId $EnemyFaction -SwarmLvl $SwarmIntensity -LightName $Lighting -PerkId $ReqPerk -OpStages $OperationStages -PowerOut $pwr -ChapterId $Chapter -LoadoutId $Loadout -MeleeLoadoutId $MeleeLoadout -GuardFlag $gFlag -DynamicFlag $dFlag -MutatorId $Mutator -MapSize $MapSizeOverride -LightMood $LightingMood -SquadSz $SquadSize -StanceId $SquadStance -DirectorOn $AiDirector -BossInt $BossIntensity -VetRanksArg $VetRanks -PlayerClassName $PlayerClass -MapSeed $Seed -RunMode 'Skirmish' -OnlyGenerate:$GenerateOnly -IsDryRun:$DryRun
         Write-Output ('SKIRMISH_OK Mode={0} Arch={1} Force={2} Faction={3} Swarm={4} Light={5} Map={6}' -f $MissionMode, $Architecture, $ForceType, $EnemyFaction, $SwarmIntensity, $Lighting, $res.GeneratedMap)
     }
     if ($SaveLastSeedFavorite) {
@@ -903,7 +922,7 @@ $lblBanner.Size = New-Object System.Drawing.Size(750, 26)
 $banner.Controls.Add($lblBanner)
 
 $lblSub = New-Object System.Windows.Forms.Label
-$lblSub.Text = 'UZDoom 5.0.4 + Obsidian v20  |  Terminators, Normal Astartes, Genestealer Cults && Large-Scale Battles'
+$lblSub.Text = 'UZDoom 5.0.5 + Obsidian v20  |  Terminators, Normal Astartes, Genestealer Cults && Large-Scale Battles'
 $lblSub.Font = $fontMono
 $lblSub.ForeColor = $colMuted
 $lblSub.Location = New-Object System.Drawing.Point(20, 38)
@@ -1075,7 +1094,7 @@ $lblCampVets.Size = New-Object System.Drawing.Size(394, 28)
 $detailPanel.Controls.Add($lblCampVets)
 
 $lblCampChLo = New-Object System.Windows.Forms.Label
-$lblCampChLo.Text = 'CHAPTER && WARGEAR LOADOUT'
+$lblCampChLo.Text = 'CHAPTER && LOADOUT (ARMORY && VISUALS)'
 $lblCampChLo.Font = $fontSmall
 $lblCampChLo.ForeColor = $colMuted
 $lblCampChLo.Location = New-Object System.Drawing.Point(16, 306)
@@ -1086,31 +1105,16 @@ $lblCampChapter = New-Object System.Windows.Forms.Label
 $lblCampChapter.Font = $fontSmall
 $lblCampChapter.ForeColor = $colCyan
 $lblCampChapter.Location = New-Object System.Drawing.Point(16, 326)
-$lblCampChapter.Size = New-Object System.Drawing.Size(196, 22)
+$lblCampChapter.Size = New-Object System.Drawing.Size(394, 34)
 $lblCampChapter.AutoEllipsis = $true
 $lblCampChapter.Cursor = [System.Windows.Forms.Cursors]::Hand
-$lblCampChapter.Text = 'Chapter: Ultramarines'
+$lblCampChapter.Text = 'Chapter / Loadout: (click to edit in Armory & Visuals)'
 $lblCampChapter.Add_Click({ $tabs.SelectedTab = $tabArmory })
 $lblCampChapterTip = New-Object System.Windows.Forms.ToolTip
-$lblCampChapterTip.SetToolTip($lblCampChapter, 'Edit in Armory & Visuals')
+$lblCampChapterTip.SetToolTip($lblCampChapter, 'Edit Chapter, Class, Ranged & Melee Loadout in Armory & Visuals')
 $detailPanel.Controls.Add($lblCampChapter)
 
-$cmbCampLoadout = New-Object System.Windows.Forms.ComboBox
-$cmbCampLoadout.DropDownStyle = 'DropDownList'
-$cmbCampLoadout.Font = $fontSmall
-$cmbCampLoadout.BackColor = $colCard
-$cmbCampLoadout.ForeColor = $colText
-$cmbCampLoadout.Location = New-Object System.Drawing.Point(216, 324)
-$cmbCampLoadout.Size = New-Object System.Drawing.Size(194, 24)
-foreach ($lo in $script:Loadouts) { [void]$cmbCampLoadout.Items.Add($lo.Short) }
-$cmbCampLoadout.SelectedIndex = [Math]::Max(0, [Math]::Min(3, [int]$script:CampaignState.loadout))
-$cmbCampLoadout.Add_SelectedIndexChanged({
-    $script:CampaignState.loadout = $cmbCampLoadout.SelectedIndex
-    Save-CampaignState -GameDir $installDir -State $script:CampaignState
-})
-$detailPanel.Controls.Add($cmbCampLoadout)
-
-$lblCampRp.Location = New-Object System.Drawing.Point(16, 354)
+$lblCampRp.Location = New-Object System.Drawing.Point(16, 368)
 $lblCampRp.Size = New-Object System.Drawing.Size(244, 18)
 $detailPanel.Controls.Add($lblCampRp)
 
@@ -1122,7 +1126,7 @@ $btnRpMinus.FlatAppearance.BorderSize = 1
 $btnRpMinus.FlatAppearance.BorderColor = $colBorder
 $btnRpMinus.BackColor = $colCard
 $btnRpMinus.ForeColor = $colMuted
-$btnRpMinus.Location = New-Object System.Drawing.Point(264, 351)
+$btnRpMinus.Location = New-Object System.Drawing.Point(264, 365)
 $btnRpMinus.Size = New-Object System.Drawing.Size(70, 21)
 $detailPanel.Controls.Add($btnRpMinus)
 
@@ -1134,7 +1138,7 @@ $btnRpPlus.FlatAppearance.BorderSize = 1
 $btnRpPlus.FlatAppearance.BorderColor = $colBorder
 $btnRpPlus.BackColor = $colCard
 $btnRpPlus.ForeColor = $colGold
-$btnRpPlus.Location = New-Object System.Drawing.Point(340, 351)
+$btnRpPlus.Location = New-Object System.Drawing.Point(340, 365)
 $btnRpPlus.Size = New-Object System.Drawing.Size(70, 21)
 $detailPanel.Controls.Add($btnRpPlus)
 
@@ -1143,8 +1147,8 @@ $cmbCampPerk.DropDownStyle = 'DropDownList'
 $cmbCampPerk.Font = $fontBody
 $cmbCampPerk.BackColor = $colCard
 $cmbCampPerk.ForeColor = $colText
-$cmbCampPerk.Location = New-Object System.Drawing.Point(16, 374)
-$cmbCampPerk.Size = New-Object System.Drawing.Size(394, 26)
+$cmbCampPerk.Location = New-Object System.Drawing.Point(16, 388)
+$cmbCampPerk.Size = New-Object System.Drawing.Size(394, 24)
 foreach ($pk in $script:RequisitionPerks) { [void]$cmbCampPerk.Items.Add($pk.Name) }
 $cmbCampPerk.SelectedIndex = [Math]::Max(0, [Math]::Min(4, [int]$script:CampaignState.activePerk))
 $cmbCampPerk.Add_SelectedIndexChanged({
@@ -1154,10 +1158,10 @@ $cmbCampPerk.Add_SelectedIndexChanged({
 $detailPanel.Controls.Add($cmbCampPerk)
 
 $chkCampOp3 = New-Object System.Windows.Forms.CheckBox
-$chkCampOp3.Text = '3-Stage Op (MAP01-03)'
+$chkCampOp3.Text = '4-Stage Op (MAP01-04)'
 $chkCampOp3.Font = $fontSmall
 $chkCampOp3.ForeColor = $colCyan
-$chkCampOp3.Location = New-Object System.Drawing.Point(16, 412)
+$chkCampOp3.Location = New-Object System.Drawing.Point(16, 442)
 $chkCampOp3.Size = New-Object System.Drawing.Size(176, 20)
 $chkCampOp3.Checked = $false
 $detailPanel.Controls.Add($chkCampOp3)
@@ -1166,7 +1170,7 @@ $chkCampPower = New-Object System.Windows.Forms.CheckBox
 $chkCampPower.Text = 'Power Out'
 $chkCampPower.Font = $fontSmall
 $chkCampPower.ForeColor = $colMuted
-$chkCampPower.Location = New-Object System.Drawing.Point(198, 412)
+$chkCampPower.Location = New-Object System.Drawing.Point(198, 442)
 $chkCampPower.Size = New-Object System.Drawing.Size(92, 20)
 $chkCampPower.Checked = $true
 $detailPanel.Controls.Add($chkCampPower)
@@ -1175,7 +1179,7 @@ $chkCampCounterAtk = New-Object System.Windows.Forms.CheckBox
 $chkCampCounterAtk.Text = 'Counter-Atk'
 $chkCampCounterAtk.Font = $fontSmall
 $chkCampCounterAtk.ForeColor = $colGold
-$chkCampCounterAtk.Location = New-Object System.Drawing.Point(296, 412)
+$chkCampCounterAtk.Location = New-Object System.Drawing.Point(296, 442)
 $chkCampCounterAtk.Size = New-Object System.Drawing.Size(114, 20)
 $chkCampCounterAtk.Checked = $(if ($script:CampaignState.Contains('counterAttacksEnabled')) { [bool]$script:CampaignState.counterAttacksEnabled } else { $true })
 $chkCampCounterAtk.Add_CheckedChanged({
@@ -1288,35 +1292,51 @@ $refreshCampaignUi = {
 }
 
 $lblCampClass = New-Object System.Windows.Forms.Label
-$lblCampClass.Text = 'PLAYER CLASS'
+$lblCampClass.Text = 'SQUAD'
 $lblCampClass.Font = $fontSmall
 $lblCampClass.ForeColor = $colGold
-$lblCampClass.Location = New-Object System.Drawing.Point(16, 438)
-$lblCampClass.Size = New-Object System.Drawing.Size(110, 20)
+$lblCampClass.Location = New-Object System.Drawing.Point(16, 419)
+$lblCampClass.Size = New-Object System.Drawing.Size(56, 18)
 $detailPanel.Controls.Add($lblCampClass)
 
-$cmbCampClass = New-Object System.Windows.Forms.ComboBox
-$cmbCampClass.DropDownStyle = 'DropDownList'
-$cmbCampClass.Font = $fontSmall
-$cmbCampClass.BackColor = $colCard
-$cmbCampClass.ForeColor = $colText
-$cmbCampClass.Location = New-Object System.Drawing.Point(130, 434)
-$cmbCampClass.Size = New-Object System.Drawing.Size(280, 24)
-foreach ($pc in @('Tactical Terminator', 'Heavy Terminator', 'Apothecary Terminator', 'Librarian Terminator')) { [void]$cmbCampClass.Items.Add($pc) }
-$savedCampClass = if ($script:CampaignState.Contains('playerClass')) { [string]$script:CampaignState.playerClass } else { 'Tactical Terminator' }
-$cmbCampClass.SelectedIndex = [Math]::Max(0, $cmbCampClass.Items.IndexOf($savedCampClass))
-$cmbCampClass.Add_SelectedIndexChanged({
-    $script:CampaignState.playerClass = [string]$cmbCampClass.SelectedItem
+$cmbCampSquadSize = New-Object System.Windows.Forms.ComboBox
+$cmbCampSquadSize.DropDownStyle = 'DropDownList'
+$cmbCampSquadSize.Font = $fontSmall
+$cmbCampSquadSize.BackColor = $colCard
+$cmbCampSquadSize.ForeColor = $colText
+$cmbCampSquadSize.Location = New-Object System.Drawing.Point(224, 416)
+$cmbCampSquadSize.Size = New-Object System.Drawing.Size(88, 22)
+foreach ($ss in @('1 Bro', '2 Bros', '3 Bros', '4 Bros', '5 Bros')) { [void]$cmbCampSquadSize.Items.Add($ss) }
+$savedCampSqSz = if ($script:CampaignState.Contains('squadSize') -and $null -ne $script:CampaignState.squadSize) { [int]$script:CampaignState.squadSize } else { 3 }
+$cmbCampSquadSize.SelectedIndex = [Math]::Max(0, [Math]::Min(4, ($savedCampSqSz - 1)))
+$cmbCampSquadSize.Add_SelectedIndexChanged({
+    $script:CampaignState.squadSize = $cmbCampSquadSize.SelectedIndex + 1
     Save-CampaignState -GameDir $installDir -State $script:CampaignState
 })
-$detailPanel.Controls.Add($cmbCampClass)
+$detailPanel.Controls.Add($cmbCampSquadSize)
+
+$cmbCampStance = New-Object System.Windows.Forms.ComboBox
+$cmbCampStance.DropDownStyle = 'DropDownList'
+$cmbCampStance.Font = $fontSmall
+$cmbCampStance.BackColor = $colCard
+$cmbCampStance.ForeColor = $colText
+$cmbCampStance.Location = New-Object System.Drawing.Point(318, 416)
+$cmbCampStance.Size = New-Object System.Drawing.Size(92, 22)
+foreach ($st in @('Balanced', 'Aggressive', 'Defensive')) { [void]$cmbCampStance.Items.Add($st) }
+$savedCampStance = if ($script:CampaignState.Contains('squadStance') -and $null -ne $script:CampaignState.squadStance) { [int]$script:CampaignState.squadStance } else { 0 }
+$cmbCampStance.SelectedIndex = [Math]::Max(0, [Math]::Min(2, $savedCampStance))
+$cmbCampStance.Add_SelectedIndexChanged({
+    $script:CampaignState.squadStance = $cmbCampStance.SelectedIndex
+    Save-CampaignState -GameDir $installDir -State $script:CampaignState
+})
+$detailPanel.Controls.Add($cmbCampStance)
 
 $btnDeploySector.Add_Click({
     $sel = $script:CampaignSectors[$script:SelectedSector - 1]
     $isDefense = (@($script:CampaignState.underAttack) -contains $sel.Index)
     $effMission = if ($isDefense) { 6 } else { $sel.MissionMode }
     $perkId = [Math]::Max(0, $cmbCampPerk.SelectedIndex)
-    $opStages = if ($chkCampOp3.Checked -and -not $isDefense) { 3 } else { 1 }
+    $opStages = if ($chkCampOp3.Checked -and -not $isDefense) { 4 } else { 1 }
     $pwrFlag = if ($chkCampPower.Checked) { 1 } else { 0 }
     $logPath = Get-LastRunLogPath -GameDir $installDir
     $btnDeploySector.Enabled = $false
@@ -1329,16 +1349,21 @@ $btnDeploySector.Add_Click({
         }
         Save-CampaignState -GameDir $installDir -State $script:CampaignState
         $campChapter = 0
-        $campLoadout = [Math]::Max(0, $cmbCampLoadout.SelectedIndex)
+        $campLoadout = [Math]::Max(0, $cmbArmoryLoadout.SelectedIndex)
+        $campMelee = [Math]::Max(0, $cmbArmoryMelee.SelectedIndex)
+        $campClass = [string]$cmbArmoryClass.SelectedItem
+        $campSquadSz = [Math]::Max(1, [Math]::Min(5, ($cmbCampSquadSize.SelectedIndex + 1)))
+        $campStance = [Math]::Max(0, $cmbCampStance.SelectedIndex)
         $campGuard = if (Test-IsWarfrontArch $sel.Architecture) { 1 } else { 0 }
         $campVets = Format-VetRanksArg -Roster $script:CampaignState.squadRoster
-        $dep = Invoke-SpaceHulkDeploy -GameDir $installDir -MissionId $effMission -ArchName $sel.Architecture -ForceId $sel.ForceType -FactionId $sel.EnemyFaction -SwarmLvl $sel.SwarmLevel -LightName $sel.Lighting -PerkId $perkId -OpStages $opStages -CampaignSec $sel.Index -PowerOut $pwrFlag -ChapterId $campChapter -LoadoutId $campLoadout -GuardFlag $campGuard -DynamicFlag 1 -MutatorId ([Math]::Max(0, $cmbMutator.SelectedIndex)) -VetRanksArg $campVets -PlayerClassName ([string]$cmbCampClass.SelectedItem) -LogFilePath $logPath -RunMode 'Campaign' -StatusCallback $setStatus
-        if ($dep.Process) { $script:WatchedRuns.Add([pscustomobject]@{ Process = $dep.Process; EngineLog = $dep.EngineLog }) }
+        $dep = Invoke-SpaceHulkDeploy -GameDir $installDir -MissionId $effMission -ArchName $sel.Architecture -ForceId $sel.ForceType -FactionId $sel.EnemyFaction -SwarmLvl $sel.SwarmLevel -LightName $sel.Lighting -PerkId $perkId -OpStages $opStages -CampaignSec $sel.Index -PowerOut $pwrFlag -ChapterId $campChapter -LoadoutId $campLoadout -MeleeLoadoutId $campMelee -GuardFlag $campGuard -DynamicFlag 1 -MutatorId ([Math]::Max(0, $cmbMutator.SelectedIndex)) -SquadSz $campSquadSz -StanceId $campStance -VetRanksArg $campVets -PlayerClassName $campClass -LogFilePath $logPath -RunMode 'Campaign' -StatusCallback $setStatus
+        if ($dep.Process) { $script:WatchedRuns.Add([pscustomobject]@{ Process = $dep.Process; EngineLog = $dep.EngineLog; EngineErrLog = $dep.EngineErrLog }) }
         $script:ActiveGameProc = $dep.Process
         $modeTag = if ($isDefense) { 'DEFENSE SIEGE' } else { Get-MissionModeLabel $effMission }
         & $setStatus ('DEPLOYED: {0} ({1} | Auto-Purge watching UZDoom...)' -f $sel.Title, $modeTag)
     }
     catch {
+        Write-LauncherLog -GameDir $installDir -Level 'ERROR' -Message ('Campaign deploy failed: ' + $_.Exception.ToString())
         [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, 'Deployment Error', 'OK', 'Error') | Out-Null
         & $setStatus ('ERROR: ' + $_.Exception.Message)
     }
@@ -1395,9 +1420,7 @@ $btnResetCampaign.Add_Click({
     $ans = [System.Windows.Forms.MessageBox]::Show('Reset all Space Hulk & Warfront campaign sector progress back to Sector 1?', 'Reset Campaign', 'YesNo', 'Warning')
     if ($ans -eq 'Yes') {
         $script:CampaignState = [ordered]@{ purged = @(); active = 1; requisitionPoints = 0; activePerk = 0; chapter = 0; loadout = 0; squadRoster = [ordered]@{}; underAttack = @(); counterAttacksEnabled = $true; pendingDeployment = $null; playerClass = 'Tactical Terminator' }
-                $cmbCampLoadout.SelectedIndex = 0
         $cmbCampPerk.SelectedIndex = 0
-        $cmbCampClass.SelectedIndex = 0
         $script:SelectedSector = 1
         Save-CampaignState -GameDir $installDir -State $script:CampaignState
         & $refreshCampaignUi
@@ -1506,28 +1529,17 @@ foreach ($s in $script:SwarmPresets) { [void]$cmbSwarm.Items.Add($s.Name) }
 $cmbSwarm.SelectedIndex = 1
 Add-SkirmishRow -Y 138 -LabelText 'SWARM INTENSITY' -Ctrl $cmbSwarm
 
-$cmbLight = New-Object System.Windows.Forms.ComboBox
-$cmbLight.DropDownStyle = 'DropDownList'
-foreach ($l in @('Pitch Black', 'Dim Gothic', 'Classic Lit')) { [void]$cmbLight.Items.Add($l) }
-$cmbLight.SelectedIndex = 1
-Add-SkirmishRow -Y 170 -LabelText 'LIGHTING PRESET' -Ctrl $cmbLight
-
 $lblSkChapter = New-Object System.Windows.Forms.Label
 $lblSkChapter.Font = $fontSmall
 $lblSkChapter.ForeColor = $colCyan
 $lblSkChapter.Cursor = [System.Windows.Forms.Cursors]::Hand
-$lblSkChapter.Text = 'Chapter: Ultramarines (edit in Armory & Visuals)'
+$lblSkChapter.Text = 'Chapter / Loadout: (click to edit in Armory & Visuals)'
 $lblSkChapter.Add_Click({ $tabs.SelectedTab = $tabArmory })
-Add-SkirmishRow -Y 202 -LabelText 'ASTARTES CHAPTER' -Ctrl $lblSkChapter
+Add-SkirmishRow -Y 170 -LabelText 'CHAPTER && LOADOUT' -Ctrl $lblSkChapter
 $lblSkChapter.BackColor = $skPanel.BackColor
 $lblSkChapter.ForeColor = $colCyan
 $lblSkChapter.TextAlign = 'MiddleLeft'
-
-$cmbSkLoadout = New-Object System.Windows.Forms.ComboBox
-$cmbSkLoadout.DropDownStyle = 'DropDownList'
-foreach ($lo in $script:Loadouts) { [void]$cmbSkLoadout.Items.Add($lo.Name) }
-$cmbSkLoadout.SelectedIndex = 0
-Add-SkirmishRow -Y 234 -LabelText 'WARGEAR LOADOUT' -Ctrl $cmbSkLoadout
+$lblSkChapter.Size = New-Object System.Drawing.Size(450, 28)
 
 $txtSeed = New-Object System.Windows.Forms.TextBox
 $txtSeed.BorderStyle = 'FixedSingle'
@@ -1584,7 +1596,7 @@ $cmbSkBossInt.Font = $fontSmall; $cmbSkBossInt.BackColor = $colCard; $cmbSkBossI
 $skPanel.Controls.Add($cmbSkBossInt)
 
 $chkSkOp3 = New-Object System.Windows.Forms.CheckBox
-$chkSkOp3.Text = '3-Stage Linked Op (MAP01->03)'
+$chkSkOp3.Text = '4-Stage Linked Op (MAP01->04)'
 $chkSkOp3.Font = $fontSmall
 $chkSkOp3.ForeColor = $colCyan
 $chkSkOp3.Location = New-Object System.Drawing.Point(18, 426)
@@ -1623,24 +1635,7 @@ $chkSkDyn.Size = New-Object System.Drawing.Size(240, 20)
 $chkSkDyn.Checked = $true
 $skPanel.Controls.Add($chkSkDyn)
 
-$lblSkClass = New-Object System.Windows.Forms.Label
-$lblSkClass.Text = 'PLAYER CLASS'
-$lblSkClass.Font = $fontSmall
-$lblSkClass.ForeColor = $colGold
-$lblSkClass.Location = New-Object System.Drawing.Point(18, 476)
-$lblSkClass.Size = New-Object System.Drawing.Size(115, 20)
-$skPanel.Controls.Add($lblSkClass)
-
-$cmbSkClass = New-Object System.Windows.Forms.ComboBox
-$cmbSkClass.DropDownStyle = 'DropDownList'
-$cmbSkClass.Font = $fontSmall
-$cmbSkClass.BackColor = $colCard
-$cmbSkClass.ForeColor = $colText
-$cmbSkClass.Location = New-Object System.Drawing.Point(136, 472)
-$cmbSkClass.Size = New-Object System.Drawing.Size(206, 24)
-foreach ($pc in @('Tactical Terminator', 'Heavy Terminator', 'Apothecary Terminator', 'Librarian Terminator')) { [void]$cmbSkClass.Items.Add($pc) }
-$cmbSkClass.SelectedIndex = 0
-$skPanel.Controls.Add($cmbSkClass)
+# Player Class, Chapter, Ranged & Melee Loadout live in Armory & Visuals
 
 $btnSkirmishDeploy = New-Object System.Windows.Forms.Button
 $btnSkirmishDeploy.Text = 'GENERATE && DEPLOY'
@@ -1661,26 +1656,34 @@ $btnSkirmishDeploy.Add_Click({
         $forceId = $script:ForceTypes[$cmbForce.SelectedIndex].Id
         $factionId = $script:EnemyFactions[$cmbFaction.SelectedIndex].Id
         $swarmLvl = $script:SwarmPresets[$cmbSwarm.SelectedIndex].Level
-        $lightName = [string]$cmbLight.SelectedItem
+        $skLightMood = [string]$cmbSkLightMood.SelectedItem
+        $lightName = switch ($skLightMood) {
+            'Pitch Black' { 'Pitch Black' }
+            'Bright'      { 'Classic Lit' }
+            'Standard'    { 'Classic Lit' }
+            default       { 'Dim Gothic' }
+        }
         $seedVal = $txtSeed.Text.Trim()
         $skPerkId = [Math]::Max(0, $cmbSkPerk.SelectedIndex)
-        $skOpStages = if ($chkSkOp3.Checked) { 3 } else { 1 }
+        $skOpStages = if ($chkSkOp3.Checked) { 4 } else { 1 }
         $skPwr = if ($chkSkPower.Checked) { 1 } else { 0 }
         $skChapter = 0
-        $skLoadout = [Math]::Max(0, $cmbSkLoadout.SelectedIndex)
+        $skLoadout = [Math]::Max(0, $cmbArmoryLoadout.SelectedIndex)
+        $skMelee = [Math]::Max(0, $cmbArmoryMelee.SelectedIndex)
+        $skClass = [string]$cmbArmoryClass.SelectedItem
         $skGuard = if ($chkSkGuard.Checked) { 1 } else { 0 }
         $skDyn = if ($chkSkDyn.Checked) { 1 } else { 0 }
         $skMapSize = [string]$cmbSkMapSize.SelectedItem
-        $skLightMood = [string]$cmbSkLightMood.SelectedItem
         $skSquadSz = [Math]::Max(1, [Math]::Min(5, ($cmbSkSquadSize.SelectedIndex + 1)))
         $skStance = [Math]::Max(0, $cmbSkStance.SelectedIndex)
         $skDir = [bool]$chkSkDirector.Checked
         $skBoss = [Math]::Max(0, $cmbSkBossInt.SelectedIndex)
-        $depRun = Invoke-SpaceHulkDeploy -GameDir $installDir -MissionId $mId -ArchName $archName -ForceId $forceId -FactionId $factionId -SwarmLvl $swarmLvl -LightName $lightName -PerkId $skPerkId -OpStages $skOpStages -PowerOut $skPwr -ChapterId $skChapter -LoadoutId $skLoadout -GuardFlag $skGuard -DynamicFlag $skDyn -MutatorId ([Math]::Max(0, $cmbMutator.SelectedIndex)) -MapSize $skMapSize -LightMood $skLightMood -SquadSz $skSquadSz -StanceId $skStance -DirectorOn $skDir -BossInt $skBoss -PlayerClassName ([string]$cmbSkClass.SelectedItem) -MapSeed $seedVal -StatusCallback $setStatus 
-        if ($depRun.Process) { $script:WatchedRuns.Add([pscustomobject]@{ Process = $depRun.Process; EngineLog = $depRun.EngineLog }) }
+        $depRun = Invoke-SpaceHulkDeploy -GameDir $installDir -MissionId $mId -ArchName $archName -ForceId $forceId -FactionId $factionId -SwarmLvl $swarmLvl -LightName $lightName -PerkId $skPerkId -OpStages $skOpStages -PowerOut $skPwr -ChapterId $skChapter -LoadoutId $skLoadout -MeleeLoadoutId $skMelee -GuardFlag $skGuard -DynamicFlag $skDyn -MutatorId ([Math]::Max(0, $cmbMutator.SelectedIndex)) -MapSize $skMapSize -LightMood $skLightMood -SquadSz $skSquadSz -StanceId $skStance -DirectorOn $skDir -BossInt $skBoss -PlayerClassName $skClass -MapSeed $seedVal -StatusCallback $setStatus 
+        if ($depRun.Process) { $script:WatchedRuns.Add([pscustomobject]@{ Process = $depRun.Process; EngineLog = $depRun.EngineLog; EngineErrLog = $depRun.EngineErrLog }) }
         & $setStatus ('DEPLOYED SKIRMISH: {0} | {1} | {2} vs {3}' -f (Get-MissionModeLabel $mId), $archName, (Get-ForceTypeLabel $forceId), (Get-EnemyFactionLabel $factionId))
     }
     catch {
+        Write-LauncherLog -GameDir $installDir -Level 'ERROR' -Message ('Skirmish deploy failed: ' + $_.Exception.ToString())
         [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, 'Deployment Error', 'OK', 'Error') | Out-Null
         & $setStatus ('ERROR: ' + $_.Exception.Message)
     }
@@ -1795,7 +1798,7 @@ $refreshSeedUi = {
     $i = 1
     foreach ($f in $script:FavoriteList) {
         $lbl = if ($f.label) { $f.label } else { Get-SeedAutoLabel -Record $f }
-        $stagesTxt = if ([int]$f.operationStages -eq 3) { ' | 3-Stage Op' } else { '' }
+        $stagesTxt = if ([int]$f.operationStages -ge 3) { (' | ' + [int]$f.operationStages + '-Stage Op') } else { '' }
         [void]$lstFavs.Items.Add(('{0}. {1} || {2}  |  {3}  |  {4}{5}  |  seed {6}' -f $i, $lbl, (Get-MissionModeLabel ([int]$f.missionMode)), (Get-EnemyFactionLabel ([int]$f.enemyFaction)), $f.biome, $stagesTxt, $f.seed))
         $i++
     }
@@ -1808,8 +1811,9 @@ $deploySeedRecord = {
     $light = [string]$Rec.lighting
     if (@('Pitch Black', 'Dim Gothic', 'Classic Lit') -notcontains $light) { $light = 'Dim Gothic' }
     $guard = if ([int]$Rec.guardAllies -eq 1) { 1 } else { 0 }
-    $depRun = Invoke-SpaceHulkDeploy -GameDir $installDir -MissionId ([int]$Rec.missionMode) -ArchName $biome -ForceId ([int]$Rec.forceType) -FactionId ([int]$Rec.enemyFaction) -SwarmLvl ([Math]::Max(1, [Math]::Min(3, [int]$Rec.swarm))) -LightName $light -PerkId 0 -ChapterId ([int]$Rec.chapter) -LoadoutId ([int]$Rec.loadout) -GuardFlag $guard -DynamicFlag 1 -MutatorId ([Math]::Max(0, [Math]::Min(4, [int]$Rec.mutator))) -MapSize ([string]$Rec.mapSize) -LightMood ([string]$Rec.lightingMood) -SquadSz ([int]$Rec.squadSize) -StanceId ([int]$Rec.squadStance) -DirectorOn ([bool]$Rec.aiDirector) -BossInt ([int]$Rec.bossIntensity) -PlayerClassName ([string]$Rec.playerClass) -OpStages $(if ([int]$Rec.operationStages -eq 3) { 3 } else { 1 }) -PowerOut $(if ([int]$Rec.powerOutages -eq 0) { 0 } else { 1 }) -MapSeed ([string]$Rec.seed) -RunMode 'Skirmish' -StatusCallback $setStatus 
-            if ($depRun.Process) { $script:WatchedRuns.Add([pscustomobject]@{ Process = $depRun.Process; EngineLog = $depRun.EngineLog }) }
+    $recMelee = if ($Rec.Contains('meleeLoadout') -and $null -ne $Rec.meleeLoadout) { [Math]::Max(0, [Math]::Min(5, [int]$Rec.meleeLoadout)) } else { 0 }
+    $depRun = Invoke-SpaceHulkDeploy -GameDir $installDir -MissionId ([int]$Rec.missionMode) -ArchName $biome -ForceId ([int]$Rec.forceType) -FactionId ([int]$Rec.enemyFaction) -SwarmLvl ([Math]::Max(1, [Math]::Min(3, [int]$Rec.swarm))) -LightName $light -PerkId 0 -ChapterId ([int]$Rec.chapter) -LoadoutId ([int]$Rec.loadout) -MeleeLoadoutId $recMelee -GuardFlag $guard -DynamicFlag 1 -MutatorId ([Math]::Max(0, [Math]::Min(4, [int]$Rec.mutator))) -MapSize ([string]$Rec.mapSize) -LightMood ([string]$Rec.lightingMood) -SquadSz ([int]$Rec.squadSize) -StanceId ([int]$Rec.squadStance) -DirectorOn ([bool]$Rec.aiDirector) -BossInt ([int]$Rec.bossIntensity) -PlayerClassName (Resolve-SHPlayerClass -Name ([string]$Rec.playerClass)) -OpStages $(if ([int]$Rec.operationStages -ge 4) { 4 } elseif ([int]$Rec.operationStages -eq 3) { 3 } else { 1 }) -PowerOut $(if ([int]$Rec.powerOutages -eq 0) { 0 } else { 1 }) -MapSeed ([string]$Rec.seed) -RunMode 'Skirmish' -StatusCallback $setStatus 
+            if ($depRun.Process) { $script:WatchedRuns.Add([pscustomobject]@{ Process = $depRun.Process; EngineLog = $depRun.EngineLog; EngineErrLog = $depRun.EngineErrLog }) }
     & $setStatus ('REPLAYED SEED {0} | {1} | {2}' -f $Rec.seed, $biome, (Get-MissionModeLabel ([int]$Rec.missionMode)))
 }
 
@@ -1821,6 +1825,7 @@ $btnReplayLast.Add_Click({
         & $deploySeedRecord $last
     }
     catch {
+        Write-LauncherLog -GameDir $installDir -Level 'ERROR' -Message ('Seed replay failed: ' + $_.Exception.ToString())
         [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, 'Replay Error', 'OK', 'Error') | Out-Null
         & $setStatus ('ERROR: ' + $_.Exception.Message)
     }
@@ -1845,7 +1850,9 @@ $btnSaveFav.Add_Click({
         & $setStatus ('Saved favorite: {0}' -f $saved.label)
     }
     catch {
+        Write-LauncherLog -GameDir $installDir -Level 'ERROR' -Message ('Save favorite seed failed: ' + $_.Exception.ToString())
         [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, 'Favorite Error', 'OK', 'Error') | Out-Null
+        & $setStatus ('ERROR saving favorite: ' + $_.Exception.Message)
     }
 })
 
@@ -1857,6 +1864,7 @@ $btnPlayFav.Add_Click({
         & $deploySeedRecord $script:FavoriteList[$idx]
     }
     catch {
+        Write-LauncherLog -GameDir $installDir -Level 'ERROR' -Message ('Favorite replay failed: ' + $_.Exception.ToString())
         [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, 'Replay Error', 'OK', 'Error') | Out-Null
         & $setStatus ('ERROR: ' + $_.Exception.Message)
     }
@@ -1899,8 +1907,12 @@ function Update-SHChapterLinks {
     if ($null -eq $script:Visuals) { return }
     $choice = Get-SHChapterChoice ([string]$script:Visuals.chapter)
     $label = [string]$choice.Label
-    if ($lblCampChapter) { $lblCampChapter.Text = ('Chapter: {0}' -f $label) }
-    if ($lblSkChapter) { $lblSkChapter.Text = ('Chapter: {0} (edit in Armory & Visuals)' -f $label) }
+    $cls = if ($cmbArmoryClass -and $cmbArmoryClass.SelectedItem) { [string]$cmbArmoryClass.SelectedItem } else { 'Tactical Terminator' }
+    $rName = if ($cmbArmoryLoadout -and $cmbArmoryLoadout.SelectedIndex -ge 0) { [string]$script:Loadouts[$cmbArmoryLoadout.SelectedIndex].Short } else { 'Class Default' }
+    $mName = if ($cmbArmoryMelee -and $cmbArmoryMelee.SelectedItem) { [string]$cmbArmoryMelee.SelectedItem } else { 'Auto (Class Default)' }
+    $nl = [Environment]::NewLine
+    if ($lblCampChapter) { $lblCampChapter.Text = ('{0}  |  {1}{4}Ranged: {2}  |  Melee: {3}' -f $label, $cls, $rName, $mName, $nl) }
+    if ($lblSkChapter) { $lblSkChapter.Text = ('{0}  |  {1}  |  {2}  |  {3}  (edit in Armory)' -f $label, $cls, $rName, $mName) }
 }
 
 # --- TAB 4: ARMORY & VISUALS (sprite/texture packs, custom chapter recolor, HUD toggles) ---
@@ -1983,38 +1995,38 @@ $refreshArmoryPacks = {
 }
 
 # Sprite packs
-$pnlSprites = New-ArmoryPanel -Y 8 -H 66 -Title 'SPRITE PACK'
+$pnlSprites = New-ArmoryPanel -Y 8 -H 60 -Title 'SPRITE PACK'
 $cmbSpritePack = New-Object System.Windows.Forms.ComboBox
 $cmbSpritePack.DropDownStyle = 'DropDownList'
 $cmbSpritePack.Font = $fontSmall
 $cmbSpritePack.BackColor = $colCard
 $cmbSpritePack.ForeColor = $colText
-$cmbSpritePack.Location = New-Object System.Drawing.Point(16, 32)
+$cmbSpritePack.Location = New-Object System.Drawing.Point(16, 28)
 $cmbSpritePack.Size = New-Object System.Drawing.Size(470, 24)
 $pnlSprites.Controls.Add($cmbSpritePack)
-$btnImportSprites = New-ArmoryButton -Parent $pnlSprites -Text 'Import Sprite Pack' -X 500 -Y 30 -W 194 -H 27
+$btnImportSprites = New-ArmoryButton -Parent $pnlSprites -Text 'Import Sprite Pack' -X 500 -Y 26 -W 194 -H 26
 
 # Texture packs
-$pnlTextures = New-ArmoryPanel -Y 78 -H 66 -Title 'TEXTURE PACK'
+$pnlTextures = New-ArmoryPanel -Y 72 -H 60 -Title 'TEXTURE PACK'
 $cmbTexturePack = New-Object System.Windows.Forms.ComboBox
 $cmbTexturePack.DropDownStyle = 'DropDownList'
 $cmbTexturePack.Font = $fontSmall
 $cmbTexturePack.BackColor = $colCard
 $cmbTexturePack.ForeColor = $colText
-$cmbTexturePack.Location = New-Object System.Drawing.Point(16, 32)
+$cmbTexturePack.Location = New-Object System.Drawing.Point(16, 28)
 $cmbTexturePack.Size = New-Object System.Drawing.Size(470, 24)
 $pnlTextures.Controls.Add($cmbTexturePack)
-$btnImportTextures = New-ArmoryButton -Parent $pnlTextures -Text 'Import Texture Pack' -X 500 -Y 30 -W 194 -H 27
+$btnImportTextures = New-ArmoryButton -Parent $pnlTextures -Text 'Import Texture Pack' -X 500 -Y 26 -W 194 -H 26
 
-# Custom chapter recolor
-$pnlChapter = New-ArmoryPanel -Y 148 -H 98 -Title 'ASTARTES CHAPTER'
+# Chapter, colors & player loadout (single source of truth for Campaign & Skirmish)
+$pnlChapter = New-ArmoryPanel -Y 136 -H 110 -Title 'ASTARTES CHAPTER && PLAYER LOADOUT'
 $cmbArmoryChapter = New-Object System.Windows.Forms.ComboBox
 $cmbArmoryChapter.DropDownStyle = 'DropDownList'
 $cmbArmoryChapter.Font = $fontSmall
 $cmbArmoryChapter.BackColor = $colCard
 $cmbArmoryChapter.ForeColor = $colText
-$cmbArmoryChapter.Location = New-Object System.Drawing.Point(16, 32)
-$cmbArmoryChapter.Size = New-Object System.Drawing.Size(360, 24)
+$cmbArmoryChapter.Location = New-Object System.Drawing.Point(16, 28)
+$cmbArmoryChapter.Size = New-Object System.Drawing.Size(264, 24)
 $script:ArmoryChapterKeys = @()
 foreach ($ch in @(Get-SHChapterCatalog)) {
     [void]$cmbArmoryChapter.Items.Add([string]$ch.Label)
@@ -2024,40 +2036,124 @@ $wantChapter = [array]::IndexOf($script:ArmoryChapterKeys, [string]$script:Visua
 $cmbArmoryChapter.SelectedIndex = $(if ($wantChapter -ge 0) { $wantChapter } else { 0 })
 $pnlChapter.Controls.Add($cmbArmoryChapter)
 
-$btnArmorSwatch = New-ArmoryButton -Parent $pnlChapter -Text '' -X 16 -Y 62 -W 44 -H 28
+$btnArmorSwatch = New-ArmoryButton -Parent $pnlChapter -Text '' -X 290 -Y 28 -W 34 -H 24
 $lblArmorHex = New-Object System.Windows.Forms.Label
 $lblArmorHex.Font = $fontSmall
 $lblArmorHex.ForeColor = $colText
-$lblArmorHex.Location = New-Object System.Drawing.Point(68, 67)
-$lblArmorHex.Size = New-Object System.Drawing.Size(130, 20)
+$lblArmorHex.Location = New-Object System.Drawing.Point(330, 32)
+$lblArmorHex.Size = New-Object System.Drawing.Size(110, 18)
 $pnlChapter.Controls.Add($lblArmorHex)
 
-$btnTrimSwatch = New-ArmoryButton -Parent $pnlChapter -Text '' -X 220 -Y 62 -W 44 -H 28
+$btnTrimSwatch = New-ArmoryButton -Parent $pnlChapter -Text '' -X 446 -Y 28 -W 34 -H 24
 $lblTrimHex = New-Object System.Windows.Forms.Label
 $lblTrimHex.Font = $fontSmall
 $lblTrimHex.ForeColor = $colText
-$lblTrimHex.Location = New-Object System.Drawing.Point(272, 67)
-$lblTrimHex.Size = New-Object System.Drawing.Size(130, 20)
+$lblTrimHex.Location = New-Object System.Drawing.Point(486, 32)
+$lblTrimHex.Size = New-Object System.Drawing.Size(110, 18)
 $pnlChapter.Controls.Add($lblTrimHex)
 
 $lblSwatchHint = New-Object System.Windows.Forms.Label
-$lblSwatchHint.Text = 'Click a swatch to pick custom RGB'
+$lblSwatchHint.Text = 'Click swatch'
 $lblSwatchHint.Font = $fontSmall
 $lblSwatchHint.ForeColor = $colMuted
-$lblSwatchHint.Location = New-Object System.Drawing.Point(416, 67)
-$lblSwatchHint.Size = New-Object System.Drawing.Size(278, 20)
+$lblSwatchHint.Location = New-Object System.Drawing.Point(602, 32)
+$lblSwatchHint.Size = New-Object System.Drawing.Size(96, 18)
 $pnlChapter.Controls.Add($lblSwatchHint)
+
+$lblArmCls = New-Object System.Windows.Forms.Label
+$lblArmCls.Text = 'CLASS'; $lblArmCls.Font = $fontSmall; $lblArmCls.ForeColor = $colGold
+$lblArmCls.Location = New-Object System.Drawing.Point(16, 62); $lblArmCls.Size = New-Object System.Drawing.Size(44, 16)
+$pnlChapter.Controls.Add($lblArmCls)
+
+$cmbArmoryClass = New-Object System.Windows.Forms.ComboBox
+$cmbArmoryClass.DropDownStyle = 'DropDownList'; $cmbArmoryClass.Font = $fontSmall
+$cmbArmoryClass.BackColor = $colCard; $cmbArmoryClass.ForeColor = $colText
+$cmbArmoryClass.Location = New-Object System.Drawing.Point(16, 78); $cmbArmoryClass.Size = New-Object System.Drawing.Size(196, 24)
+foreach ($pc in (Get-SHPlayerClasses)) { [void]$cmbArmoryClass.Items.Add($pc) }
+$savedArmClass = Resolve-SHPlayerClass -Name ([string]$script:Visuals.playerClass)
+$cmbArmoryClass.SelectedIndex = [Math]::Max(0, $cmbArmoryClass.Items.IndexOf($savedArmClass))
+$cmbArmoryClass.Add_SelectedIndexChanged({
+    if ($script:ArmoryLoading) { return }
+    $newCls = [string]$cmbArmoryClass.SelectedItem
+    $script:Visuals.playerClass = $newCls
+    if (-not $script:Visuals.Contains('classLoadouts') -or $null -eq $script:Visuals.classLoadouts) {
+        $script:Visuals.classLoadouts = [ordered]@{}
+    }
+    if ($script:Visuals.classLoadouts -is [System.Collections.IDictionary] -and $script:Visuals.classLoadouts.Contains($newCls)) {
+        $preset = $script:Visuals.classLoadouts[$newCls]
+        $script:ArmoryLoading = $true
+        try {
+            if ($null -ne $preset.loadout) { $cmbArmoryLoadout.SelectedIndex = [Math]::Max(0, [Math]::Min(5, [int]$preset.loadout)); $script:Visuals.loadout = $cmbArmoryLoadout.SelectedIndex }
+            if ($null -ne $preset.meleeLoadout) { $cmbArmoryMelee.SelectedIndex = [Math]::Max(0, [Math]::Min(5, [int]$preset.meleeLoadout)); $script:Visuals.meleeLoadout = $cmbArmoryMelee.SelectedIndex }
+        } finally { $script:ArmoryLoading = $false }
+    }
+    Save-ArmoryVisuals
+    Update-SHChapterLinks
+})
+$pnlChapter.Controls.Add($cmbArmoryClass)
+
+$lblArmLo = New-Object System.Windows.Forms.Label
+$lblArmLo.Text = 'RANGED LOADOUT'; $lblArmLo.Font = $fontSmall; $lblArmLo.ForeColor = $colGold
+$lblArmLo.Location = New-Object System.Drawing.Point(222, 62); $lblArmLo.Size = New-Object System.Drawing.Size(150, 16)
+$pnlChapter.Controls.Add($lblArmLo)
+
+$cmbArmoryLoadout = New-Object System.Windows.Forms.ComboBox
+$cmbArmoryLoadout.DropDownStyle = 'DropDownList'; $cmbArmoryLoadout.Font = $fontSmall
+$cmbArmoryLoadout.BackColor = $colCard; $cmbArmoryLoadout.ForeColor = $colText
+$cmbArmoryLoadout.Location = New-Object System.Drawing.Point(222, 78); $cmbArmoryLoadout.Size = New-Object System.Drawing.Size(262, 24)
+foreach ($lo in $script:Loadouts) { [void]$cmbArmoryLoadout.Items.Add($lo.Name) }
+$savedArmLo = if ($script:Visuals.Contains('loadout') -and $null -ne $script:Visuals.loadout) { [int]$script:Visuals.loadout } else { 0 }
+$cmbArmoryLoadout.SelectedIndex = [Math]::Max(0, [Math]::Min(5, $savedArmLo))
+$cmbArmoryLoadout.Add_SelectedIndexChanged({
+    if ($script:ArmoryLoading) { return }
+    $script:Visuals.loadout = $cmbArmoryLoadout.SelectedIndex
+    if (-not $script:Visuals.Contains('classLoadouts') -or $null -eq $script:Visuals.classLoadouts) { $script:Visuals.classLoadouts = [ordered]@{} }
+    if ($script:Visuals.classLoadouts -is [System.Collections.IDictionary]) {
+        $clsKey = [string]$cmbArmoryClass.SelectedItem
+        $script:Visuals.classLoadouts[$clsKey] = [ordered]@{ loadout = $cmbArmoryLoadout.SelectedIndex; meleeLoadout = $cmbArmoryMelee.SelectedIndex }
+    }
+    Save-ArmoryVisuals
+    Update-SHChapterLinks
+})
+$pnlChapter.Controls.Add($cmbArmoryLoadout)
+
+$lblArmMl = New-Object System.Windows.Forms.Label
+$lblArmMl.Text = 'MELEE LOADOUT'; $lblArmMl.Font = $fontSmall; $lblArmMl.ForeColor = $colGold
+$lblArmMl.Location = New-Object System.Drawing.Point(494, 62); $lblArmMl.Size = New-Object System.Drawing.Size(140, 16)
+$pnlChapter.Controls.Add($lblArmMl)
+
+$cmbArmoryMelee = New-Object System.Windows.Forms.ComboBox
+$cmbArmoryMelee.DropDownStyle = 'DropDownList'; $cmbArmoryMelee.Font = $fontSmall
+$cmbArmoryMelee.BackColor = $colCard; $cmbArmoryMelee.ForeColor = $colText
+$cmbArmoryMelee.Location = New-Object System.Drawing.Point(494, 78); $cmbArmoryMelee.Size = New-Object System.Drawing.Size(200, 24)
+foreach ($ml in @('Auto (Class Default)', 'Powerfist', 'Force Sword', 'Chainfist', 'Thunder Hammer', 'Lightning Claws')) { [void]$cmbArmoryMelee.Items.Add($ml) }
+$savedArmMl = if ($script:Visuals.Contains('meleeLoadout') -and $null -ne $script:Visuals.meleeLoadout) { [int]$script:Visuals.meleeLoadout } else { 0 }
+$cmbArmoryMelee.SelectedIndex = [Math]::Max(0, [Math]::Min(5, $savedArmMl))
+$cmbArmoryMelee.Add_SelectedIndexChanged({
+    if ($script:ArmoryLoading) { return }
+    $script:Visuals.meleeLoadout = $cmbArmoryMelee.SelectedIndex
+    if (-not $script:Visuals.Contains('classLoadouts') -or $null -eq $script:Visuals.classLoadouts) { $script:Visuals.classLoadouts = [ordered]@{} }
+    if ($script:Visuals.classLoadouts -is [System.Collections.IDictionary]) {
+        $clsKey = [string]$cmbArmoryClass.SelectedItem
+        $script:Visuals.classLoadouts[$clsKey] = [ordered]@{ loadout = $cmbArmoryLoadout.SelectedIndex; meleeLoadout = $cmbArmoryMelee.SelectedIndex }
+    }
+    Save-ArmoryVisuals
+    Update-SHChapterLinks
+})
+$pnlChapter.Controls.Add($cmbArmoryMelee)
 
 
 # Squad & enemy sprite preview (live from the selected sprite pack + chapter tint)
 $pnlPreview = New-ArmoryPanel -Y 250 -H 166 -Title 'SQUAD && ENEMY PREVIEW'
-$pnlPreview.Controls[0].Size = New-Object System.Drawing.Size(240, 20)
+$pnlPreview.Controls[0].Size = New-Object System.Drawing.Size(184, 20)
 $lblPreviewPack = New-Object System.Windows.Forms.Label
 $lblPreviewPack.Font = $fontSmall
 $lblPreviewPack.ForeColor = $colMuted
 $lblPreviewPack.TextAlign = 'MiddleRight'
-$lblPreviewPack.Location = New-Object System.Drawing.Point(214, 7)
-$lblPreviewPack.Size = New-Object System.Drawing.Size(184, 20)
+$lblPreviewPack.AutoEllipsis = $true
+$lblPreviewPack.UseMnemonic = $false
+$lblPreviewPack.Location = New-Object System.Drawing.Point(194, 7)
+$lblPreviewPack.Size = New-Object System.Drawing.Size(202, 18)
 $pnlPreview.Controls.Add($lblPreviewPack)
 $btnAssetPicker = New-ArmoryButton -Parent $pnlPreview -Text 'Asset Picker...' -X 404 -Y 4 -W 128 -H 24
 $btnAssetPicker.ForeColor = $colGold
@@ -2296,6 +2392,250 @@ foreach ($d in $hudDefs) {
 }
 
 $btnOpenLogs = New-ArmoryButton -Parent $tabArmory -Text 'Open Logs Folder' -X 20 -Y 526 -W 200 -H 34
+$btnArmoryWeapons = New-ArmoryButton -Parent $tabArmory -Text 'Weapons && Stats Lab...' -X 230 -Y 526 -W 292 -H 34
+$btnArmoryWeapons.ForeColor = $colGold
+$btnArmoryWeapons.FlatAppearance.BorderColor = $colGold
+$btnArmoryWeapons.Add_Click({
+    try {
+        $wtDefs = @(
+            @{ Key = 'plasma';         Role = 'wpn_plasmagun';      Label = 'Plasma Gun';       Dmg = 48; Rof = 1.0; Mag = 240;  DefSpr = 'PL2G' }
+            @{ Key = 'melta';          Role = 'wpn_meltagun';       Label = 'Melta Gun';        Dmg = 120; Rof = 1.0; Mag = 12;  DefSpr = 'CLASSIC' }
+            @{ Key = 'bolter';         Role = 'wpn_stormbolter';    Label = 'Stormbolter';      Dmg = 24; Rof = 1.0; Mag = 200;  DefSpr = 'CLASSIC' }
+            @{ Key = 'cannon';         Role = 'wpn_assaultcannon';  Label = 'Assault Cannon';   Dmg = 30; Rof = 1.0; Mag = 800;  DefSpr = 'CLASSIC' }
+            @{ Key = 'flamer';         Role = 'wpn_heavyflamer';    Label = 'Heavy Flamer';     Dmg = 18; Rof = 1.0; Mag = 1800; DefSpr = 'CLASSIC' }
+            @{ Key = 'narthecium';     Role = 'wpn_narthecium';     Label = 'Narthecium Drill'; Dmg = 40; Rof = 1.0; Mag = 1;    DefSpr = 'CLASSIC' }
+            @{ Key = 'chainfist';      Role = 'wpn_chainfist';      Label = 'Chainfist';        Dmg = 95; Rof = 1.0; Mag = 1;    DefSpr = 'CLASSIC' }
+            @{ Key = 'powerfist';      Role = 'wpn_powerfist';      Label = 'Powerfist';        Dmg = 85; Rof = 1.0; Mag = 1;    DefSpr = 'CLASSIC' }
+            @{ Key = 'forcesword';     Role = 'wpn_forcesword';     Label = 'Force Sword';      Dmg = 70; Rof = 1.0; Mag = 1;    DefSpr = 'CLASSIC' }
+            @{ Key = 'thunderhammer';  Role = 'wpn_thunderhammer';  Label = 'Thunder Hammer';   Dmg = 110; Rof = 1.0; Mag = 1;   DefSpr = 'CLASSIC' }
+            @{ Key = 'lightningclaws'; Role = 'wpn_lightningclaws'; Label = 'Lightning Claws';  Dmg = 55; Rof = 1.0; Mag = 1;    DefSpr = 'CLASSIC' }
+            @{ Key = 'shield';         Role = 'wpn_stormshield';    Label = 'Breacher Shield';  Dmg = 52; Rof = 1.0; Mag = 1;    DefSpr = 'CLASSIC' }
+            @{ Key = 'auspex';         Role = 'wpn_auspex';         Label = 'Auspex Scanner';   Dmg = 1;  Rof = 1.0; Mag = 1;    DefSpr = 'CLASSIC' }
+        )
+        $wtPath = Join-Path (Join-Path $installDir 'state') 'weapon_tuning.json'
+        $wtState = @{}
+        if (Test-Path -LiteralPath $wtPath) {
+            try {
+                $rawWt = Get-Content -LiteralPath $wtPath -Raw | ConvertFrom-Json
+                foreach ($p in $rawWt.PSObject.Properties) {
+                    $v = $p.Value
+                    $wtState[$p.Name] = @{
+                        damage   = [int]$v.damage
+                        fireRate = [double]$v.fireRate
+                        magSize  = [int]$v.magSize
+                        offsetX  = $(if ($null -ne $v.PSObject.Properties['offsetX'])  { [double]$v.offsetX }  else { 0.0 })
+                        offsetY  = $(if ($null -ne $v.PSObject.Properties['offsetY'])  { [double]$v.offsetY }  else { 0.0 })
+                        scale    = $(if ($null -ne $v.PSObject.Properties['scale'])    { [double]$v.scale }    else { 1.0 })
+                        rotation = $(if ($null -ne $v.PSObject.Properties['rotation']) { [double]$v.rotation } else { 0.0 })
+                    }
+                }
+            } catch { Write-LauncherLog -GameDir $installDir -Level 'ERROR' -Message ('Could not read weapon_tuning.json: ' + $_.Exception.Message) }
+        }
+        $ovState = Read-SHAssetOverrides -GameDir $installDir
+        $packPath = Resolve-SHPackPath -GameDir $installDir -Kind 'sprite' -Name ([string]$script:Visuals.spritePack)
+        $allSprites = @(Get-SHAvailableSpriteSets -GameDir $installDir -ActivePackPath $packPath)
+        $wpnSprites = @($allSprites | Where-Object { $_.Kind -eq 'weapon' })
+        $sprLookup = @{}
+        foreach ($sp in $wpnSprites) { $sprLookup[$sp.Prefix] = $sp }
+
+        $dlg = New-Object System.Windows.Forms.Form
+        $dlg.Text = 'Armory - Weapons & Stats Lab'
+        $dlg.StartPosition = 'CenterParent'
+        $dlg.FormBorderStyle = 'FixedDialog'
+        $dlg.MaximizeBox = $false; $dlg.MinimizeBox = $false
+        $dlg.BackColor = $colBg; $dlg.ForeColor = $colText
+        $dlg.ClientSize = New-Object System.Drawing.Size(560, 400)
+
+        $mkLbl = { param($txt,$x,$y,$w)
+            $l = New-Object System.Windows.Forms.Label
+            $l.Text = $txt; $l.Font = $fontSmall; $l.ForeColor = $colGold
+            $l.Location = New-Object System.Drawing.Point($x,$y); $l.Size = New-Object System.Drawing.Size($w,18)
+            $dlg.Controls.Add($l); $l
+        }
+
+        & $mkLbl 'WEAPON TYPE' 18 16 180 | Out-Null
+        $cmbWt = New-Object System.Windows.Forms.ComboBox
+        $cmbWt.DropDownStyle = 'DropDownList'; $cmbWt.Font = $fontBody
+        $cmbWt.BackColor = $colCard; $cmbWt.ForeColor = $colText
+        $cmbWt.Location = New-Object System.Drawing.Point(18, 36); $cmbWt.Size = New-Object System.Drawing.Size(290, 26)
+        foreach ($d in $wtDefs) { [void]$cmbWt.Items.Add($d.Label) }
+        $dlg.Controls.Add($cmbWt)
+
+        & $mkLbl 'WEAPON SPRITE (VISUAL)' 18 74 220 | Out-Null
+        $cmbWs = New-Object System.Windows.Forms.ComboBox
+        $cmbWs.DropDownStyle = 'DropDownList'; $cmbWs.Font = $fontSmall
+        $cmbWs.BackColor = $colCard; $cmbWs.ForeColor = $colText
+        $cmbWs.Location = New-Object System.Drawing.Point(18, 94); $cmbWs.Size = New-Object System.Drawing.Size(290, 24)
+        $wpnSpriteKeys = New-Object System.Collections.Generic.List[string]
+        [void]$cmbWs.Items.Add('Default / Built-in (Classic)')
+        $wpnSpriteKeys.Add('CLASSIC')
+        foreach ($sp in $wpnSprites) {
+            [void]$cmbWs.Items.Add($sp.Label)
+            $wpnSpriteKeys.Add([string]$sp.Prefix)
+        }
+        $dlg.Controls.Add($cmbWs)
+
+        & $mkLbl 'DAMAGE' 18 134 100 | Out-Null
+        $numDmg = New-Object System.Windows.Forms.NumericUpDown
+        $numDmg.Minimum = 1; $numDmg.Maximum = 500; $numDmg.BackColor = $colCard; $numDmg.ForeColor = $colText
+        $numDmg.Font = $fontBody; $numDmg.Location = New-Object System.Drawing.Point(18, 154); $numDmg.Size = New-Object System.Drawing.Size(90, 24)
+        $dlg.Controls.Add($numDmg)
+
+        & $mkLbl 'FIRE RATE (x)' 120 134 100 | Out-Null
+        $numRof = New-Object System.Windows.Forms.NumericUpDown
+        $numRof.DecimalPlaces = 2; $numRof.Increment = 0.1; $numRof.Minimum = 0.25; $numRof.Maximum = 3.0
+        $numRof.BackColor = $colCard; $numRof.ForeColor = $colText
+        $numRof.Font = $fontBody; $numRof.Location = New-Object System.Drawing.Point(120, 154); $numRof.Size = New-Object System.Drawing.Size(90, 24)
+        $dlg.Controls.Add($numRof)
+
+        & $mkLbl 'MAG / AMMO' 222 134 100 | Out-Null
+        $numMag = New-Object System.Windows.Forms.NumericUpDown
+        $numMag.Minimum = 1; $numMag.Maximum = 2000; $numMag.BackColor = $colCard; $numMag.ForeColor = $colText
+        $numMag.Font = $fontBody; $numMag.Location = New-Object System.Drawing.Point(222, 154); $numMag.Size = New-Object System.Drawing.Size(90, 24)
+        $dlg.Controls.Add($numMag)
+
+        & $mkLbl 'OFFSET X' 18 190 70 | Out-Null
+        $numOffX = New-Object System.Windows.Forms.NumericUpDown
+        $numOffX.DecimalPlaces = 1; $numOffX.Increment = 4; $numOffX.Minimum = -200; $numOffX.Maximum = 200
+        $numOffX.BackColor = $colCard; $numOffX.ForeColor = $colText
+        $numOffX.Font = $fontSmall; $numOffX.Location = New-Object System.Drawing.Point(18, 208); $numOffX.Size = New-Object System.Drawing.Size(68, 24)
+        $dlg.Controls.Add($numOffX)
+
+        & $mkLbl 'OFFSET Y' 94 190 70 | Out-Null
+        $numOffY = New-Object System.Windows.Forms.NumericUpDown
+        $numOffY.DecimalPlaces = 1; $numOffY.Increment = 4; $numOffY.Minimum = -150; $numOffY.Maximum = 150
+        $numOffY.BackColor = $colCard; $numOffY.ForeColor = $colText
+        $numOffY.Font = $fontSmall; $numOffY.Location = New-Object System.Drawing.Point(94, 208); $numOffY.Size = New-Object System.Drawing.Size(68, 24)
+        $dlg.Controls.Add($numOffY)
+
+        & $mkLbl 'SCALE (x)' 170 190 70 | Out-Null
+        $numSc = New-Object System.Windows.Forms.NumericUpDown
+        $numSc.DecimalPlaces = 2; $numSc.Increment = 0.05; $numSc.Minimum = 0.25; $numSc.Maximum = 2.50; $numSc.Value = 1.00
+        $numSc.BackColor = $colCard; $numSc.ForeColor = $colText
+        $numSc.Font = $fontSmall; $numSc.Location = New-Object System.Drawing.Point(170, 208); $numSc.Size = New-Object System.Drawing.Size(68, 24)
+        $dlg.Controls.Add($numSc)
+
+        & $mkLbl 'ROTATE (°)' 246 190 70 | Out-Null
+        $numRot = New-Object System.Windows.Forms.NumericUpDown
+        $numRot.DecimalPlaces = 1; $numRot.Increment = 2.5; $numRot.Minimum = -45; $numRot.Maximum = 45
+        $numRot.BackColor = $colCard; $numRot.ForeColor = $colText
+        $numRot.Font = $fontSmall; $numRot.Location = New-Object System.Drawing.Point(246, 208); $numRot.Size = New-Object System.Drawing.Size(68, 24)
+        $dlg.Controls.Add($numRot)
+
+        $noteLbl = New-Object System.Windows.Forms.Label
+        $noteLbl.Text = 'Stats && sprite Offset/Scale/Rotate save to weapon_tuning.json and apply to overridden weapons on next deploy.'
+        $noteLbl.Font = $fontSmall; $noteLbl.ForeColor = $colMuted
+        $noteLbl.Location = New-Object System.Drawing.Point(18, 244); $noteLbl.Size = New-Object System.Drawing.Size(304, 42)
+        $dlg.Controls.Add($noteLbl)
+
+        & $mkLbl 'PREVIEW' 334 16 120 | Out-Null
+        $pbPrev = New-Object System.Windows.Forms.PictureBox
+        $pbPrev.Location = New-Object System.Drawing.Point(334, 36); $pbPrev.Size = New-Object System.Drawing.Size(208, 200)
+        $pbPrev.BackColor = $colCard; $pbPrev.BorderStyle = 'FixedSingle'; $pbPrev.SizeMode = 'Zoom'
+        $dlg.Controls.Add($pbPrev)
+
+        $roleLookup = @{}
+        foreach ($r in @(Get-SHAssetRoles)) { $roleLookup[$r.Key] = $r }
+        $updatePreview = {
+            if ($pbPrev.Image) { $old = $pbPrev.Image; $pbPrev.Image = $null; $old.Dispose() }
+            $wsIdx = $cmbWs.SelectedIndex
+            $selPref = if ($wsIdx -ge 0 -and $wsIdx -lt $wpnSpriteKeys.Count) { $wpnSpriteKeys[$wsIdx] } else { 'CLASSIC' }
+            $def = $wtDefs[[Math]::Max(0, $cmbWt.SelectedIndex)]
+            $b = $null
+            if ($selPref -and $selPref -ne 'CLASSIC') {
+                if ($sprLookup.ContainsKey($selPref)) {
+                    $sp = $sprLookup[$selPref]
+                    $b = Read-SHZipEntryBytes -ZipPath $sp.SourcePack -EntryName $sp.SampleEntry
+                }
+            }
+            elseif ($roleLookup.ContainsKey($def.Role)) {
+                $cl = [string]$roleLookup[$def.Role].ClassicSprite
+                if ($cl) {
+                    $b = Get-SHArchiveEntryBytes -Archive (Join-Path $installDir 'spacehulktest.pk3') -Pattern ('(?i)^' + [regex]::Escape($cl) + '(\.(png|lmp))?$')
+                    if (-not $b) {
+                        $b = Get-SHArchiveEntryBytes -Archive (Join-Path $installDir 'mods\spacehulk_squad_ai.pk3') -Pattern ('(?i)^sprites/' + [regex]::Escape($cl) + '(\.(png|lmp))?$')
+                    }
+                }
+            }
+            if ($b) {
+                try { $pbPrev.Image = ConvertFrom-SHImageBytes -Data $b -GameDir $installDir } catch {}
+            }
+        }
+
+        $loadSelected = {
+            $idx = [Math]::Max(0, $cmbWt.SelectedIndex)
+            $def = $wtDefs[$idx]
+            $cur = if ($wtState.ContainsKey($def.Key)) { $wtState[$def.Key] } else { @{ damage = $def.Dmg; fireRate = $def.Rof; magSize = $def.Mag; offsetX = 0.0; offsetY = 0.0; scale = 1.0; rotation = 0.0 } }
+            $numDmg.Value = [Math]::Max(1, [Math]::Min(500, [int]$cur.damage))
+            $numRof.Value = [Math]::Max(0.25, [Math]::Min(3.0, [decimal]$cur.fireRate))
+            $numMag.Value = [Math]::Max(1, [Math]::Min(2000, [int]$cur.magSize))
+            $numOffX.Value = [Math]::Max(-200, [Math]::Min(200, $(if ($cur.Contains('offsetX') -and $null -ne $cur.offsetX) { [decimal]$cur.offsetX } else { 0 })))
+            $numOffY.Value = [Math]::Max(-150, [Math]::Min(150, $(if ($cur.Contains('offsetY') -and $null -ne $cur.offsetY) { [decimal]$cur.offsetY } else { 0 })))
+            $numSc.Value   = [Math]::Max(0.25, [Math]::Min(2.50, $(if ($cur.Contains('scale') -and $null -ne $cur.scale) { [decimal]$cur.scale } else { 1.0 })))
+            $numRot.Value  = [Math]::Max(-45, [Math]::Min(45, $(if ($cur.Contains('rotation') -and $null -ne $cur.rotation) { [decimal]$cur.rotation } else { 0 })))
+            $curSpr = if ($ovState.Contains($def.Role) -and $ovState[$def.Role].sprite) { [string]$ovState[$def.Role].sprite } else { [string]$def.DefSpr }
+            $foundIdx = 0
+            for ($i = 1; $i -lt $wpnSpriteKeys.Count; $i++) {
+                if ($wpnSpriteKeys[$i] -eq $curSpr) { $foundIdx = $i; break }
+            }
+            $cmbWs.SelectedIndex = $foundIdx
+            & $updatePreview
+        }
+
+        $cmbWt.Add_SelectedIndexChanged($loadSelected)
+        $cmbWs.Add_SelectedIndexChanged($updatePreview)
+
+        $btnSave = New-Object System.Windows.Forms.Button
+        $btnSave.Text = 'Save && Apply'
+        $btnSave.FlatStyle = 'Flat'; $btnSave.BackColor = $colGreen; $btnSave.ForeColor = [System.Drawing.Color]::White
+        $btnSave.Font = $fontBody; $btnSave.Location = New-Object System.Drawing.Point(18, 338); $btnSave.Size = New-Object System.Drawing.Size(160, 36)
+        $btnSave.Add_Click({
+            $def = $wtDefs[[Math]::Max(0, $cmbWt.SelectedIndex)]
+            $wtState[$def.Key] = @{
+                damage   = [int]$numDmg.Value
+                fireRate = [double]$numRof.Value
+                magSize  = [int]$numMag.Value
+                offsetX  = [double]$numOffX.Value
+                offsetY  = [double]$numOffY.Value
+                scale    = [double]$numSc.Value
+                rotation = [double]$numRot.Value
+            }
+            $stateDir = Join-Path $installDir 'state'
+            if (-not (Test-Path -LiteralPath $stateDir)) { New-Item -ItemType Directory -Force -Path $stateDir | Out-Null }
+            [System.IO.File]::WriteAllText($wtPath, ($wtState | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
+            $wsIdx = $cmbWs.SelectedIndex
+            $pref = if ($wsIdx -ge 0 -and $wsIdx -lt $wpnSpriteKeys.Count) { $wpnSpriteKeys[$wsIdx] } else { 'CLASSIC' }
+            $ovState[$def.Role] = @{ sprite = $pref; height = 20 }
+            [void](Save-SHAssetOverrides -GameDir $installDir -Overrides $ovState)
+            & $setStatus ('Saved {0}: DMG={1}, ROF={2}x, MAG={3}, SPR={4}' -f $def.Label, [int]$numDmg.Value, [double]$numRof.Value, [int]$numMag.Value, $pref)
+        })
+        $dlg.Controls.Add($btnSave)
+
+        $btnAdv = New-Object System.Windows.Forms.Button
+        $btnAdv.Text = 'Full Asset Picker...'
+        $btnAdv.FlatStyle = 'Flat'; $btnAdv.BackColor = $colCard; $btnAdv.ForeColor = $colGold; $btnAdv.FlatAppearance.BorderColor = $colGold
+        $btnAdv.Font = $fontSmall; $btnAdv.Location = New-Object System.Drawing.Point(190, 338); $btnAdv.Size = New-Object System.Drawing.Size(160, 36)
+        $btnAdv.Add_Click({ [void](Show-SHAssetPicker -OwnerForm $dlg -GameDir $installDir -Visuals $script:Visuals); Update-SHSpritePreviewStrip })
+        $dlg.Controls.Add($btnAdv)
+
+        $btnClose = New-Object System.Windows.Forms.Button
+        $btnClose.Text = 'Close'; $btnClose.DialogResult = 'OK'
+        $btnClose.FlatStyle = 'Flat'; $btnClose.BackColor = $colCard; $btnClose.ForeColor = $colText; $btnClose.FlatAppearance.BorderColor = $colBorder
+        $btnClose.Font = $fontSmall; $btnClose.Location = New-Object System.Drawing.Point(422, 338); $btnClose.Size = New-Object System.Drawing.Size(120, 36)
+        $dlg.Controls.Add($btnClose)
+
+        $cmbWt.SelectedIndex = 0
+        try { [void]$dlg.ShowDialog($form) }
+        finally {
+            if ($pbPrev.Image) { $pbPrev.Image.Dispose() }
+            $dlg.Dispose()
+        }
+    }
+    catch {
+        Write-LauncherLog -GameDir $installDir -Level 'ERROR' -Message ('Weapon Lab failed: ' + $_.Exception.Message)
+        & $setStatus ('ERROR opening Weapon Lab: ' + $_.Exception.Message)
+    }
+})
 $btnRefreshPacks = New-ArmoryButton -Parent $tabArmory -Text 'Refresh Packs' -X 532 -Y 526 -W 200 -H 34
 
 Update-ArmorySwatches
@@ -2408,10 +2748,12 @@ $engineWatch.Add_Tick({
         $script:WatchedRuns.RemoveAt($wi)
         $code = 0
         try { $code = [int]$proc.ExitCode } catch { }
-        $problem = Test-SHEngineLogProblem -LogPath $run.EngineLog
+        $errLog = if ($run.PSObject.Properties['EngineErrLog']) { [string]$run.EngineErrLog } else { '' }
+        $problem = Test-SHEngineLogProblem -LogPath $run.EngineLog -ErrLogPath $errLog
         if ($code -ne 0 -or $problem) {
             $why = if ($problem) { $problem } else { 'exit code ' + $code }
-            $alert = 'UZDOOM PROBLEM ({0}). See log: {1}' -f $why, $run.EngineLog
+            $logNote = if ($errLog -and (Test-Path -LiteralPath $errLog) -and ((Get-Item -LiteralPath $errLog).Length -gt 0)) { ('{0} | stderr: {1}' -f $run.EngineLog, $errLog) } else { $run.EngineLog }
+            $alert = 'UZDOOM PROBLEM ({0}). See log: {1}' -f $why, $logNote
             Write-LauncherLog -GameDir $installDir -Level 'ERROR' -Message $alert
             & $setStatus $alert
             $lblStatus.ForeColor = $colRed
@@ -2422,6 +2764,30 @@ $engineWatch.Add_Tick({
     }
 })
 $engineWatch.Start()
+
+# Restore last Skirmish selections from last_seed.json so settings persist between launches
+try {
+    $lastSk = Read-LastSeed -GameDir $installDir
+    if ($null -ne $lastSk) {
+        if ($lastSk.Contains('missionMode')) { $cmbMission.SelectedIndex = [Math]::Max(0, [Math]::Min($cmbMission.Items.Count - 1, [int]$lastSk.missionMode)) }
+        if ($lastSk.Contains('biome') -and $cmbArch.Items.Contains([string]$lastSk.biome)) { $cmbArch.SelectedItem = [string]$lastSk.biome }
+        if ($lastSk.Contains('forceType')) { $cmbForce.SelectedIndex = [Math]::Max(0, [Math]::Min($cmbForce.Items.Count - 1, [int]$lastSk.forceType)) }
+        if ($lastSk.Contains('enemyFaction')) { $cmbFaction.SelectedIndex = [Math]::Max(0, [Math]::Min($cmbFaction.Items.Count - 1, [int]$lastSk.enemyFaction)) }
+        if ($lastSk.Contains('swarm')) { $cmbSwarm.SelectedIndex = [Math]::Max(0, [Math]::Min($cmbSwarm.Items.Count - 1, ([int]$lastSk.swarm - 1))) }
+        if ($lastSk.Contains('mapSize') -and $cmbSkMapSize.Items.Contains([string]$lastSk.mapSize)) { $cmbSkMapSize.SelectedItem = [string]$lastSk.mapSize }
+        if ($lastSk.Contains('lightingMood') -and $cmbSkLightMood.Items.Contains([string]$lastSk.lightingMood)) { $cmbSkLightMood.SelectedItem = [string]$lastSk.lightingMood }
+        if ($lastSk.Contains('squadSize')) { $cmbSkSquadSize.SelectedIndex = [Math]::Max(0, [Math]::Min($cmbSkSquadSize.Items.Count - 1, ([int]$lastSk.squadSize - 1))) }
+        if ($lastSk.Contains('squadStance')) { $cmbSkStance.SelectedIndex = [Math]::Max(0, [Math]::Min($cmbSkStance.Items.Count - 1, [int]$lastSk.squadStance)) }
+        if ($lastSk.Contains('bossIntensity')) { $cmbSkBossInt.SelectedIndex = [Math]::Max(0, [Math]::Min($cmbSkBossInt.Items.Count - 1, [int]$lastSk.bossIntensity)) }
+        if ($lastSk.Contains('aiDirector')) { $chkSkDirector.Checked = [bool]$lastSk.aiDirector }
+        if ($lastSk.Contains('operationStages')) { $chkSkOp3.Checked = ([int]$lastSk.operationStages -ge 3) }
+        if ($lastSk.Contains('powerOutages')) { $chkSkPower.Checked = ([int]$lastSk.powerOutages -ne 0) }
+        if ($lastSk.Contains('guardAllies')) { $chkSkGuard.Checked = ([int]$lastSk.guardAllies -eq 1) }
+        if ($lastSk.Contains('mutator')) { $cmbMutator.SelectedIndex = [Math]::Max(0, [Math]::Min($cmbMutator.Items.Count - 1, [int]$lastSk.mutator)) }
+    }
+} catch {
+    Write-LauncherLog -GameDir $installDir -Level 'WARN' -Message ('Failed restoring last Skirmish settings: ' + $_.Exception.Message)
+}
 
 [void]$form.ShowDialog()
 

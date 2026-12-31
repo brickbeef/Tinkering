@@ -1,4 +1,6 @@
 // Space Hulk Command menu replaces the base TC's NEW GAME / class picker on ESC.
+// Deploy settings, chapter/class/loadouts, factions, mission director, and HUD/visual toggles
+// are managed exclusively in the Windows Launcher (single source of truth).
 OptionMenu "MainMenu"
 {
 	Title "SPACE HULK COMMAND"
@@ -24,117 +26,35 @@ AddOptionMenu "OptionsMenu"
 	Submenu "Space Hulk Options", "SpaceHulkSquadMenu"
 }
 
-OptionValue "SpaceHulkMissionModes"
-{
-	0, "Random Rotation"
-	1, "Evac / Extraction"
-	2, "Purge Brood Nests"
-	3, "Relic Recovery"
-	4, "Holdout / Last Stand"
-	5, "Sector Assault"
-	6, "Garrison Siege"
-}
-
-OptionValue "SpaceHulkForceTypes"
-{
-	0, "Terminator Squad"
-	1, "Astartes Strike Force"
-	2, "Combined Arms"
-}
-
-OptionValue "SpaceHulkEnemyFactions"
-{
-	0, "Pure Genestealers"
-	1, "Cult Uprising"
-	2, "Mixed Brood"
-	3, "Chaos Warband"
-	4, "Ork Boarding Party"
-}
-
-OptionValue "SpaceHulkChapters"
-{
-	0, "Dark Angels"
-	1, "Blood Angels"
-	2, "Ultramarines"
-	3, "Space Wolves"
-	4, "Black Templars"
-}
-
-OptionValue "SpaceHulkLoadouts"
-{
-	0, "Balanced (Stormbolter)"
-	1, "Heavy Assault (Cannon)"
-	2, "Purge (Heavy Flamer)"
-	3, "Spearhead (Plasma/Precision)"
-}
-
-OptionValue "SHMutatorList"
-{
-	0, "None"
-	1, "Lights Out"
-	2, "Hunting Grounds"
-	3, "Elite Vanguard"
-	4, "Ironman (No Regen)"
-}
-
-OptionValue "SHSquadStanceList"
-{
-	0, "Balanced"
-	1, "Aggressive"
-	2, "Defensive"
-}
-
-OptionValue "SHBossIntensityList"
-{
-	0, "Standard"
-	1, "Relentless"
-}
-
 OptionMenu "SpaceHulkSquadMenu"
 {
 	Title "Space Hulk Tactical"
-	StaticText "Imperial Force", 1
-	Option "Force Composition", "sh_force_type", "SpaceHulkForceTypes"
-	Option "Astartes Chapter", "sh_chapter", "SpaceHulkChapters"
-	Option "Custom Chapter Recolor", "sh_custom_chapter", "OnOff"
-	Option "Wargear Loadout", "sh_loadout", "SpaceHulkLoadouts"
-	Option "Imperial Guard / PDF Allies", "sh_guard_allies", "OnOff"
-	Slider "Base Squad Size", "sh_squad_size", 0, 5, 1, 0
-	Option "Squad / Guard Stance", "sh_squad_stance", "SHSquadStanceList"
+	StaticText "Mission, chapter, loadouts, and Armory toggles are set in the Launcher.", 0
+	StaticText ""
+	StaticText "Live Gameplay & Audio", 1
 	Option "Out-of-Combat Squad Regen", "sh_squad_regen", "OnOff"
+	Option "Unlimited Ammo Reserve", "sh_unlimited_reserve", "OnOff"
 	Option "Helmet-Vox Audio", "sh_squad_vox", "OnOff"
 	Option "Squad Radio Chatter", "sh_squad_chatter", "OnOff"
 	Option "Tactical HUD & Auspex", "sh_squad_hud", "OnOff"
 	Option "Auspex Motion Ping", "sh_auspex_ping", "OnOff"
-	Option "Auspex Proximity Ping Audio", "sh_auspex_audio", "OnOff"
-	Option "Ambient Hulk Soundscape", "sh_hulk_ambience", "OnOff"
-	Option "Map-Start Keybind Hints", "sh_keybind_hint", "OnOff"
-	Option "Squad Helmet-Cam PiP", "sh_helmet_cam", "OnOff"
-	Option "Squad Vox / Kill-Feed", "sh_vox_feed", "OnOff"
-	Option "Unlimited Ammo Reserve", "sh_unlimited_reserve", "OnOff"
-	StaticText ""
-	StaticText "Enemy Faction & Mission Director", 1
-	Option "Enemy Faction", "sh_enemy_faction", "SpaceHulkEnemyFactions"
-	Option "Mission Director", "sh_mission_director", "OnOff"
-	Option "Adaptive AI Director", "sh_ai_director", "OnOff"
-	Option "Apex Boss Intensity", "sh_boss_intensity", "SHBossIntensityList"
-	Option "Mission Mode", "sh_mission_mode", "SpaceHulkMissionModes"
-	Option "Dynamic Mid-Mission Events", "sh_dynamic_events", "OnOff"
-	Option "Power Outages", "sh_power_outages", "OnOff"
-	Option "Mission Mutator", "sh_mutator", "SHMutatorList"
 	Option "Enhanced Enemy AI", "sh_enemy_ai", "OnOff"
 	Option "Fallback Spit Only", "sh_fallback_spit_only", "OnOff"
 	StaticText ""
 	StaticText "Tactical Controls", 1
 	Control "Context Command (BiA)", "sh_context_cmd"
-	Control "Order: Follow", "sh_order_follow"
-	Control "Order: Hold Position", "sh_order_hold"
-	Control "Order: Regroup On Me", "sh_order_regroup"
-	Control "Order: Cycle Formation", "sh_order_cycle"
-	Control "Toggle Tactical HUD", "sh_toggle_hud"
-	Control "Use Medicae Stimm", "sh_use_stimm"
+	Control "Off-Hand Melee Cleave", "sh_offhand_melee"
 	Control "Throw Tactical Flare", "sh_throw_flare"
+	Control "Throw Frag / Melta Charge", "sh_throw_charge"
 	Control "Weld / Unseal Bulkhead", "sh_weld_door"
-	Control "Retry Mission", "sh_mission_retry"
-	Control "Next Random Mission", "sh_mission_next"
+	Control "Chaplain Charge Burst", "sh_charge"
+	Control "Use Medicae Stimm", "sh_medicae"
+	Control "Toggle Flashlight / Torch", "SwitchTorch"
+	Control "Cycle Squad Helmet-Cam", "sh_cycle_cam"
+	Control "Order: Follow", "sh_squad_follow"
+	Control "Order: Hold Position", "sh_squad_hold"
+	Control "Order: Regroup On Me", "sh_squad_regroup"
+	Control "Toggle Tactical HUD", "sh_toggle_hud"
+	Control "Retry Mission", "sh_retry_map"
+	Control "Next Random Mission", "sh_next_mission"
 }

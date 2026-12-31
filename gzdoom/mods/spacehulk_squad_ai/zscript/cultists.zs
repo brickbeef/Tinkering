@@ -1,4 +1,4 @@
-// Genestealer Cultists Enemy Faction (sh_enemy_faction: 0=Pure Genestealers, 1=Cult Uprising, 2=Mixed Brood)
+// Enemy Factions (sh_enemy_faction: 0=Pure Genestealers, 1=Cult Uprising, 2=Mixed Brood, 3=Chaos Warband, 4=Ork Boarding Party, 5=Exterminatus)
 // Includes true Suppression state, smart Neophyte cover-peek AI, Magus psychic rally, dynamic lights & pitched audio.
 
 class SH_FactionHelper
@@ -7,7 +7,7 @@ class SH_FactionHelper
 	{
 		CVar cv = CVar.FindCVar("sh_enemy_faction");
 		if (!cv) return 0;
-		return clamp(cv.GetInt(), 0, 4);
+		return clamp(cv.GetInt(), 0, 5);
 	}
 
 	static string FactionLabel(int f = -1)
@@ -17,6 +17,7 @@ class SH_FactionHelper
 		if (val == 2) return "MIXED BROOD";
 		if (val == 3) return "CHAOS WARBAND";
 		if (val == 4) return "ORK BOARDING PARTY";
+		if (val == 5) return "EXTERMINATUS";
 		return "PURE GENESTEALERS";
 	}
 
@@ -42,6 +43,13 @@ class SH_FactionHelper
 		int fac = GetEnemyFaction();
 		if (fac == 3) return 'SH_TraitorMarine';
 		if (fac == 4) return 'SH_OrkNob';
+		if (fac == 5)
+		{
+			int r = random(0, 2);
+			if (r == 0) return 'SH_TraitorMarine';
+			if (r == 1) return 'SH_OrkNob';
+			return 'SH_CultMagus';
+		}
 		if (fac == 1 || fac == 2) return 'SH_CultMagus';
 		return 'Genestealer1';
 	}
@@ -51,6 +59,14 @@ class SH_FactionHelper
 		int fac = GetEnemyFaction();
 		if (fac == 3) return 'SH_ChaosLord';
 		if (fac == 4) return 'SH_OrkWarboss';
+		if (fac == 5)
+		{
+			int r = random(0, 3);
+			if (r == 0) return 'SH_ChaosLord';
+			if (r == 1) return 'SH_OrkWarboss';
+			if (r == 2) return 'SH_CultPatriarch';
+			return 'SH_Broodlord';
+		}
 		if (fac == 1 || (fac == 2 && missionMode >= 5 && random(0, 1) == 0))
 		{
 			return 'SH_CultPatriarch';
@@ -72,16 +88,44 @@ class SH_FactionHelper
 		}
 
 		int roll = random(0, 99);
-		if (fac == 3)
+		if (fac == 5)
 		{
-			// Chaos Warband: Traitor Marines + Chaos Cultists
-			if (allowLeader && roll < (vanguard ? 45 : 22)) return 'SH_TraitorMarine';
-			if (preferRanged)
+			// Exterminatus: all-out mix of Chaos Warband (~34%), Orks (~33%), and Mixed Brood (~33%).
+			int bucket = random(0, 2);
+			if (bucket == 0)
 			{
-				if (roll < 46) return 'SH_TraitorMarine';
+				if (allowLeader && roll < (vanguard ? 34 : 18)) return 'SH_TraitorMarine';
+				if (roll < (preferRanged ? 28 : 22)) return 'SH_TraitorMarine';
 				return 'SH_ChaosCultist';
 			}
-			if (roll < 36) return 'SH_TraitorMarine';
+			if (bucket == 1)
+			{
+				if (allowLeader && roll < (vanguard ? 45 : 22)) return 'SH_OrkNob';
+				if (roll < (preferRanged ? 32 : 24)) return 'SH_OrkNob';
+				return 'SH_OrkBoy';
+			}
+			if (allowLeader && roll < (vanguard ? 22 : 8)) return 'SH_CultMagus';
+			if (preferRanged)
+			{
+				if (roll < 42) return 'SH_CultNeophyte';
+				if (roll < 56) return 'SH_CultAcolyte';
+				return 'Genestealer1';
+			}
+			if (roll < 50) return 'Genestealer1';
+			if (roll < 78) return 'SH_CultNeophyte';
+			return 'SH_CultAcolyte';
+		}
+
+		if (fac == 3)
+		{
+			// Chaos Warband: Traitor Marines (elite) + Chaos Cultists (bulk)
+			if (allowLeader && roll < (vanguard ? 34 : 18)) return 'SH_TraitorMarine';
+			if (preferRanged)
+			{
+				if (roll < 28) return 'SH_TraitorMarine';
+				return 'SH_ChaosCultist';
+			}
+			if (roll < 22) return 'SH_TraitorMarine';
 			return 'SH_ChaosCultist';
 		}
 
@@ -251,6 +295,10 @@ class SH_CultBase : Actor
 		suppression = 0.0;
 		suppressedUntil = 0;
 		lastSuppressParticleTic = 0;
+		if (SH_FactionHelper.GetEnemyFaction() == 5)
+		{
+			bNoInfighting = false;
+		}
 	}
 
 	bool IsSuppressed()
@@ -303,6 +351,43 @@ class SH_CultBase : Actor
 		else if (baseMoveSpeed > 0.0 && Speed < baseMoveSpeed)
 		{
 			Speed = baseMoveSpeed;
+		}
+
+		// Exterminatus: actively pick rival-species enemies (even across nearby rooms/doorways) so factions clash.
+		if (!isFrozen() && !bFriendly && SH_FactionHelper.GetEnemyFaction() == 5 && ((level.time + GetAge()) % 18) == 0)
+		{
+			bNoInfighting = false;
+			Name mySpec = GetSpecies();
+			bool needRival = (!target || target.bDestroyed || target.health <= 0 || target.GetSpecies() == mySpec || (target is "PlayerPawn"));
+			if (needRival)
+			{
+				Actor best = null;
+				double bestDist = 1024.0;
+				BlockThingsIterator it = BlockThingsIterator.Create(self, 1024.0);
+				while (it.Next())
+				{
+					Actor mo = it.thing;
+					if (!mo || mo == self || mo.bDestroyed || !mo.bIsMonster || mo.health <= 0 || mo.bFriendly) continue;
+					Name oSpec = mo.GetSpecies();
+					if (oSpec == mySpec) continue;
+					double d = Distance2D(mo);
+					if (d > bestDist) continue;
+					if (CheckSight(mo) || d <= 480.0)
+					{
+						best = mo;
+						bestDist = d;
+					}
+				}
+				if (best)
+				{
+					target = best;
+					State stSee = FindState("See");
+					if (stSee && CurState && InStateSequence(CurState, FindState("Spawn")))
+					{
+						SetState(stSee);
+					}
+				}
+			}
 		}
 	}
 }

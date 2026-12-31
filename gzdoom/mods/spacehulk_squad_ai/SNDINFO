@@ -1,26 +1,177 @@
+// Radio squelch
 hulk/vox/clickon    sounds/vox/click_on.wav
 hulk/vox/clickoff   sounds/vox/click_off.wav
+
+// Brother voice bank 1: Default tactical Space Marine
 hulk/vox/syla       sounds/vox/syl_a.wav
 hulk/vox/syle       sounds/vox/syl_e.wav
 hulk/vox/syli       sounds/vox/syl_i.wav
 hulk/vox/sylo       sounds/vox/syl_o.wav
 hulk/vox/sylu       sounds/vox/syl_u.wav
 
+// Brother voice bank 2: Heavy / Assault Cannon / Thunder Hammer
+hulk/vox/hva        sounds/vox/hv_a.wav
+hulk/vox/hve        sounds/vox/hv_e.wav
+hulk/vox/hvi        sounds/vox/hv_i.wav
+hulk/vox/hvo        sounds/vox/hv_o.wav
+hulk/vox/hvu        sounds/vox/hv_u.wav
+
+// Brother voice bank 3: Crisp tactical Sergeant / Flamer
+hulk/vox/tca        sounds/vox/tc_a.wav
+hulk/vox/tce        sounds/vox/tc_e.wav
+hulk/vox/tci        sounds/vox/tc_i.wav
+hulk/vox/tco        sounds/vox/tc_o.wav
+hulk/vox/tcu        sounds/vox/tc_u.wav
+
+// Brother voice bank 4: Psychic Librarian / Apothecary
+hulk/vox/psa        sounds/vox/ps_a.wav
+hulk/vox/pse        sounds/vox/ps_e.wav
+hulk/vox/psi        sounds/vox/ps_i.wav
+hulk/vox/pso        sounds/vox/ps_o.wav
+hulk/vox/psu        sounds/vox/ps_u.wav
+
+// Tactical gear SFX
 hulk/auspex/ping    sounds/auspex_ping.wav
 hulk/tools/weld     sounds/weld.wav
 hulk/tools/doorbash sounds/door_bash.wav
 hulk/tools/charge   sounds/charge.wav
 hulk/tools/flare    sounds/flare.wav
 
+// Chaos Warband voices
+hulk/chaos/sight    sounds/chaos/sight.wav
+hulk/chaos/active   sounds/chaos/active.wav
+hulk/chaos/pain     sounds/chaos/pain.wav
+hulk/chaos/death    sounds/chaos/death.wav
+
+// Ork Boarding Party voices
+hulk/ork/sight      sounds/ork/sight.wav
+hulk/ork/active     sounds/ork/active.wav
+hulk/ork/pain       sounds/ork/pain.wav
+hulk/ork/death      sounds/ork/death.wav
+
+// Xenos / Genestealer extras
+hulk/xenos/click    sounds/xenos/click.wav
+hulk/xenos/screech_0 sounds/xenos/screech.wav
+hulk/xenos/sit1      sounds/scavenged/xenos/ALIESIT1
+hulk/xenos/sit2      sounds/scavenged/xenos/ALIESIT2
+hulk/xenos/sit3      sounds/scavenged/xenos/ALIESIT3
+hulk/xenos/sit4      sounds/scavenged/xenos/ALIESIT4
+hulk/xenos/sit5      sounds/scavenged/xenos/ALIESIT5
+$random hulk/xenos/screech { hulk/xenos/screech_0 hulk/xenos/sit1 hulk/xenos/sit2 hulk/xenos/sit3 hulk/xenos/sit4 hulk/xenos/sit5 }
+
+hulk/xenos/act1      sounds/scavenged/xenos/ALIEACT1
+hulk/xenos/act2      sounds/scavenged/xenos/ALIEACT2
+$random hulk/xenos/active { hulk/xenos/act1 hulk/xenos/act2 }
+
+hulk/xenos/att1      sounds/scavenged/xenos/ALIEATT1
+hulk/xenos/att2      sounds/scavenged/xenos/ALIEATT2
+hulk/xenos/att3      sounds/scavenged/xenos/ALIEATT3
+hulk/xenos/att4      sounds/scavenged/xenos/ALIEATT4
+hulk/xenos/att5      sounds/scavenged/xenos/ALIEATT5
+$random hulk/xenos/attack { hulk/xenos/att1 hulk/xenos/att2 hulk/xenos/att3 hulk/xenos/att4 hulk/xenos/att5 }
+
+hulk/xenos/clw1      sounds/scavenged/xenos/ALIECLW1
+hulk/xenos/clw2      sounds/scavenged/xenos/ALIECLW2
+hulk/xenos/clw3      sounds/scavenged/xenos/ALIECLW3
+hulk/xenos/clw4      sounds/scavenged/xenos/ALIECLW4
+$random hulk/xenos/claw { hulk/xenos/clw1 hulk/xenos/clw2 hulk/xenos/clw3 hulk/xenos/clw4 }
+
+hulk/xenos/pai1      sounds/scavenged/xenos/ALIEPAI1
+hulk/xenos/pai2      sounds/scavenged/xenos/ALIEPAI2
+hulk/xenos/pai3      sounds/scavenged/xenos/ALIEPAI3
+hulk/xenos/pai4      sounds/scavenged/xenos/ALIEPAI4
+$random hulk/xenos/pain { hulk/xenos/pai1 hulk/xenos/pai2 hulk/xenos/pai3 hulk/xenos/pai4 }
+
+hulk/xenos/dth1      sounds/scavenged/xenos/ALIEDTH1
+hulk/xenos/dth2      sounds/scavenged/xenos/ALIEDTH2
+hulk/xenos/dth3      sounds/scavenged/xenos/ALIEDTH3
+hulk/xenos/dth4      sounds/scavenged/xenos/ALIEDTH4
+$random hulk/xenos/death { hulk/xenos/dth1 hulk/xenos/dth2 hulk/xenos/dth3 hulk/xenos/dth4 }
+
+hulk/xenos/egg1      sounds/scavenged/xenos/EGGDEST
+hulk/xenos/egg2      sounds/scavenged/xenos/EGGOPEN
+$random hulk/xenos/eggpop { hulk/xenos/egg1 hulk/xenos/egg2 }
+
+// Scavenged gore SFX
+hulk/gore/drip       sounds/scavenged/gore/DSDRIP.flac
+hulk/gore/drop       sounds/scavenged/gore/BLODDROP.flac
+hulk/gore/spl1a      sounds/scavenged/gore/DSXDTH1A.flac
+hulk/gore/spl1b      sounds/scavenged/gore/DSXDTH1B.flac
+hulk/gore/spl1c      sounds/scavenged/gore/DSXDTH1C.flac
+hulk/gore/spl1d      sounds/scavenged/gore/DSXDTH1D.flac
+hulk/gore/spl1e      sounds/scavenged/gore/DSXDTH1E.flac
+hulk/gore/spl1f      sounds/scavenged/gore/DSXDTH1F.flac
+hulk/gore/spl2a      sounds/scavenged/gore/DSXDTH2A.flac
+hulk/gore/spl2b      sounds/scavenged/gore/DSXDTH2B.flac
+hulk/gore/spl2c      sounds/scavenged/gore/DSXDTH2C.flac
+hulk/gore/spl2d      sounds/scavenged/gore/DSXDTH2D.flac
+hulk/gore/spl2e      sounds/scavenged/gore/DSXDTH2E.flac
+hulk/gore/spl2f      sounds/scavenged/gore/DSXDTH2F.flac
+$random hulk/gore/splat { hulk/gore/spl1a hulk/gore/spl1b hulk/gore/spl1c hulk/gore/spl1d hulk/gore/spl1e hulk/gore/spl1f hulk/gore/spl2a hulk/gore/spl2b hulk/gore/spl2c hulk/gore/spl2d hulk/gore/spl2e hulk/gore/spl2f }
+
+$pitchshiftrange 2
+$pitchshift hulk/chaos/sight 3
+$pitchshift hulk/chaos/active 3
+$pitchshift hulk/chaos/pain 3
+$pitchshift hulk/chaos/death 3
+$pitchshift hulk/ork/sight 3
+$pitchshift hulk/ork/active 3
+$pitchshift hulk/ork/pain 3
+$pitchshift hulk/ork/death 3
+$pitchshift hulk/xenos/click 3
+$pitchshift hulk/xenos/screech 2
+
 $volume hulk/vox/clickon 0.50
 $volume hulk/vox/clickoff 0.42
-$volume hulk/vox/syla 0.68
-$volume hulk/vox/syle 0.68
-$volume hulk/vox/syli 0.68
-$volume hulk/vox/sylo 0.68
-$volume hulk/vox/sylu 0.68
+$volume hulk/vox/syla 0.72
+$volume hulk/vox/syle 0.72
+$volume hulk/vox/syli 0.72
+$volume hulk/vox/sylo 0.72
+$volume hulk/vox/sylu 0.72
+$volume hulk/vox/hva 0.78
+$volume hulk/vox/hve 0.78
+$volume hulk/vox/hvi 0.78
+$volume hulk/vox/hvo 0.78
+$volume hulk/vox/hvu 0.78
+$volume hulk/vox/tca 0.74
+$volume hulk/vox/tce 0.74
+$volume hulk/vox/tci 0.74
+$volume hulk/vox/tco 0.74
+$volume hulk/vox/tcu 0.74
+$volume hulk/vox/psa 0.70
+$volume hulk/vox/pse 0.70
+$volume hulk/vox/psi 0.70
+$volume hulk/vox/pso 0.70
+$volume hulk/vox/psu 0.70
 $volume hulk/auspex/ping 0.34
 $volume hulk/tools/weld 0.65
 $volume hulk/tools/doorbash 0.78
 $volume hulk/tools/charge 0.55
 $volume hulk/tools/flare 0.60
+$volume hulk/chaos/sight 0.85
+$volume hulk/chaos/active 0.62
+$volume hulk/chaos/pain 0.76
+$volume hulk/chaos/death 0.88
+$volume hulk/ork/sight 0.88
+$volume hulk/ork/active 0.64
+$volume hulk/ork/pain 0.76
+$volume hulk/ork/death 0.88
+$volume hulk/xenos/click 0.70
+$volume hulk/xenos/screech 0.82
+
+$pitchshift hulk/xenos/active 2
+$pitchshift hulk/xenos/attack 2
+$pitchshift hulk/xenos/claw 2
+$pitchshift hulk/xenos/pain 2
+$pitchshift hulk/xenos/death 2
+$pitchshift hulk/xenos/eggpop 2
+$pitchshift hulk/gore/splat 3
+
+$volume hulk/xenos/active 0.68
+$volume hulk/xenos/attack 0.80
+$volume hulk/xenos/claw 0.78
+$volume hulk/xenos/pain 0.78
+$volume hulk/xenos/death 0.88
+$volume hulk/xenos/eggpop 0.86
+$volume hulk/gore/splat 0.72
+$volume hulk/gore/drip 0.48

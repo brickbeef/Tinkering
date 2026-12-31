@@ -1,6 +1,6 @@
 GameInfo
 {
 	AddEventHandlers = "SpaceHulkSquadHandler", "SpaceHulkToolsHandler", "SpaceHulkMissionHandler", "SpaceHulkHudHandler", "SpaceHulkTacticsHandler", "SpaceHulkCommandHandler"
-	PlayerClasses = "SpaceHulkTactical", "SpaceHulkHeavy", "SpaceHulkApothecary", "SpaceHulkLibrarian"
+	PlayerClasses = "SpaceHulkTactical", "SpaceHulkHeavy", "SpaceHulkApothecary", "SpaceHulkLibrarian", "SpaceHulkAstartes", "SpaceHulkChaplain", "SpaceHulkAssaultTerm", "SpaceHulkVanguard"
 	NoRandomPlayerClass = true
 }

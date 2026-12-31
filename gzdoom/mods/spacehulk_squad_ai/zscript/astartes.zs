@@ -8,7 +8,7 @@ class SH_PerkHelper
 	{
 		CVar cv = CVar.FindCVar("sh_req_perk");
 		if (!cv) return 0;
-		return clamp(cv.GetInt(), 0, 4);
+		return clamp(cv.GetInt(), 0, 5);
 	}
 
 	static string PerkLabel(int p = -1)
@@ -325,7 +325,7 @@ class SH_LoadoutHelper
 	{
 		CVar cv = CVar.FindCVar("sh_loadout");
 		if (!cv) return 0;
-		return clamp(cv.GetInt(), 0, 3);
+		return clamp(cv.GetInt(), 0, 5);
 	}
 
 	static string LoadoutLabel(int l = -1)
@@ -334,6 +334,8 @@ class SH_LoadoutHelper
 		if (val == 1) return "HEAVY ASSAULT";
 		if (val == 2) return "PURGE";
 		if (val == 3) return "SPEARHEAD";
+		if (val == 4) return "PLASMA";
+		if (val == 5) return "MELTA";
 		return "BALANCED";
 	}
 
@@ -368,6 +370,52 @@ class SH_LoadoutHelper
 			p.GiveInventory("AssaultCannonAmmo", 200);
 			p.A_SelectWeapon("Stormbolter");
 		}
+		else if (lo == 4)
+		{
+			// Plasma Specialist: SH_PlasmaGun + full cell reserve
+			if (!p.FindInventory("SH_PlasmaGun")) p.GiveInventory("SH_PlasmaGun", 1);
+			if (p.CountInv("SH_PlasmaAmmo") < 200) p.GiveInventory("SH_PlasmaAmmo", 200 - p.CountInv("SH_PlasmaAmmo"));
+			p.A_SelectWeapon("SH_PlasmaGun");
+		}
+		else if (lo == 5)
+		{
+			// Melta Breacher: SH_MeltaGun + full fuel cells
+			if (!p.FindInventory("SH_MeltaGun")) p.GiveInventory("SH_MeltaGun", 1);
+			if (p.CountInv("SH_MeltaAmmo") < 12) p.GiveInventory("SH_MeltaAmmo", 12 - p.CountInv("SH_MeltaAmmo"));
+			p.A_SelectWeapon("SH_MeltaGun");
+		}
+		else if (lo == 0)
+		{
+			// Class Default: honor each class's signature weapon and log active class clearly.
+			if (p is "SpaceHulkHeavy")
+			{
+				if (!p.FindInventory("AssaultCannon")) p.GiveInventory("AssaultCannon", 1);
+				p.A_SelectWeapon("AssaultCannon");
+			}
+			else if (p is "SpaceHulkApothecary")
+			{
+				if (!p.FindInventory("SH_Narthecium")) p.GiveInventory("SH_Narthecium", 1);
+			}
+			else if (p is "SpaceHulkLibrarian")
+			{
+				if (!p.FindInventory("SH_ForceSword")) p.GiveInventory("SH_ForceSword", 1);
+			}
+			else if (p is "SpaceHulkAstartes")
+			{
+				if (!p.FindInventory("SH_BreacherShield")) p.GiveInventory("SH_BreacherShield", 1);
+			}
+			else if (p is "SpaceHulkAssaultTerm")
+			{
+				if (!p.FindInventory("ThunderHammer")) p.GiveInventory("ThunderHammer", 1);
+				p.A_SelectWeapon("ThunderHammer");
+			}
+			else if (p is "SpaceHulkVanguard")
+			{
+				if (!p.FindInventory("LightningClaws")) p.GiveInventory("LightningClaws", 1);
+				p.A_SelectWeapon("LightningClaws");
+			}
+		}
+		Console.Printf("[Class] Active PlayerPawn=%s (Speed=%.2f HP=%d/%d)", p.GetClassName(), p.Speed, p.health, p.MaxHealth);
 	}
 }
 
@@ -461,7 +509,7 @@ class SH_AstartesBolt : Actor
 		Scale 0.42;
 		RenderStyle "Add";
 		Alpha 0.95;
-		SeeSound "weapons/shotgf";
+		SeeSound "stormbolter/fire";
 		DeathSound "imp/shotx";
 		Species "Astartes";
 		+DONTHARMSPECIES
@@ -471,7 +519,7 @@ class SH_AstartesBolt : Actor
 	{
 		Super.PostBeginPlay();
 		A_AttachLight("bolt", DynamicLight.PointLight, 0xFFAA33, 52, 40, DYNAMICLIGHT.LF_ATTENUATE, (0, 0, 2));
-		A_StartSound("weapons/shotgf", CHAN_AUTO, CHANF_DEFAULT, 0.58, ATTN_NORM, 0.72);
+		A_StartSound("stormbolter/fire", CHAN_AUTO, CHANF_DEFAULT, 0.65, ATTN_NORM, 0.90);
 	}
 
 	override void OnDestroy()
@@ -638,11 +686,11 @@ class SH_AstartesAssault : SH_AstartesBase
 	{
 		Tag "Assault Marine";
 		Health 310;
-		Speed 13.5;
+		Speed 11.5;
 		PainChance 36;
 		MeleeRange 72;
-		MaxTargetRange 640;
-		MinMissileChance 135;
+		MaxTargetRange 520;
+		MinMissileChance 96;
 		Translation "112:127=176:191";
 		PainSound "grunt/pain";
 		DeathSound "grunt/death";
@@ -661,11 +709,11 @@ class SH_AstartesAssault : SH_AstartesBase
 			PLAY F 3
 			{
 				A_FaceTarget();
-				A_StartSound("weapons/sawhit", CHAN_WEAPON, CHANF_DEFAULT, 0.85, ATTN_NORM, 0.88);
-				A_CustomMeleeAttack(int(random(28, 42) * SH_PerkHelper.DamageMult()), "weapons/sawhit", "", "Melee");
+				A_StartSound("forcesword/hit", CHAN_WEAPON, CHANF_DEFAULT, 0.90, ATTN_NORM, 0.92);
+				A_CustomMeleeAttack(int(random(28, 42) * SH_PerkHelper.DamageMult()), "forcesword/hit", "", "Melee");
 			}
 			PLAY E 3 A_FaceTarget;
-			PLAY F 3 A_CustomMeleeAttack(int(random(24, 36) * SH_PerkHelper.DamageMult()), "weapons/sawhit", "", "Melee");
+			PLAY F 3 A_CustomMeleeAttack(int(random(24, 36) * SH_PerkHelper.DamageMult()), "forcesword/hit", "", "Melee");
 			Goto See;
 		Missile:
 			PLAY E 3 A_FaceTarget;

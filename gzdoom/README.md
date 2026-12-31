@@ -5,18 +5,22 @@ A single-player GZDoom install that runs two free total conversions on Freedoom 
 
 ## Space Hulk UZDoom Overhaul (Quick Controls & Features)
 
-Launch via `Space Hulk - Random Mission.lnk` (generates a fresh 4-map Obsidian v20 Space Hulk pack with DarkDoomZ lighting and opens the Terminator class picker).
+Launch via `Space Hulk.lnk` (opens the launcher to generate a fresh 4-map Obsidian v20 Space Hulk pack with DarkDoomZ lighting, Armory overrides, and class selection).
 
-### Controls
+### Controls (matches `mods/spacehulk_squad_ai/keyconf.txt`)
 - **Left-Click**: Primary ranged weapon (unlimited reserve ammo with real magazine sizes)
-- **Right-Click**: Instant **Off-Hand Power Fist / Force Sword / Chainfist Cleave** (works at any time, even mid-reload or mid-fire!)
-- **R**: Tactical Reload (and **Retry This Map** on the Mission Complete / Mission Failed screen)
-- **N**: **Next Random Mission** on the Mission Complete / Mission Failed screen (instant in-engine transition to the next generated Space Hulk map + new random mission mode)
-- **F**: Shoulder Flashlight toggle
+- **J** (or **Right-Click** if bound): **Off-Hand Melee Cleave** (Power Fist / Force Sword / Chainfist)
+- **R**: Tactical Reload
+- **C**: Context Command (BiA)
 - **Q**: Throw Tactical Flare (unlimited with short cooldown; lights dark corridors for ~40s)
-- **G**: Weld / Unseal Bulkhead Door (Genestealers claw and bash welded bulkheads until they breach)
-- **Shift**: Heavy Terminator Charge Burst (short armored bull-rush that slams/staggers Genestealers)
+- **G**: Throw Frag / Melta Charge
+- **H**: Weld / Unseal Bulkhead Door (Genestealers claw and bash welded bulkheads until they breach)
+- **X**: Chaplain Charge Burst (short armored bull-rush that slams/staggers Genestealers)
 - **K**: Medicae Stimm (+40 HP)
+- **F**: Shoulder Flashlight / Torch toggle (`SwitchTorch`)
+- **V**: Cycle Squad Helmet-Cam
+- **T**: Toggle Tactical HUD
+- **Z / B / N**: Squad Orders — Follow / Hold Position / Regroup On Me
 
 ### Included Systems
 - **4 Terminator Classes**: Tactical (Stormbolter & Power Fist), Heavy (Assault Cannon, Heavy Flamer & Power Fist), Apothecary (Stormbolter, Chainfist, 5 Stimms & passive squad aura), Librarian (Stormbolter, Force Sword & faster Charge).
@@ -115,7 +119,7 @@ If NashGore NEXT fails, download `nashgore_next.zip` from [ModDB](https://www.mo
 
 ## Engine layout
 
-- **Space Hulk: Deathwing TC** runs on side-by-side **UZDoom 5.0.4** (`game\uzdoom\uzdoom.exe`) when present, avoiding GZDoom 4.14.2 stability issues.
+- **Space Hulk: Deathwing TC** runs on side-by-side **UZDoom 5.0.5** (`game\uzdoom\uzdoom.exe`) when present, avoiding GZDoom 4.14.2 stability issues.
 - **Aliens: Eradication TC** stays on **GZDoom 4.14.2** (`game\gzdoom.exe` with `openal32.dll` 1.23.1).
 - On built-in maps with no `Next` map in `MAPINFO`, the mission director announces sector purge instead of calling `ExitLevel` (which would kick back to the main menu).
 
@@ -129,9 +133,9 @@ The squad AI addon fills a Deathwing squad on every map, including the extra pac
 
 | Key | Order |
 | --- | --- |
-| G | Follow / Advance |
-| H | Hold Position / Overwatch |
-| J | Regroup on Player |
+| Z | Follow / Advance |
+| B | Hold Position / Overwatch |
+| N | Regroup on Player |
 
 | CVar | Default | Meaning |
 | --- | --- | --- |

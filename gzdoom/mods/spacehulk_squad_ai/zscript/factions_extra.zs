@@ -14,16 +14,16 @@ class SH_ChaosBolt : Actor
 		Radius 4;
 		Height 6;
 		Speed 44;
-		DamageFunction (random(6, 11));
+		DamageFunction (random(4, 7));
 		Projectile;
 		+BRIGHT
 		Scale 0.44;
 		RenderStyle "Add";
 		Alpha 0.96;
 		Translation "112:127=176:191", "160:167=176:191";
-		SeeSound "weapons/shotgf";
+		SeeSound "stormbolter/fire";
 		DeathSound "imp/shotx";
-		Species "Brood";
+		Species "Chaos";
 		+DONTHARMSPECIES
 	}
 
@@ -31,7 +31,7 @@ class SH_ChaosBolt : Actor
 	{
 		Super.PostBeginPlay();
 		A_AttachLight("cbolt", DynamicLight.PointLight, 0xFF3322, 56, 42, DYNAMICLIGHT.LF_ATTENUATE, (0, 0, 2));
-		A_StartSound("weapons/shotgf", CHAN_AUTO, CHANF_DEFAULT, 0.56, ATTN_NORM, 0.64);
+		A_StartSound("stormbolter/fire", CHAN_AUTO, CHANF_DEFAULT, 0.62, ATTN_NORM, 0.78);
 	}
 
 	override void OnDestroy()
@@ -47,13 +47,13 @@ class SH_ChaosBolt : Actor
 			// Suppressing Traitor Bolter rounds rattle player aim slightly and slow allied Marines briefly
 			if (target is "PlayerPawn")
 			{
-				target.A_SetPitch(clamp(target.pitch + frandom(-0.85, 0.85), -85.0, 85.0), SPF_INTERPOLATE);
-				target.A_SetAngle(target.angle + frandom(-0.55, 0.55), SPF_INTERPOLATE);
+				target.A_SetPitch(clamp(target.pitch + frandom(-0.45, 0.45), -85.0, 85.0), SPF_INTERPOLATE);
+				target.A_SetAngle(target.angle + frandom(-0.30, 0.30), SPF_INTERPOLATE);
 			}
 			else if ((target is "TerminatorBase" || target is "SH_AstartesBase") && target.bFriendly)
 			{
-				target.vel.x *= 0.45;
-				target.vel.y *= 0.45;
+				target.vel.x *= 0.78;
+				target.vel.y *= 0.78;
 			}
 		}
 		return Super.DoSpecialDamage(target, damage, damagetype);
@@ -87,7 +87,7 @@ class SH_ChaosPlasma : Actor
 		Translation "192:207=176:191", "112:127=160:167";
 		SeeSound "weapons/plasmaf";
 		DeathSound "weapons/plasmax";
-		Species "Brood";
+		Species "Chaos";
 		+DONTHARMSPECIES
 	}
 
@@ -125,18 +125,19 @@ class SH_ChaosCultist : SH_CultBase
 	Default
 	{
 		Tag "Chaos Cultist";
+		Species "Chaos";
 		Health 75;
 		Speed 9.5;
 		PainChance 130;
 		Scale 0.96;
 		MeleeRange 52;
 		MaxTargetRange 1050;
-		MinMissileChance 96;
+		MinMissileChance 72;
 		Translation "112:127=176:191", "48:79=96:111", "128:143=176:191";
-		SeeSound "grunt/sight";
-		PainSound "grunt/pain";
-		DeathSound "grunt/death";
-		ActiveSound "grunt/active";
+		SeeSound "hulk/chaos/sight";
+		PainSound "hulk/chaos/pain";
+		DeathSound "hulk/chaos/death";
+		ActiveSound "hulk/chaos/active";
 	}
 
 	override void PostBeginPlay()
@@ -165,12 +166,18 @@ class SH_ChaosCultist : SH_CultBase
 			{
 				if (IsSuppressed())
 				{
-					A_ChaosCultStep(12.0);
+					// Sidestep lightly instead of locking sideways forever, and return blind/suppressive fire on sight
+					A_ChaosCultStep(7.0);
+					if (target && CheckSight(target) && random(0, 99) < 28)
+					{
+						return ResolveState("Missile");
+					}
 				}
 				else
 				{
 					A_Chase();
 				}
+				return ResolveState(null);
 			}
 			Loop;
 		Missile:
@@ -219,19 +226,20 @@ class SH_TraitorMarine : SH_CultBase
 	Default
 	{
 		Tag "Traitor Marine";
-		Health 260;
-		Speed 9.0;
-		Mass 420;
-		PainChance 38;
-		Scale 1.10;
+		Species "Chaos";
+		Health 160;
+		Speed 8.5;
+		Mass 360;
+		PainChance 70;
+		Scale 1.08;
 		MeleeRange 64;
-		MaxTargetRange 1300;
-		MinMissileChance 64;
+		MaxTargetRange 1150;
+		MinMissileChance 88;
 		Translation "112:127=176:191", "192:207=96:111", "48:79=160:167";
-		SeeSound "grunt/sight";
-		PainSound "grunt/pain";
-		DeathSound "grunt/death";
-		ActiveSound "grunt/active";
+		SeeSound "hulk/chaos/sight";
+		PainSound "hulk/chaos/pain";
+		DeathSound "hulk/chaos/death";
+		ActiveSound "hulk/chaos/active";
 	}
 
 	override void PostBeginPlay()
@@ -266,12 +274,18 @@ class SH_TraitorMarine : SH_CultBase
 			{
 				if (IsSuppressed())
 				{
-					A_TraitorPeek(14.0);
+					// Power-armored Traitors hold line and aggressively return suppressing bolter fire
+					A_TraitorPeek(8.0);
+					if (target && CheckSight(target) && random(0, 99) < 42)
+					{
+						return ResolveState("Missile");
+					}
 				}
 				else
 				{
 					A_Chase();
 				}
+				return ResolveState(null);
 			}
 			Loop;
 		Melee:
@@ -324,18 +338,19 @@ class SH_ChaosLord : SH_ApexBossBase
 	Default
 	{
 		Tag "Chaos Lord";
+		Species "Chaos";
 		Health 2300;
 		Speed 12.5;
 		PainChance 18;
 		Scale 1.38;
 		MeleeRange 82;
 		MaxTargetRange 1450;
-		MinMissileChance 68;
+		MinMissileChance 72;
 		Translation "16:47=176:191", "48:79=96:111", "112:127=160:167";
-		SeeSound "baron/sight";
-		PainSound "baron/pain";
-		DeathSound "baron/death";
-		ActiveSound "baron/active";
+		SeeSound "hulk/chaos/sight";
+		PainSound "hulk/chaos/pain";
+		DeathSound "hulk/chaos/death";
+		ActiveSound "hulk/chaos/active";
 	}
 
 	override void PostBeginPlay()
@@ -352,6 +367,7 @@ class SH_ChaosLord : SH_ApexBossBase
 		if (level.time >= nextOathTic)
 		{
 			nextOathTic = level.time + 220;
+			A_StartSound("hulk/chaos/sight", CHAN_VOICE, CHANF_DEFAULT, 0.95, ATTN_NORM, 0.72);
 			A_BossRallyBrood(520.0, 20);
 		}
 	}
@@ -426,7 +442,7 @@ class SH_OrkDakkaSlug : Actor
 		Alpha 0.94;
 		SeeSound "shotguy/attack";
 		DeathSound "imp/shotx";
-		Species "Brood";
+		Species "Orks";
 		+DONTHARMSPECIES
 	}
 
@@ -461,6 +477,7 @@ class SH_OrkBoy : SH_CultBase
 	Default
 	{
 		Tag "Ork Boy";
+		Species "Orks";
 		Health 115;
 		Speed 11.5;
 		Mass 180;
@@ -471,10 +488,10 @@ class SH_OrkBoy : SH_CultBase
 		MinMissileChance 96;
 		-AVOIDMELEE
 		Translation "16:47=112:127", "48:79=128:143", "80:111=112:127";
-		SeeSound "demon/sight";
-		PainSound "demon/pain";
-		DeathSound "demon/death";
-		ActiveSound "demon/active";
+		SeeSound "hulk/ork/sight";
+		PainSound "hulk/ork/pain";
+		DeathSound "hulk/ork/death";
+		ActiveSound "hulk/ork/active";
 	}
 
 	override bool AddSuppression(double amt)
@@ -541,20 +558,21 @@ class SH_OrkNob : SH_CultBase
 	Default
 	{
 		Tag "Ork Nob";
-		Health 340;
+		Species "Orks";
+		Health 220;
 		Speed 9.5;
 		Mass 460;
-		PainChance 42;
+		PainChance 68;
 		Scale 1.18;
 		MeleeRange 72;
 		MaxTargetRange 1080;
 		MinMissileChance 74;
 		-AVOIDMELEE
 		Translation "16:47=112:127", "48:79=176:191", "80:111=112:127";
-		SeeSound "demon/sight";
-		PainSound "demon/pain";
-		DeathSound "demon/death";
-		ActiveSound "demon/active";
+		SeeSound "hulk/ork/sight";
+		PainSound "hulk/ork/pain";
+		DeathSound "hulk/ork/death";
+		ActiveSound "hulk/ork/active";
 	}
 
 	override bool AddSuppression(double amt)
@@ -614,8 +632,8 @@ class SH_OrkNob : SH_CultBase
 			CPOS H 5;
 			CPOS I 5 A_Scream;
 			CPOS J 5 A_NoBlocking;
-			CPOS KLM 4;
-			CPOS N -1;
+			CPOS K 5;
+			CPOS L -1;
 			Stop;
 	}
 }
@@ -628,6 +646,7 @@ class SH_OrkWarboss : SH_ApexBossBase
 	Default
 	{
 		Tag "Ork Warboss";
+		Species "Orks";
 		Health 2400;
 		Speed 13.0;
 		PainChance 16;
@@ -636,10 +655,10 @@ class SH_OrkWarboss : SH_ApexBossBase
 		MaxTargetRange 1350;
 		MinMissileChance 70;
 		Translation "16:47=112:127", "48:79=176:191", "112:127=112:127";
-		SeeSound "baron/sight";
-		PainSound "baron/pain";
-		DeathSound "baron/death";
-		ActiveSound "baron/active";
+		SeeSound "hulk/ork/sight";
+		PainSound "hulk/ork/pain";
+		DeathSound "hulk/ork/death";
+		ActiveSound "hulk/ork/active";
 	}
 
 	override void PostBeginPlay()
@@ -652,6 +671,7 @@ class SH_OrkWarboss : SH_ApexBossBase
 
 	void A_WarbossWaaagh()
 	{
+		A_StartSound("hulk/ork/sight", CHAN_VOICE, CHANF_DEFAULT, 1.0, ATTN_NORM, 0.78);
 		A_BossRallyBrood(560.0, 25);
 		// Boost nearby Orks' speed for a WAAAGH! surge
 		ThinkerIterator it = ThinkerIterator.Create("SH_CultBase");
@@ -727,9 +747,7 @@ class SH_OrkWarboss : SH_ApexBossBase
 			BOSS I 6 A_RemoveLight("bossaura");
 			BOSS J 6 A_Scream;
 			BOSS K 6;
-			BOSS L 6 A_NoBlocking;
-			BOSS MN 6;
-			BOSS O -1;
+			BOSS L -1 A_NoBlocking;
 			Stop;
 	}
 }

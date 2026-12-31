@@ -121,6 +121,10 @@ class SH_ApexBossBase : Actor
 		bInvisible = false;
 		bShadow = false;
 		A_SetRenderStyle(1.0, STYLE_Normal);
+		if (SH_FactionHelper.GetEnemyFaction() == 5)
+		{
+			bNoInfighting = false;
+		}
 		if (auraLightColor != 0)
 		{
 			A_AttachLight("bossaura", DynamicLight.PointLight, auraLightColor, 140, 110, DYNAMICLIGHT.LF_ATTENUATE, (0, 0, 38));
@@ -183,10 +187,10 @@ class SH_Broodlord : SH_ApexBossBase
 		MaxTargetRange 1200;
 		MinMissileChance 96;
 		Translation "16:47=176:191", "112:127=250:254", "48:79=96:111";
-		SeeSound "baron/sight";
-		PainSound "baron/pain";
-		DeathSound "baron/death";
-		ActiveSound "baron/active";
+		SeeSound "hulk/xenos/screech";
+		PainSound "hulk/xenos/pain";
+		DeathSound "hulk/xenos/death";
+		ActiveSound "hulk/xenos/active";
 	}
 
 	override void PostBeginPlay()
@@ -279,10 +283,10 @@ class SH_CultPatriarch : SH_ApexBossBase
 		MaxTargetRange 1400;
 		MinMissileChance 72;
 		Translation "16:47=250:254", "112:127=160:167", "48:79=192:207";
-		SeeSound "baron/sight";
-		PainSound "baron/pain";
-		DeathSound "baron/death";
-		ActiveSound "baron/active";
+		SeeSound "hulk/xenos/screech";
+		PainSound "hulk/xenos/pain";
+		DeathSound "hulk/xenos/death";
+		ActiveSound "hulk/xenos/active";
 	}
 
 	override void PostBeginPlay()

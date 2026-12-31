@@ -89,7 +89,7 @@ function Show-SHAssetPicker {
     $cmbCat.ForeColor = $colText
     $cmbCat.Location = New-Object System.Drawing.Point(10, 32)
     $cmbCat.Size = New-Object System.Drawing.Size(286, 24)
-    [void]$cmbCat.Items.AddRange(@('All Categories', 'Squad & Allies', 'Enemies', 'Bosses', 'Props & Pickups'))
+    [void]$cmbCat.Items.AddRange(@('All Categories', 'Squad & Allies', 'Enemies', 'Bosses', 'Props & Pickups', 'Weapons'))
     $cmbCat.SelectedIndex = 0
     $pnlLeft.Controls.Add($cmbCat)
 
@@ -216,7 +216,7 @@ function Show-SHAssetPicker {
     $cmbSprKind.ForeColor = $colText
     $cmbSprKind.Location = New-Object System.Drawing.Point(10, 32)
     $cmbSprKind.Size = New-Object System.Drawing.Size(286, 24)
-    [void]$cmbSprKind.Items.AddRange(@('All Sprites', 'Animated Units (40f)', 'Props & Pickups', 'Classic Default'))
+    [void]$cmbSprKind.Items.AddRange(@('All Sprites', 'Animated Units (40f)', 'Weapons & Off-Hand', 'Props & Pickups', 'Classic Default'))
     $cmbSprKind.SelectedIndex = 0
     $pnlRight.Controls.Add($cmbSprKind)
 
@@ -283,7 +283,9 @@ function Show-SHAssetPicker {
 
     $updateHeader = {
         $cnt = $workOv.Count
-        $lblSub.Text = ('Pack: {0}  |  Chapter: {1}  |  Custom overrides: {2}  (Applies on next deploy from Campaign, Skirmish, or Seeds)' -f [string]$Visuals.spritePack, [string]$Visuals.chapter, $cnt)
+        $spName = if ($Visuals.Contains('spritePack')) { [string]$Visuals['spritePack'] } else { '' }
+        $chName = if ($Visuals.Contains('chapter')) { [string]$Visuals['chapter'] } else { 'ultramarines' }
+        $lblSub.Text = ('Pack: {0}  |  Chapter: {1}  |  Custom overrides: {2}  (Applies on next deploy from Campaign, Skirmish, or Seeds)' -f $spName, $chName, $cnt)
     }
 
     $drawSizeBar = {
@@ -356,6 +358,7 @@ function Show-SHAssetPicker {
             $selIdx = -1
             foreach ($sp in $spriteSets) {
                 if ($kindF -eq 'Animated Units (40f)' -and $sp.Kind -ne 'unit') { continue }
+                if ($kindF -eq 'Weapons & Off-Hand' -and $sp.Kind -ne 'weapon') { continue }
                 if ($kindF -eq 'Props & Pickups' -and $sp.Kind -ne 'prop') { continue }
                 if ($kindF -eq 'Classic Default' -and $sp.Kind -ne 'classic') { continue }
                 if ($q -and ($sp.Label.ToLowerInvariant() -notlike ('*' + $q + '*'))) { continue }
@@ -390,9 +393,13 @@ function Show-SHAssetPicker {
             $oldImg = $pbPreview.Image
             $pbPreview.Image = $null
             if ($oldImg) { $oldImg.Dispose() }
-            $prev = Get-SHSpritePreviewBitmap -GameDir $GameDir -Role $r -SpritePrefix $eff.Sprite -SpriteMap $spriteMap -ChapterKey ([string]$Visuals.chapter) -CustomArmorHex ([string]$Visuals.customArmorHex)
+            $chKey = if ($Visuals.Contains('chapter')) { [string]$Visuals['chapter'] } else { 'ultramarines' }
+            $hexKey = if ($Visuals.Contains('customArmorHex')) { [string]$Visuals['customArmorHex'] } else { '#808080' }
+            $prev = Get-SHSpritePreviewBitmap -GameDir $GameDir -Role $r -SpritePrefix $eff.Sprite -SpriteMap $spriteMap -ChapterKey $chKey -CustomArmorHex $hexKey
             if ($prev.Bitmap) { $pbPreview.Image = $prev.Bitmap }
+            $pbPreview.Refresh()
             & $drawSizeBar $clampedH ([int]$r.DefaultHeight) $r.Label
+            $pbSizeBar.Refresh()
             & $updateHeader
         }
         finally { $state.Busy = $false }

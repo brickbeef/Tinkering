@@ -197,7 +197,8 @@ class SpaceHulkMissionHandler : EventHandler
 		bossTitle = "";
 
 		CVar opCv = CVar.FindCVar("sh_operation_stages");
-		opTotalStages = (opCv && opCv.GetInt() >= 3) ? 3 : 1;
+		int reqStages = opCv ? opCv.GetInt() : 1;
+		opTotalStages = (reqStages >= 4) ? 4 : ((reqStages >= 3) ? 3 : 1);
 		opStage = ParseMapStageNumber();
 		if (opTotalStages <= 1) opStage = 1;
 		opStageLabel = StageNameFor(opStage);
@@ -222,7 +223,7 @@ class SpaceHulkMissionHandler : EventHandler
 		if (mn.Length() >= 5 && mn.Left(3) == "MAP")
 		{
 			int n = mn.Mid(3).ToInt();
-			if (n >= 1 && n <= 3) return n;
+			if (n >= 1 && n <= 4) return n;
 		}
 		return 1;
 	}
@@ -230,7 +231,8 @@ class SpaceHulkMissionHandler : EventHandler
 	string StageNameFor(int st)
 	{
 		if (st == 1) return "BREACH";
-		if (st == 2) return "STRONGHOLD";
+		if (st == 2) return "DEPOT";
+		if (st == 3) return "STRONGHOLD";
 		return "FINAL PURGE";
 	}
 
@@ -423,7 +425,7 @@ class SpaceHulkMissionHandler : EventHandler
 		{
 			slot = mn.Mid(3).ToInt();
 		}
-		if (slot <= 0) return random(1, 4);
+		if (slot <= 1) return random(1, 4);
 		int idx = slot - 1;
 		int cycle = idx / 4;
 		int pos = idx % 4;
@@ -514,7 +516,7 @@ class SpaceHulkMissionHandler : EventHandler
 				}
 				Name foeCls = SH_FactionHelper.PickHostileClass(false, false);
 				Actor foe = Actor.Spawn(foeCls, sp, ALLOW_REPLACE);
-				if (foe && foe.TestMobjLocation())
+				if (foe && IsSafeSpawnSpot(foe))
 				{
 					foe.SetOrigin((foe.pos.x, foe.pos.y, foe.floorz), false);
 					foe.target = player;
@@ -832,19 +834,20 @@ class SpaceHulkMissionHandler : EventHandler
 		if (!hasAnchor) return;
 
 		int placed = 0;
-		for (int k = 0; k < want * 5 && placed < want; k++)
+		for (int k = 0; k < want * 10 && placed < want; k++)
 		{
 			double ang = k * 55.0 + frandom(-20.0, 20.0);
-			double dist = frandom(28.0, 145.0);
+			double dist = frandom(28.0, 110.0);
 			Vector3 sp = anchor + (cos(ang) * dist, sin(ang) * dist, 0);
+			if (!Level.IsPointInLevel(sp)) continue;
 			Actor g = Actor.Spawn("SH_ImperialGuard", sp, ALLOW_REPLACE);
 			if (!g) continue;
-			if (!g.TestMobjLocation())
+			g.SetOrigin((g.pos.x, g.pos.y, g.floorz), false);
+			if (!g.TestMobjLocation() || !g.CheckSight(player))
 			{
 				g.Destroy();
 				continue;
 			}
-			g.SetOrigin((g.pos.x, g.pos.y, g.floorz), false);
 			SH_ImperialGuard ig = SH_ImperialGuard(g);
 			if (ig)
 			{
@@ -1053,6 +1056,10 @@ class SpaceHulkMissionHandler : EventHandler
 		if (!reinforced && level.time >= 20)
 		{
 			ReinforceHostiles(player);
+		}
+		if (level.time == 24)
+		{
+			PurgeWallStuckHostiles();
 		}
 		if (!initialized || missionState != STATE_ACTIVE)
 		{
@@ -1328,7 +1335,7 @@ class SpaceHulkMissionHandler : EventHandler
 				Name evacCls = SH_FactionHelper.PickHostileClass(false, (evacWave >= 3));
 				Actor foe = Actor.Spawn(evacCls, sp, ALLOW_REPLACE);
 				if (!foe) continue;
-				if (!foe.TestMobjLocation())
+				if (!IsSafeSpawnSpot(foe))
 				{
 					foe.Destroy();
 					continue;
@@ -1380,7 +1387,7 @@ class SpaceHulkMissionHandler : EventHandler
 				{
 					Vector3 sp = bn.pos + (frandom(-48, 48), frandom(-48, 48), 0);
 					Actor foe = Actor.Spawn("Genestealer1", sp);
-					if (foe && foe.TestMobjLocation())
+					if (foe && IsSafeSpawnSpot(foe))
 					{
 						foe.target = player;
 					}
@@ -1683,7 +1690,7 @@ class SpaceHulkMissionHandler : EventHandler
 				Name ambCls0 = SH_FactionHelper.PickHostileClass(false, false);
 				Actor foe = Actor.Spawn(ambCls0, (base.x + ox, base.y + oy, base.z), ALLOW_REPLACE);
 				if (!foe) continue;
-				if (!foe.TestMobjLocation() || player.CheckSight(foe))
+				if (!IsSafeSpawnSpot(foe) || player.CheckSight(foe))
 				{
 					foe.Destroy();
 					continue;
@@ -1715,7 +1722,7 @@ class SpaceHulkMissionHandler : EventHandler
 				Name ambCls1 = SH_FactionHelper.PickHostileClass(false, false);
 				Actor foe = Actor.Spawn(ambCls1, sp, ALLOW_REPLACE);
 				if (!foe) continue;
-				if (!foe.TestMobjLocation() || player.CheckSight(foe))
+				if (!IsSafeSpawnSpot(foe) || player.CheckSight(foe))
 				{
 					foe.Destroy();
 					continue;
@@ -1729,6 +1736,48 @@ class SpaceHulkMissionHandler : EventHandler
 			}
 		}
 		return spawned;
+	}
+
+	// Comprehensive wall/void/ceiling clearance check for enemy spawns
+	bool IsSafeSpawnSpot(Actor foe)
+	{
+		if (!foe || foe.bDestroyed) return false;
+		if (!level.IsPointInLevel(foe.pos)) return false;
+		foe.SetOrigin((foe.pos.x, foe.pos.y, foe.floorz), false);
+		if (foe.ceilingz - foe.floorz < foe.height + 4.0) return false;
+		if (!foe.TestMobjLocation()) return false;
+		double probe = max(8.0, foe.radius * 0.65);
+		if (!foe.CheckMove((foe.pos.x + probe, foe.pos.y), false) &&
+			!foe.CheckMove((foe.pos.x - probe, foe.pos.y), false)) return false;
+		if (!foe.CheckMove((foe.pos.x, foe.pos.y + probe), false) &&
+			!foe.CheckMove((foe.pos.x, foe.pos.y - probe), false)) return false;
+		return true;
+	}
+
+	// One-time sweep to remove any Obsidian-placed or initial enemies wedged inside walls
+	void PurgeWallStuckHostiles()
+	{
+		Array<Actor> bad;
+		ThinkerIterator it = ThinkerIterator.Create("Actor");
+		Actor mo;
+		while (mo = Actor(it.Next()))
+		{
+			if (!mo || mo.bDestroyed || !mo.bIsMonster || mo.bFriendly || mo.health <= 0) continue;
+			if (mo is "PlayerPawn") continue;
+			bool stuck = false;
+			if (!level.IsPointInLevel(mo.pos)) stuck = true;
+			else if (mo.ceilingz - mo.floorz < mo.height) stuck = true;
+			else if (!mo.TestMobjLocation()) stuck = true;
+			if (stuck) bad.Push(mo);
+		}
+		for (int i = 0; i < bad.Size(); i++)
+		{
+			if (bad[i] && !bad[i].bDestroyed) bad[i].Destroy();
+		}
+		if (bad.Size() > 0)
+		{
+			Console.Printf("[SpawnGuard] Removed %d wall-stuck hostile(s)", bad.Size());
+		}
 	}
 
 	// Map-load swarm reinforcement scaled by sh_swarm_level (1=Standard, 2=Relentless, 3=Overwhelming).
@@ -1771,7 +1820,7 @@ class SpaceHulkMissionHandler : EventHandler
 			Name reinfCls = SH_FactionHelper.PickHostileClass((spawned % 2) == 0, (spawned % 11) == 0);
 			Actor foe = Actor.Spawn(reinfCls, (sp.x, sp.y, base.z), ALLOW_REPLACE);
 			if (!foe) continue;
-			if (!foe.TestMobjLocation())
+			if (!IsSafeSpawnSpot(foe))
 			{
 				foe.Destroy();
 				continue;
@@ -1796,7 +1845,7 @@ class SpaceHulkMissionHandler : EventHandler
 				: SH_FactionHelper.PickHostileClass((placed % 2) == 0, false);
 			Actor foe = Actor.Spawn(cls, sp, ALLOW_REPLACE);
 			if (!foe) continue;
-			if (!foe.TestMobjLocation())
+			if (!IsSafeSpawnSpot(foe))
 			{
 				foe.Destroy();
 				continue;
@@ -1838,7 +1887,7 @@ class SpaceHulkMissionHandler : EventHandler
 				}
 				Actor foe = Actor.Spawn(cls, sp, ALLOW_REPLACE);
 				if (!foe) continue;
-				if (!foe.TestMobjLocation())
+				if (!IsSafeSpawnSpot(foe))
 				{
 					foe.Destroy();
 					continue;
@@ -1993,6 +2042,7 @@ class SH_StrongpointBeacon : Actor
 		+NOGRAVITY
 		+NOBLOCKMAP
 		+BRIGHT
+		Translation "0:255=%[0.10,0.02,0.02]:[1.00,0.32,0.18]";
 		Scale 1.15;
 	}
 

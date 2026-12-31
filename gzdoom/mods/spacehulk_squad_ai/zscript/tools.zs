@@ -17,6 +17,7 @@ class SpaceHulkToolsHandler : EventHandler
 {
 	const MELEE_COOLDOWN = 12;
 	const FLARE_COOLDOWN = 120;
+	const GRENADE_COOLDOWN = 245;
 	const CHARGE_DURATION = 36;
 	const CHARGE_COOLDOWN = 245;
 	const CHARGE_COOLDOWN_LIBRARIAN = 175;
@@ -29,8 +30,17 @@ class SpaceHulkToolsHandler : EventHandler
 	int meleeCd;
 	int meleeAnimCd;
 	int flareCd;
+	int grenadeCd;
+	int grenadeCharges;
+	int grenadeMaxCharges;
+	int grenadeRechargeTic;
 	int chargeTicksLeft;
 	int chargeCd;
+	int libSmiteCd;
+	double contestedHealth;
+	int contestedDecayTic;
+	int jumpSlamTicks;
+	int jumpLeapTicks;
 	int nextPingTic;
 	int nextAmbienceTic;
 	int nextApothStimmTic;
@@ -57,13 +67,13 @@ class SpaceHulkToolsHandler : EventHandler
 		{
 			TerminatorTorch tt = pb.torches[i];
 			if (!tt || tt.bDestroyed) continue;
-			if (tt.defaultIntensity < 360) tt.defaultIntensity = 360;
-			if (tt.args[DynamicLight.LIGHT_INTENSITY] > 0 && tt.args[DynamicLight.LIGHT_INTENSITY] < 360)
+			if (tt.defaultIntensity < 520) tt.defaultIntensity = 520;
+			if (tt.args[DynamicLight.LIGHT_INTENSITY] > 0 && tt.args[DynamicLight.LIGHT_INTENSITY] < 520)
 			{
-				tt.args[DynamicLight.LIGHT_INTENSITY] = 360;
+				tt.args[DynamicLight.LIGHT_INTENSITY] = 520;
 			}
-			tt.SpotInnerAngle = 24.0;
-			tt.SpotOuterAngle = 46.0;
+			tt.SpotInnerAngle = 26.0;
+			tt.SpotOuterAngle = 50.0;
 		}
 	}
 
@@ -163,8 +173,17 @@ class SpaceHulkToolsHandler : EventHandler
 		meleeCd = 0;
 	meleeAnimCd = 0;
 		flareCd = 0;
+		grenadeCd = 0;
+		grenadeCharges = -1;
+		grenadeMaxCharges = 1;
+		grenadeRechargeTic = 0;
 		chargeTicksLeft = 0;
 		chargeCd = 0;
+		libSmiteCd = 0;
+		contestedHealth = 0.0;
+		contestedDecayTic = 0;
+		jumpSlamTicks = 0;
+		jumpLeapTicks = 0;
 		nextPingTic = 35;
 		nextAmbienceTic = random(420, 780); // first ambient cue 12-22s in
 		nextApothStimmTic = 2100;
@@ -244,6 +263,18 @@ class SpaceHulkToolsHandler : EventHandler
 		}
 	}
 
+	override void WorldThingDamaged(WorldEvent e)
+	{
+		if (!e.Thing || e.Damage <= 0) return;
+		PlayerPawn p = GetLivePlayer();
+		if (p && e.Thing == p)
+		{
+			double maxHp = max(100.0, double(p.SpawnHealth()));
+			contestedHealth = min(maxHp * 0.75, contestedHealth + double(e.Damage) * 0.80);
+			contestedDecayTic = 140; // 4s full hold, then gradual decay
+		}
+	}
+
 	override void NetworkProcess(ConsoleEvent e)
 	{
 		PlayerPawn player = GetLivePlayer();
@@ -260,7 +291,11 @@ class SpaceHulkToolsHandler : EventHandler
 		{
 			TryThrowFlare(player);
 		}
-		else if (e.Name ~== "sh_weld_door" || e.Name ~== "sh_squad_follow")
+		else if (e.Name ~== "sh_throw_charge")
+		{
+			TryThrowFragMelta(player);
+		}
+		else if (e.Name ~== "sh_weld_door")
 		{
 			TryToggleDoorWeld(player);
 		}
@@ -311,9 +346,121 @@ class SpaceHulkToolsHandler : EventHandler
 		}
 
 		if (meleeCd > 0) meleeCd--;
-	if (meleeAnimCd > 0) meleeAnimCd--;
+		if (meleeAnimCd > 0) meleeAnimCd--;
+		if (player.player)
+		{
+			PSprite secIdle = player.player.FindPSprite(-10);
+			PSprite panicPsp = player.player.FindPSprite(-11);
+			if (secIdle && panicPsp == null && secIdle.alpha < 1.0)
+			{
+				secIdle.alpha = 1.0;
+			}
+		}
 		if (flareCd > 0) flareCd--;
+		if (grenadeCd > 0) grenadeCd--;
 		if (chargeCd > 0) chargeCd--;
+
+		// Initialize / recharge charge-based grenades (Krak x3 @ 60s, Heavy Melta x1 @ 60s)
+		bool isKrakClass = (player is "SpaceHulkTactical" || player is "SpaceHulkAstartes" || player is "SpaceHulkChaplain");
+		bool isMeltaClass = (player is "SpaceHulkHeavy");
+		if (isKrakClass || isMeltaClass)
+		{
+			int maxC = isKrakClass ? 3 : 1;
+			grenadeMaxCharges = maxC;
+			if (grenadeCharges < 0)
+			{
+				grenadeCharges = maxC;
+				grenadeRechargeTic = 0;
+			}
+			else if (grenadeCharges < maxC)
+			{
+				if (grenadeRechargeTic <= 0) grenadeRechargeTic = 2100; // 60s
+				grenadeRechargeTic--;
+				if (grenadeRechargeTic <= 0)
+				{
+					grenadeCharges++;
+					grenadeRechargeTic = (grenadeCharges < maxC) ? 2100 : 0;
+					PushSquadFeed(isKrakClass ? "[Ordnance] +1 Krak grenade ready." : "[Ordnance] Heavy Melta charge ready.");
+				}
+			}
+		}
+		if (libSmiteCd > 0) libSmiteCd--;
+
+		if (contestedDecayTic > 0)
+		{
+			contestedDecayTic--;
+		}
+		else if (contestedHealth > 0.0)
+		{
+			contestedHealth = max(0.0, contestedHealth - 0.55);
+		}
+
+		// Assault Vanguard single-press Jump Pack leap propulsion
+		if (jumpLeapTicks > 0)
+		{
+			jumpLeapTicks--;
+			double lSpd = 16.5;
+			Vector2 lDir = (cos(player.angle) * lSpd, sin(player.angle) * lSpd);
+			player.vel.x = player.vel.x * 0.35 + lDir.x * 0.65;
+			player.vel.y = player.vel.y * 0.35 + lDir.y * 0.65;
+			if (jumpLeapTicks > 12)
+			{
+				player.vel.z += 0.30;
+			}
+			if ((jumpLeapTicks % 3) == 0)
+			{
+				player.A_SpawnParticle(jumpLeapTicks % 6 == 0 ? 0xFF8822 : 0xFFDD44, SPF_FULLBRIGHT, 10, 6, frandom(0, 360), frandom(-8, 8), frandom(-8, 8), 6, frandom(-1.5, 1.5), frandom(-1.5, 1.5), -2.5, 0, 0, 0, 0.88, -1);
+			}
+		}
+
+		// Assault Vanguard jump-pack landing slam
+		if (jumpSlamTicks > 0)
+		{
+			jumpSlamTicks--;
+			if (jumpSlamTicks <= 42 && player.pos.z <= player.floorz + 4.0)
+			{
+				jumpSlamTicks = 0;
+		jumpLeapTicks = 0;
+				player.A_StartSound("hulk/tools/doorbash", CHAN_BODY, CHANF_OVERLAP, 0.90, ATTN_NORM, 0.78);
+				for (int i = 0; i < 20; i++)
+				{
+					double a = i * 18.0;
+					player.A_SpawnParticle(0xFFAA33, SPF_FULLBRIGHT, random(12, 20), 7, a, cos(a)*14, sin(a)*14, 10, cos(a)*7, sin(a)*7, frandom(1.0, 3.0), 0, 0, -0.15, 0.92, -1);
+				}
+				ThinkerIterator jit = ThinkerIterator.Create("Actor");
+				Actor fo;
+				while (fo = Actor(jit.Next()))
+				{
+					if (!fo || fo.bDestroyed || fo.health <= 0 || !fo.bIsMonster || fo.bFriendly) continue;
+					if (player.Distance3D(fo) <= 135.0 + fo.radius)
+					{
+						double ang = player.AngleTo(fo);
+						fo.DamageMobj(player, player, 45, 'Melee', DMG_NO_PROTECT);
+						if (fo && !fo.bDestroyed && fo.health > 0)
+						{
+							fo.Thrust(14.0, ang);
+							State pst = fo.FindState("Pain");
+							if (pst) fo.SetState(pst);
+						}
+					}
+				}
+			}
+		}
+
+		// Chaplain passive golden rally aura (+1 HP every 1.5s to nearby allies)
+		if ((player is "SpaceHulkChaplain") && (level.time % 52) == 0)
+		{
+			ThinkerIterator cit = ThinkerIterator.Create("Actor");
+			Actor mate;
+			while (mate = Actor(cit.Next()))
+			{
+				if (!mate || mate.bDestroyed || !mate.bFriendly || mate.health <= 0 || mate == player) continue;
+				if (mate.Distance3D(player) <= 260.0 && mate.health < mate.SpawnHealth())
+				{
+					mate.health = min(mate.SpawnHealth(), mate.health + 1);
+				}
+			}
+		}
 
 		// Check player inputs for Right-Click off-hand melee and Shift Charge burst.
 		if (player.player)
@@ -322,11 +469,18 @@ class SpaceHulkToolsHandler : EventHandler
 			bool altPressed = (buttons & BT_ALTATTACK) != 0;
 			bool speedJustPressed = ((buttons & BT_SPEED) != 0) && ((prevButtons & BT_SPEED) == 0);
 
-			if (altPressed && meleeCd <= 0)
+			bool weaponOwnsAlt = false;
+			if (player.player.ReadyWeapon)
+			{
+				Weapon rw = player.player.ReadyWeapon;
+				if (rw is "SH_Narthecium" || rw is "SH_ForceSword")
+					weaponOwnsAlt = true;
+			}
+			if (altPressed && !weaponOwnsAlt && meleeCd <= 0)
 			{
 				TryOffhandCleave(player);
 			}
-			if (speedJustPressed && chargeCd <= 0 && chargeTicksLeft <= 0)
+			if (speedJustPressed && (player is "SpaceHulkChaplain") && chargeCd <= 0 && chargeTicksLeft <= 0)
 			{
 				TryStartCharge(player);
 			}
@@ -350,7 +504,7 @@ class SpaceHulkToolsHandler : EventHandler
 		{
 			if ((level.time % 35) == 0)
 			{
-				ThinkerIterator it = ThinkerIterator.Create("TerminatorBase");
+				ThinkerIterator it = ThinkerIterator.Create("Actor");
 				Actor mate;
 				while (mate = Actor(it.Next()))
 				{
@@ -366,7 +520,7 @@ class SpaceHulkToolsHandler : EventHandler
 			}
 			if (level.time >= nextApothStimmTic)
 			{
-				nextApothStimmTic = level.time + 2100;
+				nextApothStimmTic = level.time + 1050;
 				if (player.CountInv("SpaceHulkMedicaeCharge") < 5)
 				{
 					player.GiveInventory("SpaceHulkMedicaeCharge", 1);
@@ -405,6 +559,14 @@ class SpaceHulkToolsHandler : EventHandler
 		{
 			player.GiveInventory("LargeFlamerTank", 1800 - player.CountInv("LargeFlamerTank"));
 		}
+		if (player.CountInv("SH_PlasmaGun") > 0 && player.CountInv("SH_PlasmaAmmo") < 240)
+		{
+			player.GiveInventory("SH_PlasmaAmmo", 240 - player.CountInv("SH_PlasmaAmmo"));
+		}
+		if (player.CountInv("SH_MeltaGun") > 0 && player.CountInv("SH_MeltaAmmo") < 12)
+		{
+			player.GiveInventory("SH_MeltaAmmo", 12 - player.CountInv("SH_MeltaAmmo"));
+		}
 	}
 
 	void TryOffhandCleave(PlayerPawn player)
@@ -424,7 +586,29 @@ class SpaceHulkToolsHandler : EventHandler
 		string hitSnd = "powerfist/hitgs";
 		string swingSnd = "powerfist/fire";
 		int overlayTics = 17; // Punch frames: 2+2+2+1+1+3+2+2+2
-		if (player is "SpaceHulkLibrarian" || player is "PlayerTSD")
+		CVar meleeCv = CVar.FindCVar("sh_melee_loadout");
+		int meleeSel = meleeCv ? clamp(meleeCv.GetInt(), 0, 5) : 0;
+		bool useSword = (meleeSel == 2) || (meleeSel == 0 && (player is "SpaceHulkLibrarian" || player is "PlayerTSD"));
+		bool useChain = (meleeSel == 3) || (meleeSel == 0 && (player is "SpaceHulkApothecary" || player is "PlayerTME" || player is "SpaceHulkAstartes"));
+		bool useHammer = (meleeSel == 4) || (meleeSel == 0 && (player is "SpaceHulkAssaultTerm"));
+		bool useClaws = (meleeSel == 5) || (meleeSel == 0 && (player is "SpaceHulkVanguard"));
+		if (useHammer)
+		{
+			overlayItem = "SpaceHulkPanicPowerfist";
+			baseDmg = 110;
+			hitSnd = "powerfist/hitgs";
+			swingSnd = "powerfist/fire";
+			overlayTics = 17;
+		}
+		else if (useClaws)
+		{
+			overlayItem = "SpaceHulkPanicForcesword";
+			baseDmg = 85;
+			hitSnd = "forcesword/hit";
+			swingSnd = "forcesword/fire";
+			overlayTics = 14;
+		}
+		else if (useSword)
 		{
 			overlayItem = "SpaceHulkPanicForcesword";
 			baseDmg = 90;
@@ -432,7 +616,7 @@ class SpaceHulkToolsHandler : EventHandler
 			swingSnd = "forcesword/fire";
 			overlayTics = 20; // Slash frames: 2+2+1+2+2+1+1+1+2+2+2+2
 		}
-		else if (player is "SpaceHulkApothecary" || player is "PlayerTME")
+		else if (useChain)
 		{
 			overlayItem = "SpaceHulkPanicChainfist";
 			baseDmg = 70;
@@ -508,12 +692,34 @@ class SpaceHulkToolsHandler : EventHandler
 			{
 				mo.A_SpawnParticle(0x77CCFF, SPF_FULLBRIGHT, 12, 6, frandom(0, 360), frandom(-8, 8), frandom(-8, 8), mo.height * 0.5, frandom(-4, 4), frandom(-4, 4), frandom(1, 4), 0, 0, -0.2, 1.0, -1);
 			}
+			if (mo && (mo.bDestroyed || mo.health <= 0) && (player is "SpaceHulkAssaultTerm" || player is "SpaceHulkVanguard"))
+			{
+				player.GiveBody(5, max(100, player.SpawnHealth()));
+			}
 			hits++;
 		}
 
 		if (hits > 0)
 		{
 			player.A_StartSound(hitSnd, CHAN_BODY, CHANF_OVERLAP, 0.90);
+			int perHit = (player is "SpaceHulkAssaultTerm" || player is "SpaceHulkVanguard" || player is "SpaceHulkChaplain") ? 22 : 14;
+			if (contestedHealth >= 1.0 && player.health < max(100, player.SpawnHealth()))
+			{
+				int gain = min(int(contestedHealth), hits * perHit);
+				if (gain > 0)
+				{
+					player.GiveBody(gain, max(100, player.SpawnHealth()));
+					contestedHealth = max(0.0, contestedHealth - gain);
+				}
+			}
+		}
+
+		// Librarian instant Psychic Smite on Right-Click cleave (no weapon swap needed)
+		if ((player is "SpaceHulkLibrarian") && libSmiteCd <= 0)
+		{
+			libSmiteCd = 88; // ~2.5s cooldown
+			player.A_StartSound("weapons/plasmaf", CHAN_WEAPON, CHANF_OVERLAP, 0.85, ATTN_NORM, 1.25);
+			player.SpawnPlayerMissile("SH_PlayerSmiteBolt");
 		}
 	}
 
@@ -523,10 +729,73 @@ class SpaceHulkToolsHandler : EventHandler
 		{
 			return;
 		}
+		// Class-lock charge variants to Chaplain and Librarian.
+		if (!(player is "SpaceHulkChaplain") && !(player is "SpaceHulkLibrarian"))
+		{
+			return;
+		}
 		chargeTicksLeft = CHARGE_DURATION;
 		chargeCd = (player is "SpaceHulkLibrarian") ? CHARGE_COOLDOWN_LIBRARIAN : CHARGE_COOLDOWN;
 		chargeHitActors.Clear();
 		player.A_StartSound("hulk/tools/charge", CHAN_BODY, CHANF_OVERLAP, 0.72);
+
+		if (player is "SpaceHulkLibrarian")
+		{
+			player.A_StartSound("weapons/plasmax", CHAN_AUTO, CHANF_OVERLAP, 0.75, ATTN_NORM, 1.18);
+			for (int i = 0; i < 24; i++)
+			{
+				double ang = i * 15.0;
+				player.A_SpawnParticle(0x44DDFF, SPF_FULLBRIGHT, random(14, 24), random(6, 10), ang,
+					cos(ang) * 16.0, sin(ang) * 16.0, 28.0,
+					cos(ang) * 8.5, sin(ang) * 8.5, frandom(0.2, 1.6), 0, 0, 0, 0.95, -1);
+			}
+			ThinkerIterator pit = ThinkerIterator.Create("Actor");
+			Actor fo;
+			while (fo = Actor(pit.Next()))
+			{
+				if (!fo || fo.bDestroyed || fo.health <= 0 || !fo.bIsMonster || fo.bFriendly) continue;
+				if (player.Distance3D(fo) <= 180.0 + fo.radius)
+				{
+					double a = player.AngleTo(fo);
+					fo.DamageMobj(player, player, 55, 'Melee', DMG_NO_PROTECT);
+					if (fo && !fo.bDestroyed && fo.health > 0)
+					{
+						fo.Thrust(16.0, a);
+						fo.vel.z += 3.0;
+						State pst = fo.FindState("Pain");
+						if (pst) fo.SetState(pst);
+					}
+				}
+			}
+		}
+		else if (player is "SpaceHulkChaplain")
+		{
+			player.A_StartSound("misc/i_pkup", CHAN_AUTO, CHANF_OVERLAP, 0.85, ATTN_NORM, 0.82);
+			for (int i = 0; i < 24; i++)
+			{
+				double ang = i * 15.0;
+				player.A_SpawnParticle(0xFFCC44, SPF_FULLBRIGHT, random(16, 26), 7, ang,
+					cos(ang) * 18.0, sin(ang) * 18.0, 26.0,
+					cos(ang) * 8.0, sin(ang) * 8.0, frandom(0.4, 2.0), 0, 0, 0, 0.95, -1);
+			}
+			ThinkerIterator rit = ThinkerIterator.Create("Actor");
+			Actor mo;
+			while (mo = Actor(rit.Next()))
+			{
+				if (!mo || mo.bDestroyed || mo.health <= 0 || mo == player) continue;
+				if (player.Distance3D(mo) > 220.0) continue;
+				if (mo.bFriendly)
+				{
+					mo.GiveBody(8, max(100, mo.SpawnHealth()));
+				}
+				else if (mo.bIsMonster)
+				{
+					State pst = mo.FindState("Pain");
+					if (pst) mo.SetState(pst);
+				}
+			}
+			PushSquadFeed("[Chaplain] Litany of Hate! Squad rallied.");
+		}
 	}
 
 	void TickCharge(PlayerPawn player)
@@ -588,23 +857,147 @@ class SpaceHulkToolsHandler : EventHandler
 			return;
 		}
 		flareCd = (SH_FactionHelper.GetMutator() == 1) ? FLARE_COOLDOWN / 2 : FLARE_COOLDOWN;
+		double p = clamp(player.pitch, -55.0, 45.0);
+		for (int i = 0; i < 2; i++)
+		{
+			double angOff = (i == 0) ? -9.0 : 9.0;
+			double sideOff = (i == 0) ? -6.0 : 6.0;
+			double spd = (i == 0) ? 15.5 : 17.0;
+			double throwAng = player.angle + angOff;
+			Vector3 spawnPos = (
+				player.pos.x + cos(player.angle) * 20.0 - sin(player.angle) * sideOff,
+				player.pos.y + sin(player.angle) * 20.0 + cos(player.angle) * sideOff,
+				player.pos.z + player.viewheight - 6.0
+			);
+			Actor flare = Actor.Spawn("SpaceHulkTacticalFlare", spawnPos);
+			if (flare)
+			{
+				flare.target = player;
+				flare.angle = throwAng;
+				flare.vel = (
+					cos(throwAng) * cos(p) * spd + player.vel.x * 0.4,
+					sin(throwAng) * cos(p) * spd + player.vel.y * 0.4,
+					-sin(p) * spd + 3.2
+				);
+			}
+		}
+	}
+
+	void TryThrowFragMelta(PlayerPawn player)
+	{
+		if (grenadeCd > 0 || !player)
+		{
+			return;
+		}
+		// Assault Terminator: Tactical Teleport (8s cd)
+		if (player is "SpaceHulkAssaultTerm")
+		{
+			grenadeCd = 280;
+			double dist = 0.0;
+			Vector3 targetPos = player.pos;
+			for (int step = 1; step <= 19; step++)
+			{
+				double d = step * 20.0;
+				Vector3 testPos = (player.pos.x + cos(player.angle) * d, player.pos.y + sin(player.angle) * d, player.pos.z);
+				if (player.CheckMove(testPos.xy))
+				{
+					targetPos = testPos;
+					dist = d;
+				}
+				else break;
+			}
+			if (dist >= 40.0)
+			{
+				for (int i = 0; i < 16; i++)
+				{
+					double a = i * 22.5;
+					player.A_SpawnParticle(0x44DDFF, SPF_FULLBRIGHT, 14, 6, a, cos(a)*12, sin(a)*12, 28, cos(a)*4, sin(a)*4, frandom(-1,2), 0, 0, 0, 0.92, -1);
+				}
+				player.SetOrigin(targetPos, true);
+				player.A_StartSound("weapons/plasmax", CHAN_AUTO, CHANF_OVERLAP, 0.78, ATTN_NORM, 1.32);
+				for (int i = 0; i < 20; i++)
+				{
+					double a = i * 18.0;
+					player.A_SpawnParticle(0xFFDD55, SPF_FULLBRIGHT, 16, 7, a, cos(a)*14, sin(a)*14, 28, cos(a)*6, sin(a)*6, frandom(0,2), 0, 0, 0, 0.95, -1);
+				}
+				ThinkerIterator tit = ThinkerIterator.Create("Actor");
+				Actor fo;
+				while (fo = Actor(tit.Next()))
+				{
+					if (!fo || fo.bDestroyed || fo.health <= 0 || !fo.bIsMonster || fo.bFriendly) continue;
+					if (player.Distance3D(fo) <= 95.0 + fo.radius)
+					{
+						fo.DamageMobj(player, player, 40, 'Melee', DMG_NO_PROTECT);
+						State pst = fo.FindState("Pain");
+						if (pst && fo && !fo.bDestroyed && fo.health > 0) fo.SetState(pst);
+					}
+				}
+			}
+			else
+			{
+				grenadeCd = 20;
+				PushSquadFeed("[Teleport] Path blocked!");
+			}
+			return;
+		}
+		// Assault Vanguard: Jump Pack Leap (6s cd)
+		if (player is "SpaceHulkVanguard")
+		{
+			grenadeCd = 210;
+			jumpSlamTicks = 55;
+			jumpLeapTicks = 22;
+			player.vel.x = cos(player.angle) * 18.0;
+			player.vel.y = sin(player.angle) * 18.0;
+			player.vel.z = 13.5;
+			player.A_StartSound("hulk/tools/charge", CHAN_BODY, CHANF_OVERLAP, 0.85, ATTN_NORM, 1.25);
+			for (int i = 0; i < 18; i++)
+			{
+				double a = frandom(0, 360);
+				player.A_SpawnParticle(i % 2 == 0 ? 0xFF8822 : 0xFFDD44, SPF_FULLBRIGHT, random(10, 18), 7, a, frandom(-10,10), frandom(-10,10), 8, frandom(-2,2), frandom(-2,2), -3.5, 0, 0, 0, 0.92, -1);
+			}
+			return;
+		}
+		bool isKrak = (player is "SpaceHulkTactical" || player is "SpaceHulkAstartes" || player is "SpaceHulkChaplain");
+		bool isMelta = (player is "SpaceHulkHeavy");
+		int cd = GRENADE_COOLDOWN;
+		double spd = 17.5;
+		int variant = 0; // 0=Krak, 1=Heavy Melta (breaches doors), 3=Plasma Overload, 4=Warp Vortex, 5=Biochem Gas
+
+		if (isKrak || isMelta)
+		{
+			if (grenadeCharges <= 0)
+			{
+				return;
+			}
+			grenadeCharges--;
+			if (grenadeRechargeTic <= 0) grenadeRechargeTic = 2100; // 60s per charge
+			cd = 16; // brief throw cadence guard
+			variant = isMelta ? 1 : 0;
+		}
+		else if (player is "SpaceHulkLibrarian") { cd = 245; variant = 4; }
+		else if (player is "SpaceHulkApothecary") { cd = 350; variant = 5; } // 10s cd for 8s gas cloud
+
+		grenadeCd = cd;
+		double p = clamp(player.pitch, -55.0, 45.0);
 		Vector3 spawnPos = (
 			player.pos.x + cos(player.angle) * 20.0,
 			player.pos.y + sin(player.angle) * 20.0,
 			player.pos.z + player.viewheight - 6.0
 		);
-		Actor flare = Actor.Spawn("SpaceHulkTacticalFlare", spawnPos);
-		if (flare)
+		string bombCls = (variant == 5) ? "SH_ApothecaryGasGrenade" : "SH_FragMeltaCharge";
+		Actor bomb = Actor.Spawn(bombCls, spawnPos);
+		if (bomb)
 		{
-			flare.target = player;
-			flare.angle = player.angle;
-			double p = clamp(player.pitch, -55.0, 45.0);
-			double spd = 16.0;
-			flare.vel = (
-				cos(player.angle) * cos(p) * spd + player.vel.x * 0.4,
-				sin(player.angle) * cos(p) * spd + player.vel.y * 0.4,
-				-sin(p) * spd + 3.2
+			SH_FragMeltaCharge fc = SH_FragMeltaCharge(bomb);
+			if (fc && variant != 5) fc.ApplyVariant(variant);
+			bomb.target = player;
+			bomb.angle = player.angle;
+			bomb.vel = (
+				cos(player.angle) * cos(p) * spd + player.vel.x * 0.45,
+				sin(player.angle) * cos(p) * spd + player.vel.y * 0.45,
+				-sin(p) * spd + 3.6
 			);
+			player.A_StartSound("hulk/tools/flare", CHAN_AUTO, CHANF_OVERLAP, 0.55, ATTN_NORM, 0.72);
 		}
 	}
 
@@ -831,6 +1224,57 @@ class SpaceHulkToolsHandler : EventHandler
 			}
 		}
 		weldedCount = activeCount;
+
+		// Allow monsters to breach ordinary CLOSED (unwelded) doors so they never stall outside sealed Holdout rooms.
+		if (player && (level.time % 35) == 0)
+		{
+			Array<Actor> nearHostiles;
+			ThinkerIterator mit = ThinkerIterator.Create("Actor");
+			Actor mo;
+			while (mo = Actor(mit.Next()))
+			{
+				if (!mo || mo.bDestroyed || mo.health <= 0 || !mo.bIsMonster || mo.bFriendly) continue;
+				if ((mo.pos.xy - player.pos.xy).Length() <= 1180.0)
+				{
+					nearHostiles.Push(mo);
+				}
+			}
+			if (nearHostiles.Size() > 0)
+			{
+				for (int s = 0; s < level.Sectors.Size(); s++)
+				{
+					Sector sec = level.Sectors[s];
+					if (!sec || sec.ceilingdata || FindWeldedDoor(sec)) continue;
+					Vector2 sc = (sec.centerspot.x, sec.centerspot.y);
+					if ((sc - player.pos.xy).Length() > 1024.0) continue;
+					double fz = sec.floorplane.ZatPoint(sc);
+					double cz = sec.ceilingplane.ZatPoint(sc);
+					if (cz - fz > 16.0) continue;
+					bool isDoor = false;
+					for (int li = 0; li < sec.lines.Size(); li++)
+					{
+						Line ln = sec.lines[li];
+						if (ln && IsDoorSpecial(ln.special)) { isDoor = true; break; }
+					}
+					if (!isDoor) continue;
+					for (int hi = 0; hi < nearHostiles.Size(); hi++)
+					{
+						Actor hm = nearHostiles[hi];
+						if (!hm || hm.bDestroyed) continue;
+						if ((hm.pos.xy - sc).Length() <= 160.0)
+						{
+							double targetOpen = fz + 96.0;
+							sec.MoveCeiling(48.0, targetOpen, 0, 1, false);
+							Vector3 doorPos = (sc.x, sc.y, fz + 36.0);
+							SpawnWeldSparks(doorPos, 10, 0xFF9933);
+							hm.A_StartSound("hulk/tools/doorbash", CHAN_AUTO, CHANF_OVERLAP, 0.80, ATTN_NORM, frandom(0.88, 1.08));
+							if (!hm.target) hm.target = player;
+							break;
+						}
+					}
+				}
+			}
+		}
 	}
 
 	void UpdateDoorPrompt(PlayerPawn player)
@@ -849,15 +1293,52 @@ class SpaceHulkToolsHandler : EventHandler
 			int pct = wd.maxHp > 0 ? clamp((wd.hp * 100) / wd.maxHp, 0, 100) : 0;
 			aimedDoorState = 2;
 			aimedDoorHpPct = pct;
-			doorPromptText = String.Format("[G] UNSEAL BULKHEAD (%d%%)", pct);
+			doorPromptText = String.Format("UNSEAL BULKHEAD (%d%%)", pct);
 			doorPromptColor = pct <= 35 ? Font.CR_RED : Font.CR_CYAN;
 		}
 		else
 		{
-			aimedDoorState = 1;
-			aimedDoorHpPct = 100;
-			doorPromptText = "[G] WELD BULKHEAD";
-			doorPromptColor = Font.CR_GOLD;
+			// Check if this door sector is key-locked or remotely switch-operated
+			int lockNum = 0;
+			bool hasLocalUseDoor = false;
+			for (int i = 0; i < sec.Lines.Size(); i++)
+			{
+				Line ln = sec.Lines[i];
+				if (!ln) continue;
+				if (ln.special == 13 && ln.args[3] > 0) lockNum = ln.args[3];
+				else if (ln.special == 202 && ln.args[4] > 0) lockNum = ln.args[4];
+				else if (ln.special == 83 && ln.args[4] > 0) lockNum = ln.args[4];
+				if ((ln.activation & SPAC_Use) != 0 && (ln.special == 10 || ln.special == 11 || ln.special == 12 || ln.special == 13 || ln.special == 202))
+				{
+					hasLocalUseDoor = true;
+				}
+			}
+			if (lockNum > 0)
+			{
+				aimedDoorState = 1;
+				aimedDoorHpPct = 100;
+				if (lockNum == 1 || lockNum == 129) { doorPromptText = "LOCKED: REQUIRES RED KEYCARD"; doorPromptColor = Font.CR_RED; }
+				else if (lockNum == 2 || lockNum == 130) { doorPromptText = "LOCKED: REQUIRES BLUE KEYCARD"; doorPromptColor = Font.CR_BLUE; }
+				else if (lockNum == 3 || lockNum == 131) { doorPromptText = "LOCKED: REQUIRES YELLOW KEYCARD"; doorPromptColor = Font.CR_YELLOW; }
+				else if (lockNum == 4 || lockNum == 132) { doorPromptText = "LOCKED: REQUIRES RED SKULL KEY"; doorPromptColor = Font.CR_RED; }
+				else if (lockNum == 5 || lockNum == 133) { doorPromptText = "LOCKED: REQUIRES BLUE SKULL KEY"; doorPromptColor = Font.CR_BLUE; }
+				else if (lockNum == 6 || lockNum == 134) { doorPromptText = "LOCKED: REQUIRES YELLOW SKULL KEY"; doorPromptColor = Font.CR_YELLOW; }
+				else { doorPromptText = "LOCKED: REQUIRES KEY / ACCESS"; doorPromptColor = Font.CR_ORANGE; }
+			}
+			else if (!hasLocalUseDoor && sec.GetTag(0) != 0)
+			{
+				aimedDoorState = 1;
+				aimedDoorHpPct = 100;
+				doorPromptText = "BULKHEAD: OPEN VIA REMOTE SWITCH";
+				doorPromptColor = Font.CR_CYAN;
+			}
+			else
+			{
+				aimedDoorState = 1;
+				aimedDoorHpPct = 100;
+				doorPromptText = "WELD BULKHEAD";
+				doorPromptColor = Font.CR_GOLD;
+			}
 		}
 	}
 
@@ -963,5 +1444,259 @@ class SpaceHulkToolsHandler : EventHandler
 		double vol = 0.40 - frac * 0.16;
 		S_StartSound("hulk/auspex/ping", CHAN_AUTO, CHANF_UI, vol, ATTN_NONE, pitch);
 		nextPingTic = level.time + interval;
+	}
+}
+
+// Bouncing Frag / Melta Charge: clears tight corridors, suppresses elites,
+// and blasts open nearby welded bulkheads on detonation.
+class SH_FragMeltaCharge : Actor
+{
+	int fuseTicks;
+	bool detonated;
+	int blastDmg;
+	int blastRad;
+	double supAmt;
+	bool forceStagger;
+	int variantId;
+	Color cueCol;
+	Color altCol;
+
+	void ApplyVariant(int v)
+	{
+		variantId = v;
+		if (v == 1) { blastDmg = 210; blastRad = 220; supAmt = 100.0; forceStagger = false; cueCol = 0xFF3300; altCol = 0xFFAA22; }
+		else if (v == 3) { blastDmg = 175; blastRad = 200; supAmt = 90.0; forceStagger = false; cueCol = 0x33CCFF; altCol = 0x88EEFF; }
+		else if (v == 4) { blastDmg = 150; blastRad = 220; supAmt = 100.0; forceStagger = true; cueCol = 0xAA44FF; altCol = 0x44DDFF; }
+		else if (v == 5) { blastDmg = 0; blastRad = 145; supAmt = 0.0; forceStagger = false; cueCol = 0x22FF66; altCol = 0x88FFAA; }
+		else { blastDmg = 155; blastRad = 180; supAmt = 85.0; forceStagger = false; cueCol = 0xFF5511; altCol = 0xFFAA22; }
+		A_AttachLight("meltacue", DynamicLight.PointLight, cueCol, 78, 56, DYNAMICLIGHT.LF_ATTENUATE, (0, 0, 8));
+	}
+
+	Default
+	{
+		Radius 7;
+		Height 10;
+		Gravity 0.85;
+		BounceType "Doom";
+		BounceFactor 0.48;
+		WallBounceFactor 0.42;
+		BounceSound "hulk/tools/doorbash";
+		Scale 0.72;
+		+MISSILE
+		+BOUNCEONWALLS
+		+BOUNCEONFLOORS
+		+BOUNCEONCEILINGS
+		+NOTELEPORT
+		+FORCEXYBILLBOARD
+	}
+
+	override void PostBeginPlay()
+	{
+		Super.PostBeginPlay();
+		fuseTicks = 42; // ~1.2s fuse
+		detonated = false;
+		if (blastDmg <= 0) ApplyVariant(0);
+	}
+
+	override void OnDestroy()
+	{
+		A_RemoveLight("meltacue");
+		Super.OnDestroy();
+	}
+
+	void DetonateCharge()
+	{
+		if (detonated) return;
+		detonated = true;
+		A_RemoveLight("meltacue");
+		if (variantId == 5)
+		{
+			A_StartSound("hulk/tools/flare", CHAN_BODY, CHANF_OVERLAP, 0.75, ATTN_NORM, 0.65);
+			Actor cloud = Actor.Spawn("SH_MedGasCloud", (pos.x, pos.y, floorz));
+			if (cloud) cloud.target = target;
+			Destroy();
+			return;
+		}
+		A_StartSound("weapons/rocklx", CHAN_BODY, CHANF_OVERLAP, 1.0, ATTN_NORM, 0.90);
+		A_Explode(blastDmg > 0 ? blastDmg : 155, blastRad > 0 ? blastRad : 180, 0, true, 72);
+		for (int i = 0; i < 28; i++)
+		{
+			double ang = i * (360.0 / 28.0);
+			double spd = frandom(2.5, 8.5);
+			Color col = (i % 2 == 0) ? altCol : cueCol;
+			A_SpawnParticle(col, SPF_FULLBRIGHT, random(16, 28), random(6, 12), ang,
+				cos(ang) * 8.0, sin(ang) * 8.0, frandom(4.0, 22.0),
+				cos(ang) * spd, sin(ang) * spd, frandom(1.0, 6.0), 0, 0, -0.18, 0.96, -1);
+		}
+		// Heavy suppression (and stagger for Concussion Breacher / Warp Vortex)
+		double effRad = double(blastRad > 0 ? blastRad : 180) + 60.0;
+		ThinkerIterator it = ThinkerIterator.Create("Actor");
+		Actor mo;
+		while (mo = Actor(it.Next()))
+		{
+			if (!mo || mo.bDestroyed || mo.health <= 0 || mo.bFriendly || !mo.bIsMonster) continue;
+			if (Distance2D(mo) <= effRad)
+			{
+				SH_CultBase cb = SH_CultBase(mo);
+				if (cb) cb.AddSuppression(supAmt > 0 ? supAmt : 85.0);
+				if (forceStagger)
+				{
+					State pst = mo.FindState("Pain");
+					if (pst) mo.SetState(pst);
+				}
+			}
+		}
+		// Melta breach: blast open welded bulkheads (and regular closed doors for Heavy Melta)
+		SpaceHulkToolsHandler tools = SpaceHulkToolsHandler(EventHandler.Find("SpaceHulkToolsHandler"));
+		if (tools)
+		{
+			double breachRad = (variantId == 1) ? 180.0 : 130.0;
+			for (int i = 0; i < tools.weldedDoors.Size(); i++)
+			{
+				SpaceHulkWeldedDoor wd = tools.weldedDoors[i];
+				if (!wd || !wd.active || !wd.sec) continue;
+				if ((pos - wd.center).Length() <= breachRad)
+				{
+					wd.active = false;
+					wd.hp = 0;
+					wd.sec.MoveCeiling(128.0, wd.openZ, 0, 1, false);
+					tools.SpawnWeldSparks(wd.center, 30, 0xFF6622);
+				}
+			}
+			if (variantId == 1)
+			{
+				for (int si = 0; si < level.Sectors.Size(); si++)
+				{
+					Sector sc = level.Sectors[si];
+					if (!sc || !tools.IsRealDoorSector(sc)) continue;
+					Vector3 scMid = (sc.centerspot.x, sc.centerspot.y, pos.z);
+					if ((pos - scMid).Length() <= 150.0)
+					{
+						double curZ = sc.ceilingplane.ZAtPoint(sc.centerspot);
+						double flrZ = sc.floorplane.ZAtPoint(sc.centerspot);
+						if (curZ - flrZ < 64.0)
+						{
+							double targetZ = flrZ + 128.0;
+							sc.MoveCeiling(96.0, targetZ, 0, 1, false);
+							tools.SpawnWeldSparks((sc.centerspot.x, sc.centerspot.y, flrZ + 48.0), 28, 0xFF5511);
+						}
+					}
+				}
+			}
+		}
+		Destroy();
+	}
+
+	override void Tick()
+	{
+		Super.Tick();
+		if (isFrozen() || detonated) return;
+		fuseTicks--;
+		int pulse = (fuseTicks <= 14 && (fuseTicks % 4) < 2) ? 128 : 74;
+		A_AttachLight("meltacue", DynamicLight.PointLight, 0xFF5511, pulse, 56, DYNAMICLIGHT.LF_ATTENUATE, (0, 0, 8));
+		if (fuseTicks <= 0)
+		{
+			DetonateCharge();
+		}
+	}
+
+	States
+	{
+	Spawn:
+		BAL1 AB 3 Bright;
+		Loop;
+	Death:
+		MISL B 1 Bright { DetonateCharge(); }
+		Stop;
+	}
+}
+
+// Dedicated Apothecary Biochem Gas Grenade so variantId=5 is always active inside PostBeginPlay()
+// (prevents instant same-tic wall/floor impacts from detonating as a default frag grenade).
+class SH_ApothecaryGasGrenade : SH_FragMeltaCharge
+{
+	override void PostBeginPlay()
+	{
+		Super.PostBeginPlay();
+		ApplyVariant(5);
+	}
+}
+
+// Apothecary knee-high biochemical gas cloud: heals allies & damages enemies over time for 8s.
+class SH_MedGasCloud : Actor
+{
+	int lifeTicks;
+
+	Default
+	{
+		Radius 16;
+		Height 24;
+		+NOINTERACTION
+		+NOGRAVITY
+		+NOTELEPORT
+	}
+
+	override void PostBeginPlay()
+	{
+		Super.PostBeginPlay();
+		lifeTicks = 280; // 8 seconds
+		A_AttachLight("medgas", DynamicLight.PointLight, 0x22EE55, 110, 88, DYNAMICLIGHT.LF_ATTENUATE, (0, 0, 14));
+	}
+
+	override void OnDestroy()
+	{
+		A_RemoveLight("medgas");
+		Super.OnDestroy();
+	}
+
+	override void Tick()
+	{
+		Super.Tick();
+		if (isFrozen()) return;
+		lifeTicks--;
+		// Knee-high drifting green mist particles
+		for (int i = 0; i < 4; i++)
+		{
+			double ang = frandom(0.0, 360.0);
+			double rad = frandom(6.0, 128.0);
+			double zOff = frandom(4.0, 26.0);
+			A_SpawnParticle(i % 2 == 0 ? 0x22EE55 : 0x66FF99, SPF_FULLBRIGHT, random(16, 26), random(7, 13), ang,
+				cos(ang) * rad, sin(ang) * rad, zOff,
+				frandom(-0.5, 0.5), frandom(-0.5, 0.5), frandom(0.15, 0.65), 0, 0, 0, 0.72, -1);
+		}
+		// Every 0.5s: heal friendly allies (+5 HP), DoT enemies (8 dmg + suppression)
+		if ((lifeTicks % 18) == 0)
+		{
+			ThinkerIterator it = ThinkerIterator.Create("Actor");
+			Actor mo;
+			while (mo = Actor(it.Next()))
+			{
+				if (!mo || mo.bDestroyed || mo.health <= 0) continue;
+				if (Distance2D(mo) > 145.0) continue;
+				if (mo.bFriendly || mo.player)
+				{
+					int cap = mo.SpawnHealth();
+					if (cap < 100) cap = 100;
+					if (mo.health < cap)
+					{
+						mo.GiveBody(5, cap);
+					}
+				}
+				else if (mo.bIsMonster)
+				{
+					mo.DamageMobj(self, target, 8, 'Poison', 0);
+					SH_CultBase cb = SH_CultBase(mo);
+					if (cb) cb.AddSuppression(15.0);
+				}
+			}
+		}
+		if (lifeTicks <= 0) Destroy();
+	}
+
+	States
+	{
+	Spawn:
+		TNT1 A 1;
+		Loop;
 	}
 }

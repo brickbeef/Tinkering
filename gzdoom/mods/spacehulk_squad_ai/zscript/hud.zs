@@ -50,7 +50,14 @@ class SpaceHulkHudHandler : EventHandler
 	bool torchOn;
 	int meleeCd;
 	int flareCd;
+	int grenadeCd;
+	int grenadeCharges;
+	int grenadeMaxCharges;
+	int grenadeRechargeTic;
 	int chargeCd;
+	int libSmiteCd;
+	int apothSynthCd;
+	int contestedHp;
 	int chargeActive;
 	int weldedCount;
 	int aimedDoorState;
@@ -160,7 +167,14 @@ class SpaceHulkHudHandler : EventHandler
 		torchOn = true;
 		meleeCd = 0;
 		flareCd = 0;
+		grenadeCd = 0;
+		grenadeCharges = -1;
+		grenadeMaxCharges = 1;
+		grenadeRechargeTic = 0;
 		chargeCd = 0;
+		libSmiteCd = 0;
+		apothSynthCd = 0;
+		contestedHp = 0;
 		chargeActive = 0;
 		weldedCount = 0;
 		aimedDoorState = 0;
@@ -219,6 +233,10 @@ class SpaceHulkHudHandler : EventHandler
 
 	string ClassShortName(PlayerPawn p)
 	{
+		if (p is "SpaceHulkAstartes") return "STANDARD ASTARTES";
+		if (p is "SpaceHulkChaplain") return "CHAPLAIN";
+		if (p is "SpaceHulkAssaultTerm") return "ASSAULT TERMINATOR";
+		if (p is "SpaceHulkVanguard") return "ASSAULT VANGUARD";
 		if (p is "SpaceHulkHeavy" || p is "PlayerTMC") return "HEAVY";
 		if (p is "SpaceHulkApothecary" || p is "PlayerTME") return "APOTHECARY";
 		if (p is "SpaceHulkLibrarian" || p is "PlayerTSD") return "LIBRARIAN";
@@ -296,7 +314,14 @@ class SpaceHulkHudHandler : EventHandler
 			torchOn = tools.flashlightOn;
 			meleeCd = tools.meleeCd;
 			flareCd = tools.flareCd;
+			grenadeCd = tools.grenadeCd;
+			grenadeCharges = tools.grenadeCharges;
+			grenadeMaxCharges = tools.grenadeMaxCharges;
+			grenadeRechargeTic = tools.grenadeRechargeTic;
 			chargeCd = tools.chargeCd;
+			libSmiteCd = tools.libSmiteCd;
+			apothSynthCd = max(0, tools.nextApothStimmTic - level.time);
+			contestedHp = int(tools.contestedHealth);
 			chargeActive = tools.chargeTicksLeft;
 			weldedCount = tools.weldedCount;
 			aimedDoorState = tools.aimedDoorState;
@@ -518,7 +543,8 @@ class SpaceHulkHudHandler : EventHandler
 			bool isFoe = (mo.bIsMonster && !mo.bFriendly && mo.health > 0);
 			bool isNest = (mo is "SpaceHulkBroodNest" && mo.health > 0);
 			bool isMate = (mo.bFriendly && mo.bIsMonster && mo.health > 0);
-			if (!isFoe && !isNest && !isMate)
+			bool isKey = (mo is "Key" && !mo.bInvisible && mo.bSpecial);
+			if (!isFoe && !isNest && !isMate && !isKey)
 			{
 				continue;
 			}
@@ -530,15 +556,26 @@ class SpaceHulkHudHandler : EventHandler
 			{
 				nearestHostile = dist;
 			}
-			if (dist > effRange)
-			{
-				continue;
-			}
 
 			double fwd = dx * ca + dy * sa;
 			double right = dx * sa - dy * ca;
 			double nx = right / effRange;
 			double ny = -fwd / effRange;
+
+			// Keycards/skull keys are always pinned to the edge of the Auspex so they're easy to find
+			if (isKey)
+			{
+				int kcol = 0xFFFFFFFF;
+				if (mo is "RedCard" || mo is "RedSkull") kcol = 0xFFFF2222;
+				else if (mo is "BlueCard" || mo is "BlueSkull") kcol = 0xFF3399FF;
+				else if (mo is "YellowCard" || mo is "YellowSkull") kcol = 0xFFFFEE22;
+				PushBlip(nx, ny, kcol, 7);
+				continue;
+			}
+			if (dist > effRange)
+			{
+				continue;
+			}
 
 			bool isBoss = (mo is "SH_ApexBossBase");
 			if (isMate || isNest || isBoss)
@@ -565,6 +602,27 @@ class SpaceHulkHudHandler : EventHandler
 			hX[pos] = nx;
 			hY[pos] = ny;
 			if (hCount < 32) hCount++;
+		}
+
+		// Remote switches / exit panels within Auspex range (cyan blips, max 8)
+		int swCount = 0;
+		for (int i = 0; i < level.lines.Size() && swCount < 8; i++)
+		{
+			Line ln = level.lines[i];
+			if (!ln || !ln.v1 || !ln.v2) continue;
+			if ((ln.activation & SPAC_Use) == 0 || ln.special == 0) continue;
+			bool isSwitch = (ln.special == 10 || ln.special == 11 || ln.special == 14 || ln.special == 20 || ln.special == 23 || ln.special == 243 || ln.special == 244);
+			if (!isSwitch && !(ln.special == 12 || ln.special == 13 || ln.special == 202)) continue;
+			if (ln.args[0] == 0 && ln.special != 243 && ln.special != 244) continue;
+			double mx = (ln.v1.p.x + ln.v2.p.x) * 0.5;
+			double my = (ln.v1.p.y + ln.v2.p.y) * 0.5;
+			double dx = mx - player.pos.x;
+			double dy = my - player.pos.y;
+			if (sqrt(dx * dx + dy * dy) > effRange) continue;
+			double fwd = dx * ca + dy * sa;
+			double right = dx * sa - dy * ca;
+			PushBlip(right / effRange, -fwd / effRange, 0xFF66FFFF, 5);
+			swCount++;
 		}
 
 		for (int i = 0; i < hCount; i++)
@@ -1040,7 +1098,7 @@ class SpaceHulkHudHandler : EventHandler
 			string ns = "NO SIGNAL";
 			HudText(Font.CR_DARKGREEN, int(vx + (camW - HudTextWidth(ns)) * 0.5), int(vy + camH * 0.5 - 4), ns, 1.0);
 		}
-		string foot = String.Format("[V] CYCLE  %d/%d", camLinked ? camIndex + 1 : 0, camMateCount);
+		string foot = String.Format("CAM  %d/%d", camLinked ? camIndex + 1 : 0, camMateCount);
 		HudText(Font.CR_GRAY, int(px + 8), int(py + ph - 18), foot, 1.0);
 	}
 
@@ -1161,7 +1219,7 @@ class SpaceHulkHudHandler : EventHandler
 		}
 
 		// Prompt sits above the bulkhead prompt (y=466) and the vox feed (top line y~460).
-		string msg = (playerStimms > 0) ? "CRITICAL ARMOR // PRESS [K] FOR MEDICAE STIMM" : "CRITICAL ARMOR // SEEK APOTHECARY";
+		string msg = (playerStimms > 0) ? "CRITICAL ARMOR // MEDICAE STIMM READY" : "CRITICAL ARMOR // SEEK APOTHECARY";
 		int tw = HudTextWidth(msg);
 		int pw = tw + 28;
 		int px = int((VW - pw) * 0.5);
@@ -1314,7 +1372,9 @@ class SpaceHulkHudHandler : EventHandler
 		double panelWL = 390;
 		DrawBox(bxL * sx, byL * sy, panelWL * sx, panelHL * sy, Color(200, 8, 12, 16), Color(220, 70, 140, 115));
 		string unitSuffix = (activeForceType == 1) ? " ASTARTES" : " TERMINATOR";
-		HudText(Font.CR_GOLD, int(bxL + 14), int(byL + 8), playerClassLabel..unitSuffix, 1.0);
+		bool isExplicitClass = (playerClassLabel == "STANDARD ASTARTES" || playerClassLabel == "ASSAULT TERMINATOR" || playerClassLabel == "ASSAULT VANGUARD");
+		string fullClassLabel = isExplicitClass ? playerClassLabel : (playerClassLabel..unitSuffix);
+		HudText(Font.CR_GOLD, int(bxL + 14), int(byL + 8), fullClassLabel, 1.0);
 
 		double hpFrac = clamp(double(playerHealth) / double(max(1, playerMaxHealth)), 0.0, 1.0);
 		HudText(hpFrac <= 0.35 ? Font.CR_RED : Font.CR_GREEN, int(bxL + 14), int(byL + 30), String.Format("HP %d/%d", playerHealth, playerMaxHealth), 1.0);
@@ -1355,8 +1415,8 @@ class SpaceHulkHudHandler : EventHandler
 		// 4. BOTTOM-RIGHT: weapon, magazine, orders, tactical toggles
 		double panelWR = 372;
 		double bxR = VW - 18 - panelWR;
-		double byR = 536;
-		double panelHR = 168;
+		double byR = 514;
+		double panelHR = 190;
 		DrawBox(bxR * sx, byR * sy, panelWR * sx, panelHR * sy, Color(200, 8, 12, 16), Color(220, 70, 140, 115));
 
 		int ordCol = Font.CR_GREEN;
@@ -1365,7 +1425,7 @@ class SpaceHulkHudHandler : EventHandler
 		else if (activeCmdMode == 3) ordCol = Font.CR_GOLD;
 		if (missionState == 0)
 		{
-			string ordTxt = String.Format("[C] ORDER: %s", activeCmdLabel.Length() > 0 ? activeCmdLabel : "FOLLOW");
+			string ordTxt = String.Format("ORDER: %s", activeCmdLabel.Length() > 0 ? activeCmdLabel : "FOLLOW");
 			HudText(ordCol, int(bxR + 14), int(byR + 8), ordTxt, 1.0);
 		}
 		HudText(Font.CR_WHITE, int(bxR + 14), int(byR + 28), playerWeapon, 1.0);
@@ -1375,8 +1435,8 @@ class SpaceHulkHudHandler : EventHandler
 			double magFrac = clamp(double(playerAmmo) / double(playerMagMax), 0.0, 1.0);
 			bool lowMag = (playerAmmo == 0 || magFrac <= 0.22);
 			string magStr = String.Format("MAG %d / %d", playerAmmo, playerMagMax);
-			if (playerAmmo == 0) magStr = "EMPTY - PRESS [R] RELOAD";
-			else if (lowMag) magStr = String.Format("MAG %d/%d [R] RELOAD", playerAmmo, playerMagMax);
+			if (playerAmmo == 0) magStr = "EMPTY - RELOAD";
+			else if (lowMag) magStr = String.Format("MAG %d/%d RELOAD", playerAmmo, playerMagMax);
 			HudText(lowMag ? Font.CR_RED : Font.CR_GOLD, int(bxR + 14), int(byR + 48), magStr, 1.0);
 			DrawBox((bxR + 14) * sx, (byR + 68) * sy, (panelWR - 28) * sx, 10 * sy, Color(200, 24, 24, 24), Color(170, 95, 95, 80));
 			Screen.Dim(lowMag ? Color(235, 230, 60, 45) : Color(235, 235, 195, 70), 0.94, int((bxR + 15) * sx), int((byR + 69) * sy), int((panelWR - 30) * magFrac * sx), max(1, int(8 * sy)));
@@ -1386,20 +1446,84 @@ class SpaceHulkHudHandler : EventHandler
 			HudText(Font.CR_GOLD, int(bxR + 14), int(byR + 48), "MELEE ARMAMENT READY", 1.0);
 		}
 
-		string meleeStr = meleeCd > 0 ? "[RMB] MELEE .." : "[RMB] MELEE OK";
-		string torchStr = torchOn ? "[F] TORCH ON" : "[F] TORCH OFF";
-		string flareStr = flareCd > 0 ? String.Format("[Q] FLARE %ds", (flareCd + 34) / 35) : "[Q] FLARE OK";
-		string chargeStr = chargeActive > 0 ? "[SHIFT] CHARGING!" : (chargeCd > 0 ? String.Format("[SHIFT] CHG %ds", (chargeCd + 34) / 35) : "[SHIFT] CHARGE OK");
-		string weldStr = weldedCount > 0 ? String.Format("[G] WELD (%d)", weldedCount) : "[G] WELD OK";
-		string stimmStr = String.Format("[K] STIMM x%d", playerStimms);
+		CVar mCv = CVar.FindCVar("sh_melee_loadout");
+		int mSel = mCv ? clamp(mCv.GetInt(), 0, 5) : 0;
+		string mLbl = "FIST";
+		if (mSel == 2 || (mSel == 0 && playerClassLabel == "LIBRARIAN")) mLbl = "FORCE";
+		else if (mSel == 3 || (mSel == 0 && (playerClassLabel == "APOTHECARY" || playerClassLabel == "STANDARD ASTARTES"))) mLbl = "CHAIN";
+		else if (mSel == 4 || (mSel == 0 && playerClassLabel == "ASSAULT TERMINATOR")) mLbl = "HAMMER";
+		else if (mSel == 5 || (mSel == 0 && playerClassLabel == "ASSAULT VANGUARD")) mLbl = "CLAWS";
+		string meleeStr = meleeCd > 0 ? String.Format("%s ..", mLbl) : String.Format("%s OK", mLbl);
+		string torchStr = torchOn ? "TORCH ON" : "TORCH OFF";
+		string flareStr = flareCd > 0 ? String.Format("FLARE %ds", (flareCd + 34) / 35) : "FLARE OK";
+		string weldStr = weldedCount > 0 ? String.Format("WELD (%d)", weldedCount) : "WELD OK";
+		string stimmStr = String.Format("STIMM x%d", playerStimms);
 		double col2 = bxR + 196;
 
 		HudText(meleeCd > 0 ? Font.CR_GRAY : Font.CR_GREEN, int(bxR + 14), int(byR + 88), meleeStr, 1.0);
 		HudText(torchOn ? Font.CR_GOLD : Font.CR_GRAY, int(col2), int(byR + 88), torchStr, 1.0);
 		HudText(flareCd > 0 ? Font.CR_GRAY : Font.CR_ORANGE, int(bxR + 14), int(byR + 110), flareStr, 1.0);
-		HudText(chargeActive > 0 ? Font.CR_CYAN : (chargeCd > 0 ? Font.CR_GRAY : Font.CR_LIGHTBLUE), int(col2), int(byR + 110), chargeStr, 1.0);
+		if (playerClassLabel == "CHAPLAIN")
+		{
+			string chargeStr = chargeActive > 0 ? "CHARGING!" : (chargeCd > 0 ? String.Format("CHG %ds", (chargeCd + 34) / 35) : "CHARGE OK");
+			HudText(chargeActive > 0 ? Font.CR_CYAN : (chargeCd > 0 ? Font.CR_GRAY : Font.CR_LIGHTBLUE), int(col2), int(byR + 110), chargeStr, 1.0);
+		}
 		HudText(Font.CR_GOLD, int(bxR + 14), int(byR + 132), weldStr, 1.0);
 		HudText(playerStimms > 0 ? Font.CR_GREEN : Font.CR_DARKGRAY, int(col2), int(byR + 132), stimmStr, 1.0);
+		string bombStr;
+		int bombCol;
+		if (playerClassLabel == "TACTICAL" || playerClassLabel == "STANDARD ASTARTES" || playerClassLabel == "CHAPLAIN")
+		{
+			if (grenadeCharges > 0)
+			{
+				bombStr = (grenadeCharges < grenadeMaxCharges && grenadeRechargeTic > 0)
+					? String.Format("KRAK x%d (%ds)", grenadeCharges, (grenadeRechargeTic + 34) / 35)
+					: String.Format("KRAK x%d", grenadeCharges);
+				bombCol = Font.CR_RED;
+			}
+			else
+			{
+				bombStr = String.Format("KRAK %ds", (grenadeRechargeTic + 34) / 35);
+				bombCol = Font.CR_GRAY;
+			}
+		}
+		else if (playerClassLabel == "HEAVY")
+		{
+			bombStr = grenadeCharges > 0 ? "MELTA OK" : String.Format("MELTA %ds", (grenadeRechargeTic + 34) / 35);
+			bombCol = grenadeCharges > 0 ? Font.CR_ORANGE : Font.CR_GRAY;
+		}
+		else if (playerClassLabel == "ASSAULT TERMINATOR")
+		{
+			bombStr = grenadeCd > 0 ? String.Format("TELE %ds", (grenadeCd + 34) / 35) : "TELEPORT OK";
+			bombCol = grenadeCd > 0 ? Font.CR_GRAY : Font.CR_CYAN;
+		}
+		else if (playerClassLabel == "ASSAULT VANGUARD")
+		{
+			bombStr = grenadeCd > 0 ? String.Format("JUMP %ds", (grenadeCd + 34) / 35) : "JUMP OK";
+			bombCol = grenadeCd > 0 ? Font.CR_GRAY : Font.CR_GOLD;
+		}
+		else if (playerClassLabel == "APOTHECARY")
+		{
+			bombStr = grenadeCd > 0 ? String.Format("GAS %ds", (grenadeCd + 34) / 35) : "GAS OK";
+			bombCol = grenadeCd > 0 ? Font.CR_GRAY : Font.CR_GREEN;
+		}
+		else
+		{
+			bombStr = grenadeCd > 0 ? String.Format("BOMB %ds", (grenadeCd + 34) / 35) : "BOMB OK";
+			bombCol = grenadeCd > 0 ? Font.CR_GRAY : Font.CR_RED;
+		}
+		HudText(bombCol, int(bxR + 14), int(byR + 154), bombStr, 1.0);
+		string specStr = "KRAK x3";
+		int specCol = Font.CR_GOLD;
+		if (playerClassLabel == "LIBRARIAN") { specStr = libSmiteCd > 0 ? String.Format("SMITE %ds", (libSmiteCd + 34) / 35) : "SMITE OK"; specCol = libSmiteCd > 0 ? Font.CR_GRAY : Font.CR_CYAN; }
+		else if (playerClassLabel == "APOTHECARY") { specStr = String.Format("SYNTH %ds", (apothSynthCd + 34) / 35); specCol = Font.CR_GREEN; }
+		else if (playerClassLabel == "HEAVY") { specStr = "BREACH MLT"; specCol = Font.CR_ORANGE; }
+		else if (playerClassLabel == "STANDARD ASTARTES") { specStr = "SHIELD 20%"; specCol = Font.CR_LIGHTBLUE; }
+		else if (playerClassLabel == "CHAPLAIN") { specStr = "LITANY"; specCol = Font.CR_GOLD; }
+		else if (playerClassLabel == "ASSAULT TERMINATOR") { specStr = "RALLY +5"; specCol = Font.CR_CYAN; }
+		else if (playerClassLabel == "ASSAULT VANGUARD") { specStr = "SLAM/RALLY"; specCol = Font.CR_GOLD; }
+		if (contestedHp >= 1) { specStr = String.Format("RALLY +%d", contestedHp); specCol = Font.CR_YELLOW; }
+		HudText(specCol, int(col2), int(byR + 154), specStr, 1.0);
 
 		// 4c. OPERATION STAGE / ACTIVE PERK TAG (below top-left mission panel)
 		if (missionState == 0 && opPerkBadge.Length() > 0)
